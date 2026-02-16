@@ -11,7 +11,7 @@ from functools import wraps
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.getenv('SECRET_KEY', 'your-secret-key-2026')
+app.secret_key = os.getenv('SECRET_KEY', 'your-secret-key')
 
 # MongoDB 连接
 MONGODB_URI = os.getenv('MONGODB_URI', 'mongodb+srv://Olympics:your-secret-key@cluster0.oxulaan.mongodb.net/olympics2026?retryWrites=true&w=majority')
@@ -219,6 +219,10 @@ def home():
 @app.route('/about/')
 def about():
     return render_template('about.html', route='about')
+
+@app.route('/show-key')
+def show_key():
+    return f"Current secret key is: {app.secret_key}"
 
 @app.route('/timetable/')
 def timetable():

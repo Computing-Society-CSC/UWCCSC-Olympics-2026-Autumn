@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="margin-bottom: 2rem;">
+        <h1 style="color: var(--uwc-blue); font-size: 2rem;">Management Dashboard</h1>
+        <p style="color: var(--text-light);">Manage houses, players, matches and scores</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+        <!-- Houses Card -->
+        <a href="/{{ key }}/management/house_rankings/" style="text-decoration: none;">
+            <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle); border-top: 4px solid var(--uwc-green); transition: all 0.3s;">
+                <div style="font-size: 2.5rem; margin-bottom: 1rem;">🏘️</div>
+                <h3 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">House Rankings</h3>
+                <p style="color: var(--text-light);">View and update house points, manage rankings</p>
+            </div>
+        </a>
+
+        <!-- Players Card -->
+        <a href="/{{ key }}/management/players/" style="text-decoration: none;">
+            <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle); border-top: 4px solid var(--uwc-green); transition: all 0.3s;">
+                <div style="font-size: 2.5rem; margin-bottom: 1rem;">👥</div>
+                <h3 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Manage Players</h3>
+                <p style="color: var(--text-light);">Add, edit, or remove players from the competition</p>
+            </div>
+        </a>
+
+        <!-- Matches Card -->
+        <a href="/{{ key }}/management/matches/all/" style="text-decoration: none;">
+            <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle); border-top: 4px solid var(--uwc-green); transition: all 0.3s;">
+                <div style="font-size: 2.5rem; margin-bottom: 1rem;">⚔️</div>
+                <h3 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Manage Matches</h3>
+                <p style="color: var(--text-light);">Schedule matches, upload scores, declare winners</p>
+            </div>
+        </a>
+
+        <!-- Release Time Card -->
+        <a href="/{{ key }}/management/release-time/" style="text-decoration: none;">
+            <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle); border-top: 4px solid var(--uwc-green); transition: all 0.3s;">
+                <div style="font-size: 2.5rem; margin-bottom: 1rem;">⏰</div>
+                <h3 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Release Time</h3>
+                <p style="color: var(--text-light);">Set when third day results are revealed</p>
+            </div>
+        </a>
+    </div>
+</div>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 0 2rem;
+    }
+    
+    [style*="--card-white"]:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-hover) !important;
+    }
+</style>
+{% endblock %}

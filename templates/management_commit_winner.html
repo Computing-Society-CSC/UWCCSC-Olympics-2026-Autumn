@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h1 style="color: var(--uwc-blue);">Submit Winners</h1>
+        <a href="/{{ key }}/management/matches/all/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+    </div>
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; max-width: 600px; margin: 0 auto; box-shadow: var(--shadow-subtle);">
+        <h3 style="color: var(--uwc-blue); margin-bottom: 1rem;">🏆 {{ event.name }}</h3>
+        
+        <form method="POST" id="winnerForm">
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">🥇 First Place:</label>
+                <input type="text" name="first_place" id="first_place" placeholder="Enter player name" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <div id="first_suggestions" style="background: white; border: 1px solid #ddd; border-radius: 8px; max-height: 150px; overflow-y: auto; display: none;"></div>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">🥈 Second Place:</label>
+                <input type="text" name="second_place" id="second_place" placeholder="Enter player name" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <div id="second_suggestions" style="background: white; border: 1px solid #ddd; border-radius: 8px; max-height: 150px; overflow-y: auto; display: none;"></div>
+            </div>
+
+            <div style="margin-bottom: 2rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">🥉 Third Place:</label>
+                <input type="text" name="third_place" id="third_place" placeholder="Enter player name" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <div id="third_suggestions" style="background: white; border: 1px solid #ddd; border-radius: 8px; max-height: 150px; overflow-y: auto; display: none;"></div>
+            </div>
+
+            <button type="submit" style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">Submit Winners & Update Points</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    function setupAutocomplete(inputId, suggestionsId) {
+        const input = document.getElementById(inputId);
+        const suggestions = document.getElementById(suggestionsId);
+
+        input.addEventListener('input', function() {
+            const query = this.value;
+            if (query.length < 2) {
+                suggestions.style.display = 'none';
+                return;
+            }
+
+            fetch(`/autocomplete/players?q=${query}`)
+                .then(response => response.json())
+                .then(data => {
+                    suggestions.innerHTML = '';
+                    if (data.length > 0) {
+                        data.forEach(name => {
+                            const div = document.createElement('div');
+                            div.style.padding = '0.5rem 1rem';
+                            div.style.cursor = 'pointer';
+                            div.style.borderBottom = '1px solid #eee';
+                            div.textContent = name;
+                            div.onclick = function() {
+                                input.value = name;
+                                suggestions.style.display = 'none';
+                            };
+                            div.onmouseover = function() {
+                                this.style.background = '#f0f0f0';
+                            };
+                            div.onmouseout = function() {
+                                this.style.background = 'white';
+                            };
+                            suggestions.appendChild(div);
+                        });
+                        suggestions.style.display = 'block';
+                    } else {
+                        suggestions.style.display = 'none';
+                    }
+                });
+        });
+
+        document.addEventListener('click', function(e) {
+            if (e.target !== input) {
+                suggestions.style.display = 'none';
+            }
+        });
+    }
+
+    setupAutocomplete('first_place', 'first_suggestions');
+    setupAutocomplete('second_place', 'second_suggestions');
+    setupAutocomplete('third_place', 'third_suggestions');
+</script>
+{% endblock %}

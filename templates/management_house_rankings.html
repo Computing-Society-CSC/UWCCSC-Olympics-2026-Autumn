@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h1 style="color: var(--uwc-blue);">House Rankings</h1>
+        <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+    </div>
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="border-bottom: 2px solid var(--uwc-green);">
+                    <th style="text-align: left; padding: 1rem 0.5rem;">Rank</th>
+                    <th style="text-align: left; padding: 1rem 0.5rem;">House</th>
+                    <th style="text-align: left; padding: 1rem 0.5rem;">Color</th>
+                    <th style="text-align: left; padding: 1rem 0.5rem;">Points</th>
+                    <th style="text-align: left; padding: 1rem 0.5rem;">Update</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for house in houses %}
+                <tr style="border-bottom: 1px solid #eee;">
+                    <td style="padding: 1rem 0.5rem;">#{{ loop.index }}</td>
+                    <td style="padding: 1rem 0.5rem;">{{ house.name }}</td>
+                    <td style="padding: 1rem 0.5rem;">
+                        <div style="width: 30px; height: 30px; background: {{ house.color }}; border-radius: 6px;"></div>
+                    </td>
+                    <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ house.points }}</td>
+                    <td style="padding: 1rem 0.5rem;">
+                        <form method="POST" style="display: flex; gap: 0.5rem;">
+                            <input type="hidden" name="house_id" value="{{ house._id }}">
+                            <input type="number" name="points" value="{{ house.points }}" min="0" style="width: 80px; padding: 0.25rem; border: 1px solid #ddd; border-radius: 4px;">
+                            <button type="submit" style="background: var(--uwc-green); color: white; padding: 0.25rem 1rem; border: none; border-radius: 20px; cursor: pointer;">Update</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
