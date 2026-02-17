@@ -336,11 +336,15 @@ def management_home(key):
 @login_required
 def management_matches_all(key):
     if request.method == 'POST':
+        # 转换时间格式：把 "T" 替换成空格
+        start_time = request.form['start_time'].replace('T', ' ')
+        end_time = request.form['end_time'].replace('T', ' ')
+        
         # 创建新赛事
         new_event = {
             'name': request.form['name'],
-            'start_time': request.form['start_time'],
-            'end_time': request.form['end_time'],
+            'start_time': start_time,
+            'end_time': end_time,
             'status': int(request.form['status']),
             'category': request.form['category'],
             'description': request.form['description'],
@@ -366,7 +370,7 @@ def management_matches_all(key):
                 winner_name = winner['name']
         
         events_summary.append({
-            'id': event['_id'],
+            'id': str(event['_id']),  # 转换为字符串
             'name': event['name'],
             'status': event['status'],
             'start_time': event['start_time'],
@@ -376,27 +380,40 @@ def management_matches_all(key):
     
     return render_template('management_matches.html', matches=events_summary, key=key)
 
-@app.route('/<key>/management/matches/edit/<int:event_id>/', methods=['GET', 'POST'])
+@app.route('/<key>/management/matches/edit/<string:event_id>/', methods=['GET', 'POST'])
 @login_required
 def edit_match(key, event_id):
-    event = events_collection.find_one({'_id': event_id})
+    # 获取比赛信息
+    try:
+        event = events_collection.find_one({'_id': ObjectId(event_id)})
+    except:
+        event = None
+    
     if not event:
-        return render_template('404.html'), 404
+        flash('Match not found!', 'error')
+        return redirect(url_for('management_matches_all', key=key))
     
     if request.method == 'POST':
+        # 检查是否是删除操作
         if 'delete' in request.form:
-            events_collection.delete_one({'_id': event_id})
-            matches_collection.delete_many({'event_id': event_id})
+            # 删除比赛
+            events_collection.delete_one({'_id': ObjectId(event_id)})
+            # 删除相关的所有比赛记录
+            matches_collection.delete_many({'event_id': ObjectId(event_id)})
             flash('Match deleted successfully!', 'success')
             return redirect(url_for('management_matches_all', key=key))
         
-        # 更新赛事
+        # 转换时间格式
+        start_time = request.form['start_time'].replace('T', ' ')
+        end_time = request.form['end_time'].replace('T', ' ')
+        
+        # 更新比赛信息
         events_collection.update_one(
-            {'_id': event_id},
+            {'_id': ObjectId(event_id)},
             {'$set': {
                 'name': request.form['name'],
-                'start_time': request.form['start_time'],
-                'end_time': request.form['end_time'],
+                'start_time': start_time,
+                'end_time': end_time,
                 'status': int(request.form['status']),
                 'category': request.form['category'],
                 'description': request.form['description'],
@@ -406,6 +423,12 @@ def edit_match(key, event_id):
         flash('Match updated successfully!', 'success')
         return redirect(url_for('management_matches_all', key=key))
     
+    # 为datetime-local输入框准备显示格式
+    if event.get('start_time'):
+        event['start_time_display'] = event['start_time'].replace(' ', 'T')
+    if event.get('end_time'):
+        event['end_time_display'] = event['end_time'].replace(' ', 'T')
+    
     return render_template('edit_match.html', event=event, key=key)
 
 @app.route('/<key>/management/players/', methods=['GET', 'POST'])
@@ -413,9 +436,26 @@ def edit_match(key, event_id):
 def manage_players(key):
     if request.method == 'POST':
         if 'delete_player' in request.form:
-            player_id = int(request.form['delete_player'])
-            players_collection.delete_one({'_id': player_id})
-            flash('Player deleted successfully!', 'success')
+            player_id = request.form['delete_player']  # 先不要转 int
+            try:
+                # 尝试作为 ObjectId 删除
+                from bson.objectid import ObjectId
+                result = players_collection.delete_one({'_id': ObjectId(player_id)})
+                if result.deleted_count > 0:
+                    flash('Player deleted successfully!', 'success')
+                else:
+                    flash('Player not found!', 'error')
+            except:
+                # 如果失败，尝试作为整数删除
+                try:
+                    result = players_collection.delete_one({'_id': int(player_id)})
+                    if result.deleted_count > 0:
+                        flash('Player deleted successfully!', 'success')
+                    else:
+                        flash('Player not found!', 'error')
+                except:
+                    flash('Invalid player ID!', 'error')
+            
             return redirect(url_for('manage_players', key=key))
         
         # 添加新选手
@@ -432,24 +472,49 @@ def manage_players(key):
     
     players = list(players_collection.find().sort('name', 1))
     houses = list(houses_collection.find())
+    
+    # 转换 ID 为字符串，方便模板使用
+    for player in players:
+        player['_id_str'] = str(player['_id'])
+    
     return render_template('manage_players.html', players=players, houses=houses, key=key)
 
-@app.route('/<key>/management/players/edit/<int:player_id>/', methods=['GET', 'POST'])
+@app.route('/<key>/management/players/edit/<string:player_id>/', methods=['GET', 'POST'])
 @login_required
 def edit_player(key, player_id):
-    player = players_collection.find_one({'_id': player_id})
+    # 尝试用不同方式查找选手
+    player = None
+    
+    # 先尝试作为 ObjectId
+    try:
+        from bson.objectid import ObjectId
+        player = players_collection.find_one({'_id': ObjectId(player_id)})
+    except:
+        pass
+    
+    # 如果没找到，尝试作为整数
     if not player:
-        return render_template('404.html'), 404
+        try:
+            player = players_collection.find_one({'_id': int(player_id)})
+        except:
+            pass
+    
+    if not player:
+        flash('Player not found!', 'error')
+        return redirect(url_for('manage_players', key=key))
     
     if request.method == 'POST':
+        # 更新选手信息
+        update_data = {
+            'name': request.form['name'],
+            'medals': int(request.form['medals']),
+            'house_id1': request.form['house1'],
+            'house_id2': request.form.get('house2') if request.form.get('house2') != '0' else None
+        }
+        
         players_collection.update_one(
-            {'_id': player_id},
-            {'$set': {
-                'name': request.form['name'],
-                'medals': int(request.form['medals']),
-                'house_id1': request.form['house1'],
-                'house_id2': request.form.get('house2') if request.form.get('house2') != '0' else None
-            }}
+            {'_id': player['_id']},
+            {'$set': update_data}
         )
         flash('Player updated successfully!', 'success')
         return redirect(url_for('manage_players', key=key))
@@ -457,32 +522,76 @@ def edit_player(key, player_id):
     houses = list(houses_collection.find())
     return render_template('edit_player.html', player=player, houses=houses, key=key)
 
-@app.route('/<key>/management/matches/create/<int:event_id>/', methods=['GET', 'POST'])
+# ============= 修复后的管理路由 =============
+
+@app.route('/<key>/management/matches/create/<string:event_id>/', methods=['GET', 'POST'])
 @login_required
 def create_matches(key, event_id):
+    try:
+        event_obj_id = ObjectId(event_id)
+    except:
+        flash('Invalid match ID', 'error')
+        return redirect(url_for('management_matches_all', key=key))
+    
     if request.method == 'POST':
-        participant_names = [name.strip() for name in request.form['participant_names'].split(',')]
+        # 从隐藏字段获取选手ID列表
+        participant_ids = request.form['participant_ids'].split(',')
+        
+        # 获取选手名字（用于显示）
+        participant_names = []
+        for pid in participant_ids:
+            player = players_collection.find_one({'_id': int(pid)})
+            if player:
+                participant_names.append(player['name'])
+            else:
+                flash(f'Player with ID {pid} not found!', 'error')
+                return redirect(url_for('create_matches', key=key, event_id=event_id))
         
         # 删除现有比赛
-        matches_collection.delete_many({'event_id': event_id})
+        matches_collection.delete_many({'event_id': event_obj_id})
         
         try:
             # 创建比赛
-            create_matches_from_names(participant_names, event_id)
+            create_matches_from_names(participant_names, event_obj_id)
             flash('Matches created successfully!', 'success')
         except ValueError as e:
             flash(str(e), 'error')
         except Exception as e:
             flash(f'An error occurred: {str(e)}', 'error')
         
-        return redirect(url_for('create_matches', key=key, event_id=event_id))
+        return redirect(url_for('management_matches_all', key=key))
     
-    return render_template('create_matches.html', key=key, event_id=event_id)
+    # GET 请求：获取所有选手供选择
+    players = list(players_collection.find().sort('name', 1))
+    
+    # 将 ObjectId 转换为字符串
+    players_json = []
+    for player in players:
+        players_json.append({
+            '_id': str(player['_id']),  # 转换 ObjectId 为字符串
+            'name': player['name'],
+            'house_id1': player['house_id1'],
+            'medals': player['medals']
+        })
+    
+    event = events_collection.find_one({'_id': event_obj_id})
+    
+    return render_template('create_matches.html', 
+                         key=key, 
+                         event=event, 
+                         players=players_json,  # 使用转换后的列表
+                         event_id=event_id)
 
-@app.route('/<key>/management/matches/all/<int:event_id>/')
+@app.route('/<key>/management/matches/all/<string:event_id>/')
 @login_required
 def management_view_game_matches(key, event_id):
-    matches = list(matches_collection.find({'event_id': event_id, 'round': {'$gt': 0}}).sort('round', 1))
+    try:
+        event_obj_id = ObjectId(event_id)
+    except:
+        flash('Invalid match ID', 'error')
+        return redirect(url_for('management_matches_all', key=key))
+    
+    matches = list(matches_collection.find({'event_id': event_obj_id, 'round': {'$gt': 0}}).sort('round', 1))
     
     match_list = []
     for match in matches:
@@ -493,7 +602,7 @@ def management_view_game_matches(key, event_id):
         match_list.append({
             'round_number': match['round'],
             'match_id': event_id,
-            'match_uni_id': match['_id'],
+            'match_uni_id': str(match['_id']),
             'player1_name': player1['name'] if player1 else 'TBD',
             'player1_house': player1['house_id1'] if player1 else 'TBD',
             'player2_name': player2['name'] if player2 else 'TBD',
@@ -505,73 +614,19 @@ def management_view_game_matches(key, event_id):
     
     return render_template('management_view_game_matches.html', key=key, matches=match_list, event_id=event_id)
 
-@app.route('/<key>/management/matches/all/<int:event_id>/<int:match_id>/', methods=['GET', 'POST'])
-@login_required
-def management_upload_scores(key, event_id, match_id):
-    match = matches_collection.find_one({'_id': match_id})
-    if not match:
-        return "Match not found", 404
-    
-    if request.method == 'POST':
-        score1 = int(request.form['score1'])
-        score2 = int(request.form['score2'])
-        winner_id = int(request.form['winner'])
-        
-        # 更新比赛
-        matches_collection.update_one(
-            {'_id': match_id},
-            {'$set': {
-                'score1': score1,
-                'score2': score2,
-                'winner_id': winner_id
-            }}
-        )
-        
-        # 更新下一轮
-        if match['round'] in [1, 2]:
-            next_matches = matches_collection.find({
-                '$or': [
-                    {'last_match1_id': match_id},
-                    {'last_match2_id': match_id}
-                ],
-                'round': match['round'] + 1,
-                'event_id': event_id
-            })
-            
-            for next_match in next_matches:
-                if next_match.get('last_match1_id') == match_id:
-                    matches_collection.update_one(
-                        {'_id': next_match['_id']},
-                        {'$set': {'player1_id': winner_id}}
-                    )
-                elif next_match.get('last_match2_id') == match_id:
-                    matches_collection.update_one(
-                        {'_id': next_match['_id']},
-                        {'$set': {'player2_id': winner_id}}
-                    )
-        
-        flash('Scores updated successfully!', 'success')
-        return redirect(url_for('management_view_game_matches', key=key, event_id=event_id))
-    
-    # 获取选手用于下拉框
-    players = []
-    if match.get('player1_id'):
-        p1 = players_collection.find_one({'_id': match['player1_id']})
-        if p1:
-            players.append((p1['_id'], p1['name']))
-    if match.get('player2_id'):
-        p2 = players_collection.find_one({'_id': match['player2_id']})
-        if p2:
-            players.append((p2['_id'], p2['name']))
-    
-    return render_template('management_upload_scores.html', key=key, match=match, players=players)
-
-@app.route('/<key>/management/matches/all/<int:event_id>/win/', methods=['GET', 'POST'])
+@app.route('/<key>/management/matches/all/<string:event_id>/win/', methods=['GET', 'POST'])
 @login_required
 def management_save_winner(key, event_id):
-    event = events_collection.find_one({'_id': event_id})
+    try:
+        event_obj_id = ObjectId(event_id)
+    except:
+        flash('Invalid match ID', 'error')
+        return redirect(url_for('management_matches_all', key=key))
+    
+    event = events_collection.find_one({'_id': event_obj_id})
     if not event:
-        return "Event not found", 404
+        flash('Event not found', 'error')
+        return redirect(url_for('management_matches_all', key=key))
     
     if request.method == 'POST':
         first_name = request.form['first_place']
@@ -619,7 +674,7 @@ def management_save_winner(key, event_id):
             
             # 更新赛事前三名
             events_collection.update_one(
-                {'_id': event_id},
+                {'_id': event_obj_id},
                 {'$set': {
                     'manual_1st_player_id': first['_id'],
                     'manual_2nd_player_id': second['_id'],

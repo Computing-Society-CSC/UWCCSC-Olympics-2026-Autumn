@@ -4,31 +4,88 @@
 <div class="container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
         <h1 style="color: var(--uwc-blue);">Set Results Release Time</h1>
-        <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+        <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Dashboard</a>
     </div>
 
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; max-width: 500px; margin: 0 auto; box-shadow: var(--shadow-subtle);">
-        <p style="margin-bottom: 1.5rem;">Third day results will be hidden until this time:</p>
-        
-        <form method="POST">
-            <div style="margin-bottom: 1.5rem;">
-                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Release Time:</label>
-                <input type="text" name="release_time" value="{{ current_time }}" placeholder="YYYY-MM-DD HH:MM:SS" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-                <small style="color: var(--text-light);">Format: 2026-03-16 20:00:00</small>
-            </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+        <!-- 设置表单 -->
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">⏰ Release Time Settings</h3>
             
-            <button type="submit" style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">Update Release Time</button>
-        </form>
+            <p style="margin-bottom: 1.5rem; color: var(--text-light);">
+                Third day results will be hidden until the specified time. After this time, 
+                all results and final rankings will be visible to everyone.
+            </p>
+            
+            <form method="POST">
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Release Date and Time:</label>
+                    <input type="datetime-local" name="release_time" 
+                           value="{{ current_time.replace(' ', 'T') }}" 
+                           required 
+                           style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; font-family: inherit;">
+                    <small style="color: var(--text-light); display: block; margin-top: 0.25rem;">Format: YYYY-MM-DD HH:MM</small>
+                </div>
+                
+                <button type="submit" 
+                        style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
+                    Update Release Time
+                </button>
+            </form>
+        </div>
 
-        <div style="margin-top: 2rem; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
-            <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Current Status:</h4>
+        <!-- 当前状态 -->
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📊 Current Status</h3>
+            
             {% set now = now() %}
-            {% if now >= release_time %}
-            <p style="color: var(--uwc-green);">✅ Results are PUBLIC</p>
-            {% else %}
-            <p style="color: #dc3545;">🔒 Results are HIDDEN (will be released at {{ current_time }})</p>
-            {% endif %}
+            {% set release_time_obj = current_time %}
+            
+            <div style="margin-bottom: 2rem;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Release Time:</span>
+                    <span style="font-weight: 600;">{{ current_time }}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Current Time:</span>
+                    <span style="font-weight: 600;">{{ now.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                </div>
+            </div>
+
+            <div style="padding: 1.5rem; border-radius: 12px; {% if now >= release_time_obj %}background: #d4edda;{% else %}background: #fff3cd;{% endif %}">
+                {% if now >= release_time_obj %}
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                    <span style="font-size: 1.5rem;">✅</span>
+                    <h4 style="color: #155724; margin: 0;">Results are PUBLIC</h4>
+                </div>
+                <p style="color: #155724; margin: 0;">All third day results and final rankings are now visible to everyone.</p>
+                {% else %}
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                    <span style="font-size: 1.5rem;">🔒</span>
+                    <h4 style="color: #856404; margin: 0;">Results are HIDDEN</h4>
+                </div>
+                <p style="color: #856404; margin: 0;">Third day results will be revealed at {{ current_time }}.</p>
+                {% endif %}
+            </div>
+
+            <div style="margin-top: 2rem;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">What this means:</h4>
+                <ul style="color: var(--text-light); padding-left: 1.2rem;">
+                    <li>Before release: Third day matches won't show winners</li>
+                    <li>Before release: House rankings show "🔒 TBD"</li>
+                    <li>After release: All results become visible</li>
+                    <li>After release: Final rankings are displayed</li>
+                </ul>
+            </div>
         </div>
     </div>
 </div>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 0 2rem;
+    }
+</style>
 {% endblock %}

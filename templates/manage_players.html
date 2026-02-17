@@ -4,40 +4,68 @@
 <div class="container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
         <h1 style="color: var(--uwc-blue);">Manage Players</h1>
-        <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+        <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Dashboard</a>
     </div>
 
     <!-- Add Player Form -->
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; margin-bottom: 2rem; box-shadow: var(--shadow-subtle);">
-        <h3 style="color: var(--uwc-blue); margin-bottom: 1rem;">➕ Add New Player</h3>
-        <form method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
-            <input type="text" name="name" placeholder="Player Name" required style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-            <input type="number" name="medals" placeholder="Medals" value="0" style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-            <select name="house1" required style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-                <option value="">Primary House</option>
-                {% for house in houses %}
-                <option value="{{ house._id }}">{{ house.name }}</option>
-                {% endfor %}
-            </select>
-            <select name="house2" style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-                <option value="0">Secondary House (None)</option>
-                {% for house in houses %}
-                <option value="{{ house._id }}">{{ house.name }}</option>
-                {% endfor %}
-            </select>
-            <button type="submit" style="background: var(--uwc-green); color: white; padding: 0.75rem; border: none; border-radius: 8px; cursor: pointer;">Add Player</button>
+        <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">➕ Add New Player</h3>
+        <form method="POST">
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem;">
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Full Name</label>
+                    <input type="text" name="name" placeholder="e.g. John Doe" required 
+                           style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                </div>
+                
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Medals</label>
+                    <input type="number" name="medals" value="0" min="0" 
+                           style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                </div>
+
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Primary House</label>
+                    <select name="house1" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="">Select House</option>
+                        {% for house in houses %}
+                        <option value="{{ house._id }}">{{ house.name }} ({{ house._id }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Secondary House (Optional)</label>
+                    <select name="house2" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="0">None</option>
+                        {% for house in houses %}
+                        <option value="{{ house._id }}">{{ house.name }} ({{ house._id }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div style="margin-top: 1.5rem;">
+                <button type="submit" 
+                        style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
+                    Add Player
+                </button>
+            </div>
         </form>
     </div>
 
     <!-- Players List -->
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
-        <h3 style="color: var(--uwc-blue); margin-bottom: 1rem;">👥 All Players</h3>
+        <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">👥 All Players ({{ players|length }})</h3>
+        
         <div style="overflow-x: auto;">
             <table style="width: 100%; border-collapse: collapse;">
                 <thead>
                     <tr style="border-bottom: 2px solid var(--uwc-green);">
+                        <th style="text-align: left; padding: 1rem 0.5rem;">ID</th>
                         <th style="text-align: left; padding: 1rem 0.5rem;">Name</th>
-                        <th style="text-align: left; padding: 1rem 0.5rem;">House</th>
+                        <th style="text-align: left; padding: 1rem 0.5rem;">Primary House</th>
+                        <th style="text-align: left; padding: 1rem 0.5rem;">Secondary House</th>
                         <th style="text-align: left; padding: 1rem 0.5rem;">Medals</th>
                         <th style="text-align: left; padding: 1rem 0.5rem;">Actions</th>
                     </tr>
@@ -45,15 +73,35 @@
                 <tbody>
                     {% for player in players %}
                     <tr style="border-bottom: 1px solid #eee;">
-                        <td style="padding: 1rem 0.5rem;">{{ player.name }}</td>
-                        <td style="padding: 1rem 0.5rem;">{{ player.house_id1 }}{% if player.house_id2 %} / {{ player.house_id2 }}{% endif %}</td>
+                        <td style="padding: 1rem 0.5rem; font-family: monospace;">{{ player._id }}</td>
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ player.name }}</td>
+                        <td style="padding: 1rem 0.5rem;">
+                            <span style="background: #f0f0f0; padding: 0.25rem 0.75rem; border-radius: 20px;">
+                                {{ player.house_id1 }}
+                            </span>
+                        </td>
+                        <td style="padding: 1rem 0.5rem;">
+                            {% if player.house_id2 %}
+                            <span style="background: #f0f0f0; padding: 0.25rem 0.75rem; border-radius: 20px;">
+                                {{ player.house_id2 }}
+                            </span>
+                            {% else %}
+                            <span style="color: var(--text-light);">—</span>
+                            {% endif %}
+                        </td>
                         <td style="padding: 1rem 0.5rem;">{{ player.medals }}</td>
                         <td style="padding: 1rem 0.5rem;">
                             <div style="display: flex; gap: 0.5rem;">
-                                <a href="/{{ key }}/management/players/edit/{{ player._id }}/" style="background: var(--uwc-blue); color: white; padding: 0.25rem 1rem; border-radius: 20px; text-decoration: none;">Edit</a>
-                                <form method="POST" style="display: inline;" onsubmit="return confirm('Delete this player?')">
+                                <a href="/{{ key }}/management/players/edit/{{ player._id }}/" 
+                                   style="background: var(--uwc-blue); color: white; padding: 0.25rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem;">
+                                    Edit
+                                </a>
+                                <form method="POST" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this player?');">
                                     <input type="hidden" name="delete_player" value="{{ player._id }}">
-                                    <button type="submit" style="background: #dc3545; color: white; padding: 0.25rem 1rem; border: none; border-radius: 20px; cursor: pointer;">Delete</button>
+                                    <button type="submit" 
+                                            style="background: #dc3545; color: white; padding: 0.25rem 1rem; border: none; border-radius: 20px; font-size: 0.9rem; cursor: pointer;">
+                                        Delete
+                                    </button>
                                 </form>
                             </div>
                         </td>
@@ -62,6 +110,21 @@
                 </tbody>
             </table>
         </div>
+        
+        {% if not players %}
+        <div style="text-align: center; padding: 3rem; color: var(--text-light);">
+            <p style="font-size: 1.2rem;">👥 No players added yet</p>
+            <p>Use the form above to add your first player</p>
+        </div>
+        {% endif %}
     </div>
 </div>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 0 2rem;
+    }
+</style>
 {% endblock %}

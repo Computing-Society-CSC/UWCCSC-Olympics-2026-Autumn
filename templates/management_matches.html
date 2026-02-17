@@ -1,3 +1,4 @@
+<!-- templates/management_matches.html - 完整改进版 -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -7,26 +8,64 @@
         <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
     </div>
 
-    <!-- Add New Match Form -->
+    <!-- Add New Match Form - 改进版 -->
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; margin-bottom: 2rem; box-shadow: var(--shadow-subtle);">
         <h3 style="color: var(--uwc-blue); margin-bottom: 1rem;">➕ Create New Match</h3>
-        <form method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
-            <input type="text" name="name" placeholder="Match Name" required style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-            <input type="text" name="start_time" placeholder="Start Time (YYYY-MM-DD HH:MM)" required style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-            <input type="text" name="end_time" placeholder="End Time" required style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-            <select name="status" style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-                <option value="0">Scheduled</option>
-                <option value="1">In Progress</option>
-                <option value="2">Completed</option>
-            </select>
-            <select name="category" style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-                <option value="Individual">Individual</option>
-                <option value="Team">Team</option>
-                <option value="House">House</option>
-            </select>
-            <input type="text" name="location" placeholder="Location" style="padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-            <textarea name="description" placeholder="Description" rows="2" style="grid-column: 1/-1; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;"></textarea>
-            <button type="submit" style="background: var(--uwc-green); color: white; padding: 0.75rem; border: none; border-radius: 8px; cursor: pointer;">Create Match</button>
+        <form method="POST" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+            <!-- 第一行：比赛名称 (占满两列) -->
+            <div style="grid-column: 1/-1;">
+                <label style="display: block; margin-bottom: 0.25rem; font-weight: 500; color: var(--text-light);">Match Name</label>
+                <input type="text" name="name" placeholder="e.g. Football, Swimming, Basketball" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+            </div>
+
+            <!-- 第二行：开始时间 和 结束时间 -->
+            <div>
+                <label style="display: block; margin-bottom: 0.25rem; font-weight: 500; color: var(--text-light);">Start Time</label>
+                <input type="datetime-local" name="start_time" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+            </div>
+            
+            <div>
+                <label style="display: block; margin-bottom: 0.25rem; font-weight: 500; color: var(--text-light);">End Time</label>
+                <input type="datetime-local" name="end_time" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+            </div>
+
+            <!-- 第三行：状态 和 类别 -->
+            <div>
+                <label style="display: block; margin-bottom: 0.25rem; font-weight: 500; color: var(--text-light);">Status</label>
+                <select name="status" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="0">📅 Scheduled</option>
+                    <option value="1">🔥 In Progress</option>
+                    <option value="2">✅ Completed</option>
+                </select>
+            </div>
+            
+            <div>
+                <label style="display: block; margin-bottom: 0.25rem; font-weight: 500; color: var(--text-light);">Category</label>
+                <select name="category" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="Individual">👤 Individual</option>
+                    <option value="Team">👥 Team</option>
+                    <option value="House">🏘️ House</option>
+                </select>
+            </div>
+
+            <!-- 第四行：地点 -->
+            <div style="grid-column: 1/-1;">
+                <label style="display: block; margin-bottom: 0.25rem; font-weight: 500; color: var(--text-light);">Location</label>
+                <input type="text" name="location" placeholder="e.g. Outdoor Field, Swimming Pool, Indoor 3rd" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+            </div>
+
+            <!-- 第五行：描述 -->
+            <div style="grid-column: 1/-1;">
+                <label style="display: block; margin-bottom: 0.25rem; font-weight: 500; color: var(--text-light);">Description</label>
+                <textarea name="description" placeholder="Match description..." rows="2" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;"></textarea>
+            </div>
+
+            <!-- 第六行：提交按钮 -->
+            <div style="grid-column: 1/-1;">
+                <button type="submit" style="width: 100%; background: var(--uwc-green); color: white; padding: 0.75rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
+                    Create Match
+                </button>
+            </div>
         </form>
     </div>
 
