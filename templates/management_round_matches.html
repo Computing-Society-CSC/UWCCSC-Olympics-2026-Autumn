@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h1 style="color: var(--uwc-blue);">
+            {% if round_num == 1 %}Quarter Finals - Round 1
+            {% elif round_num == 2 %}Semi Finals - Round 2
+            {% endif %}
+        </h1>
+        <a href="/{{ key }}/management/matches/all/{{ event_id }}/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Overview</a>
+    </div>
+
+    <!-- 轮次状态提示 -->
+    {% if round_num == 2 and round1_completed < 6 %}
+    <div style="background: #fff3cd; padding: 1rem; border-radius: 8px; margin-bottom: 2rem; text-align: center;">
+        <span style="color: #856404;">⚠️ Round 1 is not finished yet ({{ round1_completed }}/6 completed). Please complete all Quarter Finals first.</span>
+    </div>
+    {% endif %}
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 2px solid {% if round_num == 1 %}var(--uwc-green){% else %}#F2A900{% endif %}; background: #f8f9fa;">
+                        <th style="text-align: left; padding: 1rem 0.5rem;">Match</th>
+                        <th style="text-align: left; padding: 1rem 0.5rem;">Player 1 (House)</th>
+                        <th style="text-align: center; padding: 1rem 0.5rem;">Score</th>
+                        <th style="text-align: left; padding: 1rem 0.5rem;">Player 2 (House)</th>
+                        <th style="text-align: left; padding: 1rem 0.5rem;">Winner</th>
+                        <th style="text-align: left; padding: 1rem 0.5rem;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for match in matches %}
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">Match {{ loop.index }}</td>
+                        <td style="padding: 1rem 0.5rem;">
+                            <div>{{ match.player1_name }}</div>
+                            <div style="color: var(--uwc-green); font-size: 0.9rem;">{{ match.player1_house }}</div>
+                        </td>
+                        <td style="padding: 1rem 0.5rem; text-align: center;">
+                            <span style="font-size: 1.2rem; font-weight: 600;">{{ match.score1 }}</span>
+                            <span style="color: var(--text-light);"> : </span>
+                            <span style="font-size: 1.2rem; font-weight: 600;">{{ match.score2 }}</span>
+                        </td>
+                        <td style="padding: 1rem 0.5rem;">
+                            <div>{{ match.player2_name }}</div>
+                            <div style="color: var(--uwc-green); font-size: 0.9rem;">{{ match.player2_house }}</div>
+                        </td>
+                        <td style="padding: 1rem 0.5rem;">
+                            {% if match.winner_name != 'TBD' %}
+                            <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px;">
+                                {{ match.winner_name }}
+                            </span>
+                            {% else %}
+                            <span style="color: var(--text-light);">—</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 1rem 0.5rem;">
+                            {% if (round_num == 1) or (round_num == 2 and round1_completed == 6) %}
+                                {% if match.player1_name != 'TBD' and match.player2_name != 'TBD' %}
+                                <a href="/{{ key }}/management/matches/all/{{ event_id }}/{{ match.match_uni_id }}/" 
+                                   style="background: {% if round_num == 1 %}var(--uwc-blue){% else %}#F2A900{% endif %}; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; display: inline-block;">
+                                    Upload Score
+                                </a>
+                                {% else %}
+                                <span style="color: var(--text-light);">Waiting for players</span>
+                                {% endif %}
+                            {% else %}
+                                <span style="color: var(--text-light);">Locked</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 轮次完成状态 -->
+        <!-- 轮次完成状态 -->
+    <div style="margin-top: 2rem; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-weight: 600;">
+                {% if round_num == 1 %}
+                    Progress: {{ completed }}/6 matches completed
+                {% elif round_num == 2 %}
+                    Progress: {{ completed }}/3 matches completed
+                {% else %}
+                    Progress: {{ completed }}/3 matches completed
+                {% endif %}
+            </span>
+        <div style="width: 200px; height: 8px; background: #eee; border-radius: 4px; overflow: hidden;">
+            {% if total > 0 %}
+            <div style="width: {{ ((completed/total)*100)|int }}%; height: 100%; background: {% if round_num == 1 %}var(--uwc-green){% else %}#F2A900{% endif %}; border-radius: 4px;"></div>
+            {% else %}
+            <div style="width: 0%; height: 100%; background: {% if round_num == 1 %}var(--uwc-green){% else %}#F2A900{% endif %}; border-radius: 4px;"></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 0 2rem;
+    }
+    
+    table tr:hover {
+        background: #f8f9fa;
+    }
+</style>
+{% endblock %}

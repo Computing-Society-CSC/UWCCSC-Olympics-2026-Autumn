@@ -3,73 +3,144 @@
 {% block content %}
 <div class="container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-        <h1 style="color: var(--uwc-blue);">Match Details</h1>
-        <div>
-            <a href="/{{ key }}/management/matches/all/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 0.5rem;">← Back</a>
-            <a href="/{{ key }}/management/matches/all/{{ event_id }}/win/" style="background: #F2A900; color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">🏆 Submit Winners</a>
-        </div>
+        <h1 style="color: var(--uwc-blue);">{{ event.name if event else 'Tournament Bracket' }}</h1>
+        <a href="/{{ key }}/management/matches/all/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
     </div>
 
+    <!-- 轮次卡片 - 只有 Round 1 和 Round 2 -->
+    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; margin-bottom: 2rem;">
+        <!-- Round 1 卡片 -->
+        <a href="/{{ key }}/management/matches/round/{{ event_id }}/1/" style="text-decoration: none;">
+            <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle); border-top: 4px solid var(--uwc-green); text-align: center; transition: all 0.3s;">
+                <div style="font-size: 2.5rem; margin-bottom: 1rem;">⚔️</div>
+                <h3 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Round 1</h3>
+                <p style="color: var(--text-light); margin-bottom: 1rem;">Quarter Finals</p>
+                <div style="font-size: 1.2rem; font-weight: 600; color: var(--uwc-green);">{{ round1_completed }}/6</div>
+                <div style="width: 100%; height: 6px; background: #eee; border-radius: 3px; margin-top: 1rem;">
+                    <div style="width: {{ (round1_completed/6*100)|int if round1_completed else 0 }}%; height: 100%; background: var(--uwc-green); border-radius: 3px;"></div>
+                </div>
+            </div>
+        </a>
+
+        <!-- Round 2 卡片 -->
+        <a href="/{{ key }}/management/matches/round/{{ event_id }}/2/" style="text-decoration: none;">
+            <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle); border-top: 4px solid #F2A900; text-align: center; transition: all 0.3s; {% if round1_completed < 6 %}opacity: 0.6;{% endif %}">
+                <div style="font-size: 2.5rem; margin-bottom: 1rem;">⚔️⚔️</div>
+                <h3 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Round 2</h3>
+                <p style="color: var(--text-light); margin-bottom: 1rem;">Semi Finals</p>
+                <div style="font-size: 1.2rem; font-weight: 600; color: #F2A900;">{{ round2_completed }}/3</div>
+                <div style="width: 100%; height: 6px; background: #eee; border-radius: 3px; margin-top: 1rem;">
+                    <div style="width: {{ (round2_completed/3*100)|int if round2_completed else 0 }}%; height: 100%; background: #F2A900; border-radius: 3px;"></div>
+                </div>
+                {% if round1_completed < 6 %}
+                <div style="margin-top: 0.5rem; color: #856404; font-size: 0.85rem;">Locked - Complete Round 1 first</div>
+                {% endif %}
+            </div>
+        </a>
+    </div>
+
+    <!-- Finals 展示区 - 包含 Round 3 循环赛 -->
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
-        <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">⚔️ All Matches</h3>
+        <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem; text-align: center;">🏆 Finals - Round Robin</h3>
         
-        {% if matches %}
-        <div style="overflow-x: auto;">
+        <!-- 等待状态提示 -->
+        {% if round2_completed < 3 %}
+        <div style="margin-bottom: 2rem; padding: 1rem; background: #fff3cd; border-radius: 12px; text-align: center;">
+            <span style="color: #856404;">⏳ Waiting for Semi Finals to complete ({{ round2_completed }}/3)</span>
+        </div>
+        {% endif %}
+        
+        <!-- Round 3 循环赛表格 -->
+        <div style="overflow-x: auto; margin-bottom: 2rem;">
             <table style="width: 100%; border-collapse: collapse;">
                 <thead>
-                    <tr style="border-bottom: 2px solid var(--uwc-green);">
-                        <th style="text-align: left; padding: 1rem 0.5rem;">Round</th>
+                    <tr style="border-bottom: 2px solid #F2A900; background: #f8f9fa;">
+                        <th style="text-align: left; padding: 1rem 0.5rem;">Match</th>
                         <th style="text-align: left; padding: 1rem 0.5rem;">Player 1 (House)</th>
-                        <th style="text-align: left; padding: 1rem 0.5rem;">Score</th>
+                        <th style="text-align: center; padding: 1rem 0.5rem;">Score</th>
                         <th style="text-align: left; padding: 1rem 0.5rem;">Player 2 (House)</th>
                         <th style="text-align: left; padding: 1rem 0.5rem;">Winner</th>
                         <th style="text-align: left; padding: 1rem 0.5rem;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for match in matches %}
-                    <tr style="border-bottom: 1px solid #eee;">
-                        <td style="padding: 1rem 0.5rem;">
-                            <span style="background: #f0f0f0; padding: 0.25rem 0.75rem; border-radius: 20px;">
-                                Round {{ match.round_number }}
-                            </span>
-                        </td>
-                        <td style="padding: 1rem 0.5rem;">
-                            <div><strong>{{ match.player1_name }}</strong></div>
-                            <small style="color: var(--text-light);">({{ match.player1_house }})</small>
-                        </td>
-                        <td style="padding: 1rem 0.5rem; text-align: center; font-weight: 600;">
-                            {{ match.score1 }} : {{ match.score2 }}
-                        </td>
-                        <td style="padding: 1rem 0.5rem;">
-                            <div><strong>{{ match.player2_name }}</strong></div>
-                            <small style="color: var(--text-light);">({{ match.player2_house }})</small>
-                        </td>
-                        <td style="padding: 1rem 0.5rem;">
-                            {% if match.winner_name != 'TBD' %}
-                            <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px;">
-                                {{ match.winner_name }}
-                            </span>
-                            {% else %}
-                            <span style="color: var(--text-light);">—</span>
-                            {% endif %}
-                        </td>
-                        <td style="padding: 1rem 0.5rem;">
-                            <a href="/{{ key }}/management/matches/all/{{ match.match_id }}/{{ match.match_uni_id }}/" 
-                               style="background: var(--uwc-blue); color: white; padding: 0.25rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem;">
-                                Upload Score
-                            </a>
-                        </td>
-                    </tr>
-                    {% endfor %}
+                    {% if round3_matches %}
+                        {% for match in round3_matches %}
+                        <tr style="border-bottom: 1px solid #eee; {% if match.winner_name != 'TBD' %}background: #f0f9f0;{% endif %}">
+                            <td style="padding: 1rem 0.5rem; font-weight: 600;">
+                                {% if loop.index == 1 %}Match A
+                                {% elif loop.index == 2 %}Match B
+                                {% else %}Match C
+                                {% endif %}
+                            </td>
+                            <td style="padding: 1rem 0.5rem;">
+                                {% if match.player1_name != 'TBD' %}
+                                <div style="font-weight: 600;">{{ match.player1_name }}</div>
+                                <div style="color: #F2A900; font-size: 0.9rem;">{{ match.player1_house }}</div>
+                                {% else %}
+                                <span style="color: var(--text-light); font-style: italic;">Waiting for SF winner</span>
+                                {% endif %}
+                            </td>
+                            <td style="padding: 1rem 0.5rem; text-align: center;">
+                                <span style="font-size: 1.2rem; font-weight: 600;">{{ match.score1 }}</span>
+                                <span style="color: var(--text-light);"> : </span>
+                                <span style="font-size: 1.2rem; font-weight: 600;">{{ match.score2 }}</span>
+                            </td>
+                            <td style="padding: 1rem 0.5rem;">
+                                {% if match.player2_name != 'TBD' %}
+                                <div style="font-weight: 600;">{{ match.player2_name }}</div>
+                                <div style="color: #F2A900; font-size: 0.9rem;">{{ match.player2_house }}</div>
+                                {% else %}
+                                <span style="color: var(--text-light); font-style: italic;">Waiting for SF winner</span>
+                                {% endif %}
+                            </td>
+                            <td style="padding: 1rem 0.5rem;">
+                                {% if match.winner_name != 'TBD' %}
+                                <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px;">
+                                    {{ match.winner_name }}
+                                </span>
+                                {% else %}
+                                <span style="color: var(--text-light);">—</span>
+                                {% endif %}
+                            </td>
+                            <td style="padding: 1rem 0.5rem;">
+                                {% if round2_completed == 3 %}
+                                    {% if match.player1_name != 'TBD' and match.player2_name != 'TBD' %}
+                                    <a href="/{{ key }}/management/matches/all/{{ event_id }}/{{ match.match_uni_id }}/" 
+                                    style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; display: inline-block;">
+                                        Upload Score
+                                    </a>
+                                    {% else %}
+                                    <span style="color: var(--text-light);">Waiting for players</span>
+                                    {% endif %}
+                                {% else %}
+                                <span style="color: var(--text-light);">Locked</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" style="padding: 2rem; text-align: center; color: var(--text-light);">
+                                No Round 3 matches created yet. Please create matches first.
+                            </td>
+                        </tr>
+                    {% endif %}
                 </tbody>
             </table>
         </div>
-        {% else %}
-        <div style="text-align: center; padding: 3rem;">
-            <p style="font-size: 1.2rem; color: var(--text-light);">⚔️ No matches created yet</p>
-            <p style="color: var(--text-light);">Click "Create" on the match to generate the tournament bracket</p>
-        </div>
+
+        <!-- Round 3 完成进度 -->
+        {% if round3_matches %}
+            {% set round3_completed = round3_matches|selectattr('winner_name', 'ne', 'TBD')|list|length %}
+            <div style="margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 600;">Round Robin Progress: {{ round3_completed }}/3 matches completed</span>
+                    <div style="width: 200px; height: 8px; background: #eee; border-radius: 4px; overflow: hidden;">
+                        <div style="width: {{ (round3_completed/3*100)|int if round3_completed else 0 }}%; height: 100%; background: #F2A900; border-radius: 4px;"></div>
+                    </div>
+                </div>
+            </div>
         {% endif %}
     </div>
 </div>
@@ -79,6 +150,16 @@
         max-width: 1200px;
         margin: 2rem auto;
         padding: 0 2rem;
+    }
+    
+    .card:hover {
+        transform: translateY(-4px);
+        box-shadow: var(--shadow-hover);
+        transition: all 0.3s;
+    }
+    
+    table tr:hover {
+        background: #f8f9fa;
     }
 </style>
 {% endblock %}

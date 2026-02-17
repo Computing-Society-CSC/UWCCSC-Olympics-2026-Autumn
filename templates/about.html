@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+
+{% block title %}About - CSC Olympics 2026{% endblock %}
+
+{% block css_style %}
+<style>
+    .about-container {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 0 2rem;
+    }
+
+    .hero-section {
+        text-align: center;
+        margin-bottom: 3rem;
+        padding: 3rem;
+        background: linear-gradient(135deg, var(--uwc-blue), var(--uwc-green));
+        border-radius: 24px;
+        color: white;
+    }
+
+    .hero-section h1 {
+        font-size: 2.5rem;
+        margin-bottom: 1rem;
+        font-weight: 700;
+    }
+
+    .hero-section p {
+        font-size: 1.2rem;
+        opacity: 0.95;
+        max-width: 600px;
+        margin: 0 auto;
+    }
+
+    .logos-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 2rem;
+        margin-bottom: 3rem;
+    }
+
+    .logo-card {
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        padding: 2rem;
+        text-align: center;
+        box-shadow: var(--shadow-subtle);
+        transition: transform 0.3s ease;
+    }
+
+    .logo-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-hover);
+    }
+
+    .logo-card img {
+        max-width: 180px;
+        height: auto;
+        margin-bottom: 1.5rem;
+        border-radius: 12px;
+    }
+
+    .logo-card h3 {
+        color: var(--uwc-blue);
+        margin-bottom: 0.5rem;
+        font-size: 1.3rem;
+    }
+
+    .logo-card p {
+        color: var(--text-light);
+        font-size: 0.95rem;
+        line-height: 1.5;
+    }
+
+    .developers-section {
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        padding: 2rem;
+        margin-bottom: 3rem;
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .developers-section h2 {
+        color: var(--uwc-blue);
+        text-align: center;
+        margin-bottom: 2rem;
+        font-size: 2rem;
+    }
+
+    .developers-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 2rem;
+        justify-items: center;
+    }
+
+    .developer-card {
+        text-align: center;
+        padding: 1.5rem;
+        background: linear-gradient(135deg, #f8f9fa, #ffffff);
+        border-radius: 16px;
+        width: 100%;
+        max-width: 300px;
+        transition: all 0.3s ease;
+    }
+
+    .developer-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-hover);
+    }
+
+    .developer-avatar {
+        width: 170px;  /* 从160px增加到170px */
+        height: 170px; /* 从160px增加到170px */
+        margin: 0 auto 1rem;
+        border-radius: 50%;
+        overflow: hidden;
+        border: 4px solid var(--uwc-green);
+        box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        transform: rotate(-2deg); /* 向左旋转2度 */
+        transition: transform 0.3s ease;
+        position: relative;
+    }
+
+    .developer-avatar:hover {
+        transform: rotate(-2deg) scale(1.05);
+    }
+
+    .developer-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transform: scale(1.15) translateY(-5px); /* 放大更多，并向上移动5px */
+        object-position: center 20%; /* 调整图片焦点位置，20%表示从上往下20%的位置是焦点 */
+    }
+
+    .developer-name {
+        font-size: 1.3rem;
+        font-weight: 600;
+        color: var(--uwc-blue);
+        margin-bottom: 0.25rem;
+    }
+
+    .developer-role {
+        color: var(--uwc-green);
+        font-size: 0.9rem;
+        font-weight: 500;
+        margin-bottom: 0.25rem;
+    }
+
+    .developer-email {
+        color: var(--text-light);
+        font-size: 0.85rem;
+        margin-bottom: 0.5rem;
+        font-family: monospace;
+    }
+
+    .developer-desc {
+        color: var(--text-light);
+        font-size: 0.9rem;
+        line-height: 1.5;
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid #eee;
+    }
+
+    .stats-section {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2rem;
+        margin-top: 3rem;
+    }
+
+    .stat-item {
+        text-align: center;
+        padding: 1.5rem;
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .stat-number {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: var(--uwc-green);
+        margin-bottom: 0.5rem;
+    }
+
+    .stat-label {
+        color: var(--text-light);
+        font-size: 1rem;
+    }
+
+    @media (max-width: 768px) {
+        .hero-section h1 {
+            font-size: 2rem;
+        }
+        
+        .logos-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .stats-section {
+            grid-template-columns: 1fr;
+        }
+        
+        .developer-avatar {
+            width: 150px;
+            height: 150px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="about-container">
+    <!-- Hero Section -->
+    <div class="hero-section">
+        <h1>UWC CSC Olympics 2026</h1>
+        <p>United by competition, inspired by each other</p>
+    </div>
+
+    <!-- Logos Grid -->
+    <div class="logos-grid">
+        <!-- CSC Olympics Logo -->
+        <div class="logo-card">
+            <img src="/static/logo2.jpg" alt="CSC Olympics Logo">
+            <h3>CSC Olympics 2026</h3>
+            <p>The official logo of our annual sports festival, symbolizing unity, competition, and school spirit.</p>
+        </div>
+
+        <!-- Computing Society Logo -->
+        <div class="logo-card">
+            <img src="/static/cs_logo.jpg" alt="Computing Society Logo">
+            <h3>Computing Society</h3>
+            <p>Proudly developing and maintaining this website to enhance your Olympic experience.</p>
+        </div>
+
+        <!-- UWC Logo -->
+        <div class="logo-card">
+            <img src="/static/UWC_LOGO.png" alt="UWC Changshu China Logo">
+            <h3>UWC Changshu China</h3>
+            <p>Where diversity unites and excellence thrives. Home of the CSC Olympics 2026.</p>
+        </div>
+    </div>
+
+    <!-- Developers Section -->
+    <div class="developers-section">
+        <h2>Meet the Developers</h2>
+        <div class="developers-grid">
+            <!-- Yihang Feng -->
+            <div class="developer-card">
+                <div class="developer-avatar">
+                    <img src="/static/Yihang.jpg" alt="Yihang Feng">
+                </div>
+                <div class="developer-name">Yihang Feng</div>
+                <div class="developer-role">From FP Cohort, Ikhaya House</div>
+                <div class="developer-email">yhfeng25@uwcchina.org</div>
+                <div class="developer-desc">Score Management Page (Backstage) Developer. A member from computing society Zhixing.</div>
+            </div>
+
+            <!-- Leo Bai -->
+            <div class="developer-card">
+                <div class="developer-avatar">
+                    <img src="/static/Leo.jpg" alt="Shouzhong (Leo) Bai">
+                </div>
+                <div class="developer-name">Shouzhong (Leo) Bai</div>
+                <div class="developer-role">From FP Cohort, Hogan House</div>
+                <div class="developer-email">szbai25@uwcchina.org</div>
+                <div class="developer-desc">Front-end Developer. A member from Computing Society Zhixing.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Additional Info -->
+    <div style="text-align: center; margin-top: 3rem; padding: 2rem; background: #f8f9fa; border-radius: 16px;">
+        <p style="color: var(--text-light); font-size: 1rem; line-height: 1.6;">
+            The CSC Olympics is an annual tradition at UWC Changshu China, bringing together students from all houses<br>
+            to compete, connect, and celebrate our diverse community through the spirit of sports.
+        </p>
+        <p style="color: var(--uwc-green); margin-top: 1rem; font-weight: 500;">
+            March 14-16, 2026 · UWC Changshu China
+        </p>
+    </div>
+</div>
+{% endblock %}

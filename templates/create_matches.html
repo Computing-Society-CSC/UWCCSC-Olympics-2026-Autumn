@@ -3,44 +3,164 @@
 {% block content %}
 <div class="container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-        <h1 style="color: var(--uwc-blue);">Create Matches</h1>
+        <h1 style="color: var(--uwc-blue);">Create Tournament Bracket</h1>
         <a href="/{{ key }}/management/matches/all/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Matches</a>
     </div>
 
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; max-width: 800px; margin: 0 auto; box-shadow: var(--shadow-subtle);">
-        <h3 style="color: var(--uwc-blue); margin-bottom: 1rem;">⚔️ Enter Participants in Order</h3>
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; max-width: 900px; margin: 0 auto; box-shadow: var(--shadow-subtle);">
+        <h3 style="color: var(--uwc-blue); margin-bottom: 1rem;">⚔️ Round 1 Matchups</h3>
         
         <p style="margin-bottom: 1.5rem; color: var(--text-light);">
-            Select players in the order they should be paired: 1st vs 2nd, 3rd vs 4th, etc.
+            Set the 6 first-round matches for the tournament.
         </p>
 
-        <form method="POST" id="participantForm">
-            <div id="participants-container">
-                <!-- 这里会动态生成下拉框 -->
-            </div>
+        <form method="POST" id="matchupForm" onsubmit="return validateForm()">
+            <!-- 6场比赛的对阵选择 -->
+            <div style="display: grid; gap: 1.5rem; margin-bottom: 2rem;">
+                <!-- 比赛 1 -->
+                <div style="background: #f8f9fa; border-radius: 12px; padding: 1.5rem; border-left: 4px solid var(--uwc-green);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h4 style="color: var(--uwc-blue); font-size: 1.1rem;">🥇 Match 1</h4>
+                        <span style="background: var(--uwc-green); color: white; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">Quarter-final</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center;">
+                        <select name="match1_player1" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                        <div style="font-weight: 600; color: var(--uwc-blue);">VS</div>
+                        <select name="match1_player2" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
 
-            <div style="margin-top: 2rem; display: flex; gap: 1rem;">
-                <button type="button" onclick="addParticipant()" 
-                        style="background: var(--uwc-blue); color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 8px; cursor: pointer;">
-                    + Add Participant
-                </button>
-                <button type="button" onclick="removeLastParticipant()" 
-                        style="background: #dc3545; color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 8px; cursor: pointer;">
-                    - Remove Last
-                </button>
-            </div>
+                <!-- 比赛 2 -->
+                <div style="background: #f8f9fa; border-radius: 12px; padding: 1.5rem; border-left: 4px solid var(--uwc-green);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h4 style="color: var(--uwc-blue); font-size: 1.1rem;">🥈 Match 2</h4>
+                        <span style="background: var(--uwc-green); color: white; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">Quarter-final</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center;">
+                        <select name="match2_player1" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                        <div style="font-weight: 600; color: var(--uwc-blue);">VS</div>
+                        <select name="match2_player2" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
 
-            <div style="margin-top: 2rem; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
-                <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Current Order:</h4>
-                <div id="order-display" style="color: var(--text-light);">
-                    No participants added yet
+                <!-- 比赛 3 -->
+                <div style="background: #f8f9fa; border-radius: 12px; padding: 1.5rem; border-left: 4px solid var(--uwc-green);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h4 style="color: var(--uwc-blue); font-size: 1.1rem;">🥉 Match 3</h4>
+                        <span style="background: var(--uwc-green); color: white; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">Quarter-final</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center;">
+                        <select name="match3_player1" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                        <div style="font-weight: 600; color: var(--uwc-blue);">VS</div>
+                        <select name="match3_player2" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 比赛 4 -->
+                <div style="background: #f8f9fa; border-radius: 12px; padding: 1.5rem; border-left: 4px solid var(--uwc-green);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h4 style="color: var(--uwc-blue); font-size: 1.1rem;">🎯 Match 4</h4>
+                        <span style="background: var(--uwc-green); color: white; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">Quarter-final</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center;">
+                        <select name="match4_player1" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                        <div style="font-weight: 600; color: var(--uwc-blue);">VS</div>
+                        <select name="match4_player2" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 比赛 5 -->
+                <div style="background: #f8f9fa; border-radius: 12px; padding: 1.5rem; border-left: 4px solid var(--uwc-green);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h4 style="color: var(--uwc-blue); font-size: 1.1rem;">⚡ Match 5</h4>
+                        <span style="background: var(--uwc-green); color: white; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">Quarter-final</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center;">
+                        <select name="match5_player1" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                        <div style="font-weight: 600; color: var(--uwc-blue);">VS</div>
+                        <select name="match5_player2" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 比赛 6 -->
+                <div style="background: #f8f9fa; border-radius: 12px; padding: 1.5rem; border-left: 4px solid var(--uwc-green);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h4 style="color: var(--uwc-blue); font-size: 1.1rem;">🏆 Match 6</h4>
+                        <span style="background: var(--uwc-green); color: white; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">Quarter-final</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center;">
+                        <select name="match6_player1" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                        <div style="font-weight: 600; color: var(--uwc-blue);">VS</div>
+                        <select name="match6_player2" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
+                            <option value="">Select House</option>
+                            {% for player in players %}
+                            <option value="{{ player._id }}">{{ player.name }} ({{ player.house_id1 }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                 </div>
             </div>
 
+            <!-- 提交按钮 -->
             <div style="margin-top: 2rem;">
                 <button type="submit" 
                         style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
-                    Generate Tournament Bracket
+                    ✅ Generate Tournament Bracket
                 </button>
             </div>
         </form>
@@ -48,125 +168,38 @@
 </div>
 
 <script>
-    let participantCount = 0;
-    const players = {{ players|tojson }};
-
-    function addParticipant() {
-        participantCount++;
-        const container = document.getElementById('participants-container');
-        
-        const div = document.createElement('div');
-        div.className = 'participant-row';
-        div.style.cssText = 'margin-bottom: 1rem; display: flex; align-items: center; gap: 1rem;';
-        div.innerHTML = `
-            <div style="min-width: 100px; color: var(--text-light);">#${participantCount}</div>
-            <select name="participant_${participantCount}" required 
-                    style="flex: 1; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; background: white;">
-                <option value="">Select Player</option>
-                ${players.map(p => `<option value="${p._id}">${p.name} (${p.house_id1})</option>`).join('')}
-            </select>
-        `;
-        
-        container.appendChild(div);
-        updateOrderDisplay();
-    }
-
-    function removeLastParticipant() {
-        if (participantCount > 0) {
-            const container = document.getElementById('participants-container');
-            container.removeChild(container.lastChild);
-            participantCount--;
-            updateOrderDisplay();
-        }
-    }
-
-    function updateOrderDisplay() {
-        const orderDisplay = document.getElementById('order-display');
+    function validateForm() {
+        // 收集所有选中的选手ID
+        const selectedPlayers = [];
         const selects = document.querySelectorAll('select');
-        const selectedValues = [];
         
-        selects.forEach(select => {
-            if (select.value) {
-                const option = select.options[select.selectedIndex];
-                selectedValues.push(option.text.split(' (')[0]);
-            } else {
-                selectedValues.push('[Not Selected]');
-            }
-        });
-        
-        if (selectedValues.length === 0) {
-            orderDisplay.innerHTML = 'No participants added yet';
-        } else {
-            let html = '<ol style="margin-left: 1.5rem;">';
-            selectedValues.forEach(name => {
-                html += `<li>${name}</li>`;
-            });
-            html += '</ol>';
-            
-            // 显示配对方式
-            html += '<div style="margin-top: 1rem; padding: 0.5rem; background: #e9ecef; border-radius: 4px;">';
-            html += '<strong>Pairings:</strong> ';
-            for (let i = 0; i < selectedValues.length; i += 2) {
-                if (i + 1 < selectedValues.length) {
-                    html += `<br>Match ${Math.floor(i/2)+1}: ${selectedValues[i]} vs ${selectedValues[i+1]}`;
-                } else if (selectedValues[i] !== '[Not Selected]') {
-                    html += `<br><span style="color: #856404;">⚠️ ${selectedValues[i]} gets a bye (odd number)</span>`;
-                }
-            }
-            html += '</div>';
-            
-            orderDisplay.innerHTML = html;
-        }
-    }
-
-    // 当选择变化时更新显示
-    document.addEventListener('change', function(e) {
-        if (e.target.tagName === 'SELECT') {
-            updateOrderDisplay();
-        }
-    });
-
-    // 表单提交前验证
-    document.getElementById('participantForm').addEventListener('submit', function(e) {
-        const selects = document.querySelectorAll('select');
-        let allSelected = true;
-        let selectedValues = [];
-        
-        selects.forEach(select => {
+        for (let select of selects) {
             if (!select.value) {
-                allSelected = false;
-            } else {
-                selectedValues.push(select.value);
+                alert('Please select all players for each match');
+                return false;
             }
-        });
-        
-        if (!allSelected) {
-            e.preventDefault();
-            alert('Please select a player for each position');
-            return;
+            selectedPlayers.push(select.value);
         }
         
         // 检查是否有重复选手
-        const uniqueValues = new Set(selectedValues);
-        if (uniqueValues.size !== selectedValues.length) {
-            e.preventDefault();
-            alert('Each player can only be selected once');
-            return;
+        const uniquePlayers = new Set(selectedPlayers);
+        if (uniquePlayers.size !== selectedPlayers.length) {
+            alert('Each house can only be used once across all matches');
+            return false;
         }
         
-        // 创建隐藏字段来提交所有选手ID（用逗号分隔）
-        const hiddenInput = document.createElement('input');
-        hiddenInput.type = 'hidden';
-        hiddenInput.name = 'participant_ids';
-        hiddenInput.value = selectedValues.join(',');
-        this.appendChild(hiddenInput);
-    });
-
-    // 默认添加几个空的下拉框
-    window.onload = function() {
-        for (let i = 0; i < 4; i++) {
-            addParticipant();
-        }
-    };
+        return confirm('Generate tournament bracket with these 6 matches?');
+    }
 </script>
+
+<style>
+    select:hover {
+        border-color: var(--uwc-green) !important;
+    }
+    
+    select:focus {
+        border-color: var(--uwc-green) !important;
+        outline: none;
+    }
+</style>
 {% endblock %}
