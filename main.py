@@ -6,6 +6,9 @@ from datetime import datetime, timedelta
 import os
 from dotenv import load_dotenv
 from functools import wraps
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+import atexit
 
 # 加载环境变量
 load_dotenv()
@@ -25,8 +28,56 @@ events_collection = db['events']  # 原 match_info
 matches_collection = db['matches']
 
 # ============= 第三天成绩发布时间配置 =============
-THIRD_DAY_RELEASE_TIME = os.getenv('THIRD_DAY_RELEASE_TIME', '2026-03-16 20:00:00')
+# 在文件开头定义活动日期
+EVENT_DATES = {
+    'day1': '2026-04-10',
+    'day2': '2026-04-11', 
+    'day3': '2026-04-12'
+}
+
+THIRD_DAY_RELEASE_TIME = os.getenv('THIRD_DAY_RELEASE_TIME', "2026-04-12 20:00:00")
 RELEASE_TIME = datetime.strptime(THIRD_DAY_RELEASE_TIME, '%Y-%m-%d %H:%M:%S')
+
+# ============= 定时更新比赛状态 =============
+def update_match_status():
+    with app.app_context():
+        now = datetime.now()
+        current_time = now.strftime('%Y-%m-%d %H:%M')
+        
+        # 更新为进行中
+        events_collection.update_many(
+            {
+                'start_time': {'$lte': current_time},
+                'end_time': {'$gte': current_time},
+                'status': 0
+            },
+            {'$set': {'status': 1}}
+        )
+        
+        # 更新为已完成
+        events_collection.update_many(
+            {
+                'end_time': {'$lt': current_time},
+                'status': {'$ne': 2}
+            },
+            {'$set': {'status': 2}}
+        )
+        
+        print(f"[{now}] Match status updated automatically")
+
+# 启动定时任务
+scheduler = BackgroundScheduler()
+scheduler.start()
+scheduler.add_job(
+    func=update_match_status,
+    trigger=IntervalTrigger(minutes=1),  # 每分钟检查一次
+    id='update_match_status',
+    name='Update match status every minute',
+    replace_existing=True
+)
+
+# 确保程序退出时关闭调度器
+atexit.register(lambda: scheduler.shutdown())
 
 def create_matches_from_ids(player_ids, info_id):
     """
@@ -156,8 +207,8 @@ def create_matches_from_ids(player_ids, info_id):
             'round': 3,
             'last_match1_id': round2_matches[0],  # SF1
             'last_match2_id': round2_matches[1],  # SF2
-            'player1_id': None,  # 将由SF1的胜者填充
-            'player2_id': None,  # 将由SF2的胜者填充
+            'player1_id': None,
+            'player2_id': None,
             'score1': 0,
             'score2': 0,
             'winner_id': None,
@@ -173,8 +224,8 @@ def create_matches_from_ids(player_ids, info_id):
             'round': 3,
             'last_match1_id': round2_matches[0],  # SF1
             'last_match2_id': round2_matches[2],  # SF3
-            'player1_id': None,  # 将由SF1的胜者填充
-            'player2_id': None,  # 将由SF3的胜者填充
+            'player1_id': None,
+            'player2_id': None,
             'score1': 0,
             'score2': 0,
             'winner_id': None,
@@ -190,8 +241,8 @@ def create_matches_from_ids(player_ids, info_id):
             'round': 3,
             'last_match1_id': round2_matches[1],  # SF2
             'last_match2_id': round2_matches[2],  # SF3
-            'player1_id': None,  # 将由SF2的胜者填充
-            'player2_id': None,  # 将由SF3的胜者填充
+            'player1_id': None,
+            'player2_id': None,
             'score1': 0,
             'score2': 0,
             'winner_id': None,
@@ -208,7 +259,7 @@ def create_matches_from_ids(player_ids, info_id):
     print(f"✅ Tournament created successfully for event {info_id}!")
     print(f"   Round 1: {len(round1_matches)} matches")
     print(f"   Round 2: {len(round2_matches)} matches")
-    print(f"   Round 3: 3 matches (round robin)")
+    print(f"   Round 3: {len(round2_matches) == 3 and '3' or '0'} matches (round robin)")
 
 def is_third_day_released():
     """检查第三天成绩是否到了发布时间"""
@@ -300,8 +351,8 @@ def home():
     today = datetime.now().strftime('%Y-%m-%d')
     today_display = datetime.now().strftime('%A, %B %d')
     
-    # 判断今天是不是第三天（假设第三天是2026-03-16）
-    is_third_day = today == '2026-03-16'
+    # 判断今天是不是第三天
+    is_third_day = today == EVENT_DATES['day3']
     third_day_released = is_third_day_released()
     
     # 获取当天赛事 - 根据时间控制显示
@@ -364,7 +415,7 @@ def houses_status():
     
     # 判断今天是不是第三天
     today = datetime.now().strftime('%Y-%m-%d')
-    is_third_day = today == '2026-03-16'
+    is_third_day = today == EVENT_DATES['day3']
     third_day_released = is_third_day_released()
     
     house_rankings = []
@@ -556,46 +607,51 @@ def edit_match(key, event_id):
 def manage_players(key):
     if request.method == 'POST':
         if 'delete_player' in request.form:
-            # ... 删除逻辑保持不变
-            pass
-        else:
-            # 添加新选手
-            name = request.form.get('name', '').strip()
-            medals_str = request.form.get('medals', '0')
-            
-            if not name:
-                flash('Player name is required', 'error')
-                return redirect(url_for('manage_players', key=key))
-            
+            player_id = request.form['delete_player']
             try:
-                medals = int(medals_str) if medals_str.strip() else 0
-            except ValueError:
-                medals = 0
+                from bson.objectid import ObjectId
+                result = players_collection.delete_one({'_id': ObjectId(player_id)})
+                if result.deleted_count > 0:
+                    flash('Player deleted successfully!', 'success')
+                else:
+                    flash('Player not found!', 'error')
+            except:
+                try:
+                    result = players_collection.delete_one({'_id': int(player_id)})
+                    if result.deleted_count > 0:
+                        flash('Player deleted successfully!', 'success')
+                    else:
+                        flash('Player not found!', 'error')
+                except:
+                    flash('Invalid player ID!', 'error')
             
-            new_player = {
-                'name': name,
-                'medals': medals,
-                'house_id1': request.form.get('house1', ''),
-                'house_id2': request.form.get('house2') if request.form.get('house2') != '0' else None,
-                'created_at': datetime.utcnow()
-            }
-            
-            if not new_player['house_id1']:
-                flash('Primary house is required', 'error')
-                return redirect(request.url)
-            
-            players_collection.insert_one(new_player)
-            flash('Player added successfully!', 'success')
             return redirect(url_for('manage_players', key=key))
         
         # 添加新选手
+        name = request.form.get('name', '').strip()
+        medals_str = request.form.get('medals', '0')
+        
+        if not name:
+            flash('Player name is required', 'error')
+            return redirect(url_for('manage_players', key=key))
+        
+        try:
+            medals = int(medals_str) if medals_str.strip() else 0
+        except ValueError:
+            medals = 0
+        
         new_player = {
-            'name': request.form['name'],
-            'medals': int(request.form['medals']),
-            'house_id1': request.form['house1'],
+            'name': name,
+            'medals': medals,
+            'house_id1': request.form.get('house1', ''),
             'house_id2': request.form.get('house2') if request.form.get('house2') != '0' else None,
             'created_at': datetime.utcnow()
         }
+        
+        if not new_player['house_id1']:
+            flash('Primary house is required', 'error')
+            return redirect(request.url)
+        
         players_collection.insert_one(new_player)
         flash('Player added successfully!', 'success')
         return redirect(url_for('manage_players', key=key))
@@ -709,8 +765,9 @@ def create_matches(key, event_id):
         except Exception as e:
             flash(f'Error creating matches: {str(e)}', 'error')
             print(f"❌ Error: {str(e)}")
-            return redirect(url_for('create_matches', key=key, event_id=event_id))
         
+        return redirect(url_for('management_matches_all', key=key))
+    
     # GET 请求：获取所有选手
     players = list(players_collection.find().sort('name', 1))
     players_json = []
@@ -734,8 +791,6 @@ def create_matches(key, event_id):
 @app.route('/<key>/management/matches/all/<string:event_id>/<string:match_id>/', methods=['GET', 'POST'])
 @login_required
 def management_upload_scores(key, event_id, match_id):
-
-    
     try:
         match_obj_id = ObjectId(match_id)
         event_obj_id = ObjectId(event_id)
@@ -752,7 +807,7 @@ def management_upload_scores(key, event_id, match_id):
     # 获取当前轮次
     current_round = match.get('round', 1)
     
-    # 获取选手信息
+    # 初始化选手信息
     player1 = None
     player2 = None
     player1_name = 'TBD'
@@ -801,17 +856,8 @@ def management_upload_scores(key, event_id, match_id):
                 player2_id = str(match['player2_id'])
     
     if request.method == 'POST':
-        # 处理空字符串的情况
-        score1_str = request.form.get('score1', '0')
-        score2_str = request.form.get('score2', '0')
-        
-        try:
-            score1 = int(score1_str) if score1_str.strip() else 0
-            score2 = int(score2_str) if score2_str.strip() else 0
-        except ValueError:
-            flash('Invalid score values', 'error')
-            return redirect(request.url)
-        
+        score1 = int(request.form['score1'])
+        score2 = int(request.form['score2'])
         winner_id = request.form.get('winner')
         
         # 验证分数不能相同（除非都是0）
@@ -828,8 +874,6 @@ def management_upload_scores(key, event_id, match_id):
                 flash('Invalid winner ID', 'error')
                 return redirect(request.url)
         
-        # ... 其余代码保持不变
-        
         # 更新当前比赛
         update_data = {
             'score1': score1,
@@ -843,8 +887,6 @@ def management_upload_scores(key, event_id, match_id):
             {'$set': update_data}
         )
         
-        # 在 management_upload_scores 函数中，找到晋级逻辑部分并修改
-
         if result.modified_count > 0:
             flash('Scores updated successfully!', 'success')
             
@@ -858,7 +900,6 @@ def management_upload_scores(key, event_id, match_id):
                 if match['round'] == 1:
                     # 第一轮结束后，更新到第二轮（半决赛）
                     next_round = 2
-                    round_name = "Semi Finals"
                     
                     # 找到所有第二轮的比赛
                     next_round_matches = matches_collection.find({
@@ -917,20 +958,16 @@ def management_upload_scores(key, event_id, match_id):
                 elif match['round'] == 3:
                     # 第三轮比赛，记录胜者用于最终排名
                     flash(f'✅ Round Robin match completed! Winner: {winner_name}', 'success')
-                
-                elif match['round'] == 2:
-                    # 第二轮结束后，直接显示为最终胜者
-                    if match.get('match_type') == 'semi_final_1':
-                        flash(f'🏆 Champion: {winner_name}!', 'success')
-                    elif match.get('match_type') == 'semi_final_2':
-                        flash(f'🥈 Runner-up: {winner_name}', 'success')
-                    elif match.get('match_type') == 'semi_final_3':
-                        flash(f'🥉 Third Place: {winner_name}', 'success')
         else:
             flash('No changes made', 'info')
         
-        # 返回当前轮次的页面
-        return redirect(url_for('management_round_matches_view', key=key, event_id=event_id, round_num=current_round))
+        # ========== 返回当前轮次的页面 ==========
+        if current_round in [1, 2]:
+            # 如果是 Round 1 或 Round 2，返回对应的轮次页面
+            return redirect(url_for('management_round_matches_view', key=key, event_id=event_id, round_num=current_round))
+        else:
+            # 如果是 Round 3，返回 overview 页面
+            return redirect(url_for('management_view_game_matches', key=key, event_id=event_id))
     
     # GET 请求：渲染模板
     return render_template('management_upload_scores.html',
@@ -949,8 +986,8 @@ def management_upload_scores(key, event_id, match_id):
 @app.route('/<key>/management/matches/round/<string:event_id>/<int:round_num>/')
 @login_required
 def management_round_matches_view(key, event_id, round_num):
-    # 允许 round 1, 2, 3
-    if round_num not in [1, 2, 3]:
+    # 只允许 round 1 和 round 2
+    if round_num not in [1, 2]:
         flash('Invalid round number', 'error')
         return redirect(url_for('management_view_game_matches', key=key, event_id=event_id))
     
@@ -986,7 +1023,7 @@ def management_round_matches_view(key, event_id, round_num):
                 if last_match2 and last_match2.get('winner_id'):
                     player2 = players_collection.find_one({'_id': last_match2['winner_id']})
         else:
-            # 第二、三轮直接从 player_id 获取
+            # 第二轮直接从 player_id 获取
             if match.get('player1_id'):
                 player1 = players_collection.find_one({'_id': match['player1_id']})
             if match.get('player2_id'):
@@ -1015,12 +1052,6 @@ def management_round_matches_view(key, event_id, round_num):
         'winner_id': {'$ne': None}
     })
     
-    round2_completed = matches_collection.count_documents({
-        'event_id': event_obj_id,
-        'round': 2,
-        'winner_id': {'$ne': None}
-    })
-    
     total = len(matches) if len(matches) > 0 else 1
     
     return render_template('management_round_matches.html',
@@ -1030,8 +1061,7 @@ def management_round_matches_view(key, event_id, round_num):
                          matches=match_list,
                          completed=completed,
                          total=total,
-                         round1_completed=round1_completed,
-                         round2_completed=round2_completed)
+                         round1_completed=round1_completed)
 
 # ============= 比赛概览路由 =============
 @app.route('/<key>/management/matches/all/<string:event_id>/')
@@ -1047,6 +1077,11 @@ def management_view_game_matches(key, event_id):
     all_matches = list(matches_collection.find({'event_id': event_obj_id}).sort('round', 1))
     
     print(f"\n=== DEBUG: Found {len(all_matches)} matches for event {event_id} ===")
+    rounds_count = {}
+    for m in all_matches:
+        round_num = m['round']
+        rounds_count[round_num] = rounds_count.get(round_num, 0) + 1
+    print(f"Matches by round: {rounds_count}")
     
     match_list = []
     round1_completed = 0
@@ -1110,9 +1145,9 @@ def management_view_game_matches(key, event_id):
     
     print(f"Round 1 completed: {round1_completed}/6")
     print(f"Round 2 completed: {round2_completed}/3")
-    print(f"Round 3 matches: {len(round3_matches)}")
-    for m in round3_matches:
-        print(f"  Round 3 match: {m['player1_name']} vs {m['player2_name']}")
+    print(f"Round 3 matches found: {len(round3_matches)}")
+    for i, m in enumerate(round3_matches):
+        print(f"  Round 3 match {i+1}: {m['player1_name']} vs {m['player2_name']}")
     
     # 获取赛事信息
     event = events_collection.find_one({'_id': event_obj_id})
@@ -1153,8 +1188,6 @@ def management_save_winner(key, event_id):
         first = players_collection.find_one({'name': first_name})
         second = players_collection.find_one({'name': second_name})
         third = players_collection.find_one({'name': third_name})
-        
-        # ... 其余代码保持不变
         
         if first and second and third:
             # 检查是否已有前三名记录，如果有则先扣除旧积分
