@@ -1305,7 +1305,8 @@ def management_release_time(key):
     return render_template('management_release_time.html', 
                          key=key, 
                          current_time=current_time,
-                         now=now)
+                         now=now,
+                         release_time=RELEASE_TIME)  # 传递 datetime 对象
 
 # ============= 错误处理 =============
 @app.errorhandler(404)

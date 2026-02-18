@@ -38,9 +38,6 @@
         <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
             <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📊 Current Status</h3>
             
-            {% set now = now() %}
-            {% set release_time_obj = current_time %}
-            
             <div style="margin-bottom: 2rem;">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
                     <span style="color: var(--text-light);">Release Time:</span>
@@ -52,8 +49,11 @@
                 </div>
             </div>
 
-            <div style="padding: 1.5rem; border-radius: 12px; {% if now >= release_time_obj %}background: #d4edda;{% else %}background: #fff3cd;{% endif %}">
-                {% if now >= release_time_obj %}
+            <!-- 修复：将字符串转换为 datetime 对象进行比较 -->
+            {% set release_datetime = release_time %}
+            
+            <div style="padding: 1.5rem; border-radius: 12px; {% if now >= release_datetime %}background: #d4edda;{% else %}background: #fff3cd;{% endif %}">
+                {% if now >= release_datetime %}
                 <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
                     <span style="font-size: 1.5rem;">✅</span>
                     <h4 style="color: #155724; margin: 0;">Results are PUBLIC</h4>
