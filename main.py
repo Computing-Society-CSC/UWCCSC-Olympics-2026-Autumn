@@ -270,18 +270,18 @@ def is_third_day_released():
 def init_default_data():
     # 默认学院
     default_houses = [
-        {"_id": "A3", "name": "Bari", "color": "#FFD733", "points": 0, "color_name": "Gold"},
-        {"_id": "A4", "name": "Ikhaya", "color": "#FFFFFF", "points": 0, "color_name": "White"},
-        {"_id": "A5", "name": "Ruka", "color": "#14B4B7", "points": 0, "color_name": "Teal"},
-        {"_id": "A6", "name": "Meraki", "color": "#0B7FCF", "points": 0, "color_name": "Blue"},
-        {"_id": "B3", "name": "Baile", "color": "#0F5D10", "points": 0, "color_name": "Green"},
-        {"_id": "B4", "name": "Hogan", "color": "#7D0D0D", "points": 0, "color_name": "Maroon"},
-        {"_id": "B5", "name": "Heimat", "color": "#4F0606", "points": 0, "color_name": "Burgundy"},
-        {"_id": "C3", "name": "Bandele", "color": "#620071", "points": 0, "color_name": "Purple"},
-        {"_id": "C4", "name": "Bayt", "color": "#0B8FAD", "points": 0, "color_name": "Cyan"},
-        {"_id": "C5", "name": "Efie", "color": "#E78715", "points": 0, "color_name": "Orange"},
-        {"_id": "C6", "name": "Ohana", "color": "#EF5DC7", "points": 0, "color_name": "Pink"},
-        {"_id": "F0", "name": "Faculty Team", "color": "#000000", "points": 0, "color_name": "Black"},
+        {"_id": "A3", "name": "Bari", "color": "#FFD733", "points": 0, "participation_points": 0, "color_name": "Gold"},
+        {"_id": "A4", "name": "Ikhaya", "color": "#FFFFFF", "points": 0, "participation_points": 0, "color_name": "White"},
+        {"_id": "A5", "name": "Ruka", "color": "#14B4B7", "points": 0, "participation_points": 0, "color_name": "Teal"},
+        {"_id": "A6", "name": "Meraki", "color": "#0B7FCF", "points": 0, "participation_points": 0, "color_name": "Blue"},
+        {"_id": "B3", "name": "Baile", "color": "#0F5D10", "points": 0, "participation_points": 0, "color_name": "Green"},
+        {"_id": "B4", "name": "Hogan", "color": "#7D0D0D", "points": 0, "participation_points": 0, "color_name": "Maroon"},
+        {"_id": "B5", "name": "Heimat", "color": "#4F0606", "points": 0, "participation_points": 0, "color_name": "Burgundy"},
+        {"_id": "C3", "name": "Bandele", "color": "#620071", "points": 0, "participation_points": 0, "color_name": "Purple"},
+        {"_id": "C4", "name": "Bayt", "color": "#0B8FAD", "points": 0, "participation_points": 0, "color_name": "Cyan"},
+        {"_id": "C5", "name": "Efie", "color": "#E78715", "points": 0, "participation_points": 0, "color_name": "Orange"},
+        {"_id": "C6", "name": "Ohana", "color": "#EF5DC7", "points": 0, "participation_points": 0, "color_name": "Pink"},
+        {"_id": "F0", "name": "Faculty Team", "color": "#000000", "points": 0, "participation_points": 0, "color_name": "Black"},
     ]
     
     for house in default_houses:
@@ -305,6 +305,7 @@ with app.app_context():
     init_default_data()
 
 # ============= 辅助函数 =============
+# ============= 辅助函数 =============
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -322,13 +323,22 @@ def calculate_points(category, position, house_id):
         'House': {'1st': 75, '2nd': 65, '3rd': 55}
     }
     
+    # 确保使用正确的 position
     base_points = points_table.get(category, points_table['Individual'])[position]
     
     # 特殊处理 Baile (B3) 和 Efie (C5)
     if house_id in ['B3', 'C5']:
-        return int(base_points * 1.0)
+        return int(base_points * 1.0)  # 保持相同，如果需要2倍可以改为2.0
     
+    print(f"Calculating points: Category={category}, Position={position}, House={house_id}, Points={base_points}")
     return base_points
+
+def calculate_total_points(house):
+    """计算学院总积分 = 比赛积分 + 参与分"""
+    competition_points = house.get('points', 0)
+    participation_points = house.get('participation_points', 0)
+    return competition_points + participation_points
+
 
 # ============= 公开路由 =============
 @app.route('/')
@@ -427,7 +437,9 @@ def houses_status():
             house_rankings.append({
                 'rank': '?',
                 'name': house['name'],
-                'points': '🔒 TBD'
+                'points': '🔒 TBD',
+                'total_points': '🔒 TBD',
+                'participation_points': house.get('participation_points', 0)
             })
             color_map[house['name']] = house['color']
         
@@ -435,10 +447,13 @@ def houses_status():
     else:
         # 正常显示
         for idx, house in enumerate(houses):
+            total_points = calculate_total_points(house)
             house_rankings.append({
                 'rank': idx + 1,
                 'name': house['name'],
-                'points': house['points']
+                'points': house['points'],
+                'participation_points': house.get('participation_points', 0),
+                'total_points': total_points
             })
             color_map[house['name']] = house['color']
         flash_message = None
@@ -567,146 +582,134 @@ def edit_match(key, event_id):
     if request.method == 'POST':
         # 检查是否是删除操作
         if 'delete' in request.form:
-            # 删除比赛
+            # ========== 1. 先扣除这个比赛产生的积分 ==========
+            # 获取比赛的前三名
+            first_player_id = event.get('manual_1st_player_id')
+            second_player_id = event.get('manual_2nd_player_id')
+            third_player_id = event.get('manual_3rd_player_id')
+            
+            if first_player_id or second_player_id or third_player_id:
+                category = event.get('category', 'Individual')
+                
+                # 处理第一名
+                if first_player_id:
+                    first_player = players_collection.find_one({'_id': first_player_id})
+                    if first_player:
+                        house_id = first_player['house_id1']
+                        points = calculate_points(category, '1st', house_id)
+                        houses_collection.update_one(
+                            {'_id': house_id},
+                            {'$inc': {'points': -points}}
+                        )
+                        print(f"Removed {points} points from {house_id} for 1st place")
+                
+                # 处理第二名
+                if second_player_id:
+                    second_player = players_collection.find_one({'_id': second_player_id})
+                    if second_player:
+                        house_id = second_player['house_id1']
+                        points = calculate_points(category, '2nd', house_id)
+                        houses_collection.update_one(
+                            {'_id': house_id},
+                            {'$inc': {'points': -points}}
+                        )
+                        print(f"Removed {points} points from {house_id} for 2nd place")
+                
+                # 处理第三名
+                if third_player_id:
+                    third_player = players_collection.find_one({'_id': third_player_id})
+                    if third_player:
+                        house_id = third_player['house_id1']
+                        points = calculate_points(category, '3rd', house_id)
+                        houses_collection.update_one(
+                            {'_id': house_id},
+                            {'$inc': {'points': -points}}
+                        )
+                        print(f"Removed {points} points from {house_id} for 3rd place")
+            
+            # ========== 2. 删除比赛 ==========
             events_collection.delete_one({'_id': ObjectId(event_id)})
-            # 删除相关的所有比赛记录
+            
+            # ========== 3. 删除相关的所有比赛记录 ==========
             matches_collection.delete_many({'event_id': ObjectId(event_id)})
-            flash('Match deleted successfully!', 'success')
+            
+            flash('Match deleted successfully! All associated points have been removed.', 'success')
             return redirect(url_for('management_matches_all', key=key))
         
-        # 转换时间格式
-        start_time = request.form['start_time'].replace('T', ' ')
-        end_time = request.form['end_time'].replace('T', ' ')
+        # ========== 保存更改 ==========
+        # 获取表单数据
+        name = request.form.get('name', '').strip()
+        start_time = request.form.get('start_time', '').strip()
+        end_time = request.form.get('end_time', '').strip()
+        status = request.form.get('status')
+        category = request.form.get('category')
+        description = request.form.get('description', '').strip()
+        location = request.form.get('location', 'TBD').strip()
+        
+        # 验证必填字段
+        if not name or not start_time or not end_time or not status or not category:
+            flash('Please fill in all required fields', 'error')
+            return redirect(request.url)
+        
+        # 转换时间格式（如果有T的话）
+        if 'T' in start_time:
+            start_time = start_time.replace('T', ' ')
+        if 'T' in end_time:
+            end_time = end_time.replace('T', ' ')
+        
+        # 确保时间格式正确
+        if len(start_time.split(' ')) == 1:
+            start_time = start_time + ' 00:00'
+        if len(end_time.split(' ')) == 1:
+            end_time = end_time + ' 00:00'
         
         # 更新比赛信息
-        events_collection.update_one(
+        update_data = {
+            'name': name,
+            'start_time': start_time,
+            'end_time': end_time,
+            'status': int(status),
+            'category': category,
+            'description': description,
+            'location': location
+        }
+        
+        print(f"Updating match {event_id} with data: {update_data}")
+        
+        result = events_collection.update_one(
             {'_id': ObjectId(event_id)},
-            {'$set': {
-                'name': request.form['name'],
-                'start_time': start_time,
-                'end_time': end_time,
-                'status': int(request.form['status']),
-                'category': request.form['category'],
-                'description': request.form['description'],
-                'location': request.form.get('location', 'TBD')
-            }}
+            {'$set': update_data}
         )
-        flash('Match updated successfully!', 'success')
+        
+        if result.modified_count > 0:
+            flash('Match updated successfully!', 'success')
+        else:
+            flash('No changes were made', 'info')
+        
         return redirect(url_for('management_matches_all', key=key))
     
+    # GET 请求：显示编辑表单
     # 为datetime-local输入框准备显示格式
     if event.get('start_time'):
-        event['start_time_display'] = event['start_time'].replace(' ', 'T')
+        # 如果时间格式是 "YYYY-MM-DD HH:MM"，转换为 "YYYY-MM-DDTHH:MM"
+        if ' ' in event['start_time']:
+            event['start_time_display'] = event['start_time'].replace(' ', 'T')
+        else:
+            event['start_time_display'] = event['start_time']
+    else:
+        event['start_time_display'] = ''
+    
     if event.get('end_time'):
-        event['end_time_display'] = event['end_time'].replace(' ', 'T')
+        if ' ' in event['end_time']:
+            event['end_time_display'] = event['end_time'].replace(' ', 'T')
+        else:
+            event['end_time_display'] = event['end_time']
+    else:
+        event['end_time_display'] = ''
     
     return render_template('edit_match.html', event=event, key=key)
 
-@app.route('/<key>/management/players/', methods=['GET', 'POST'])
-@login_required
-def manage_players(key):
-    if request.method == 'POST':
-        if 'delete_player' in request.form:
-            player_id = request.form['delete_player']
-            try:
-                from bson.objectid import ObjectId
-                result = players_collection.delete_one({'_id': ObjectId(player_id)})
-                if result.deleted_count > 0:
-                    flash('Player deleted successfully!', 'success')
-                else:
-                    flash('Player not found!', 'error')
-            except:
-                try:
-                    result = players_collection.delete_one({'_id': int(player_id)})
-                    if result.deleted_count > 0:
-                        flash('Player deleted successfully!', 'success')
-                    else:
-                        flash('Player not found!', 'error')
-                except:
-                    flash('Invalid player ID!', 'error')
-            
-            return redirect(url_for('manage_players', key=key))
-        
-        # 添加新选手
-        name = request.form.get('name', '').strip()
-        medals_str = request.form.get('medals', '0')
-        
-        if not name:
-            flash('Player name is required', 'error')
-            return redirect(url_for('manage_players', key=key))
-        
-        try:
-            medals = int(medals_str) if medals_str.strip() else 0
-        except ValueError:
-            medals = 0
-        
-        new_player = {
-            'name': name,
-            'medals': medals,
-            'house_id1': request.form.get('house1', ''),
-            'house_id2': request.form.get('house2') if request.form.get('house2') != '0' else None,
-            'created_at': datetime.utcnow()
-        }
-        
-        if not new_player['house_id1']:
-            flash('Primary house is required', 'error')
-            return redirect(request.url)
-        
-        players_collection.insert_one(new_player)
-        flash('Player added successfully!', 'success')
-        return redirect(url_for('manage_players', key=key))
-    
-    players = list(players_collection.find().sort('name', 1))
-    houses = list(houses_collection.find())
-    
-    # 转换 ID 为字符串，方便模板使用
-    for player in players:
-        player['_id_str'] = str(player['_id'])
-    
-    return render_template('manage_players.html', players=players, houses=houses, key=key)
 
-@app.route('/<key>/management/players/edit/<string:player_id>/', methods=['GET', 'POST'])
-@login_required
-def edit_player(key, player_id):
-    # 尝试用不同方式查找选手
-    player = None
-    
-    # 先尝试作为 ObjectId
-    try:
-        from bson.objectid import ObjectId
-        player = players_collection.find_one({'_id': ObjectId(player_id)})
-    except:
-        pass
-    
-    # 如果没找到，尝试作为整数
-    if not player:
-        try:
-            player = players_collection.find_one({'_id': int(player_id)})
-        except:
-            pass
-    
-    if not player:
-        flash('Player not found!', 'error')
-        return redirect(url_for('manage_players', key=key))
-    
-    if request.method == 'POST':
-        # 更新选手信息
-        update_data = {
-            'name': request.form['name'],
-            'medals': int(request.form['medals']),
-            'house_id1': request.form['house1'],
-            'house_id2': request.form.get('house2') if request.form.get('house2') != '0' else None
-        }
-        
-        players_collection.update_one(
-            {'_id': player['_id']},
-            {'$set': update_data}
-        )
-        flash('Player updated successfully!', 'success')
-        return redirect(url_for('manage_players', key=key))
-    
-    houses = list(houses_collection.find())
-    return render_template('edit_player.html', player=player, houses=houses, key=key)
 
 # ============= 比赛创建路由 =============
 @app.route('/<key>/management/matches/create/<string:event_id>/', methods=['GET', 'POST'])
@@ -986,8 +989,8 @@ def management_upload_scores(key, event_id, match_id):
 @app.route('/<key>/management/matches/round/<string:event_id>/<int:round_num>/')
 @login_required
 def management_round_matches_view(key, event_id, round_num):
-    # 只允许 round 1 和 round 2
-    if round_num not in [1, 2]:
+    # 只允许 round 1, 2, 3
+    if round_num not in [1, 2, 3]:
         flash('Invalid round number', 'error')
         return redirect(url_for('management_view_game_matches', key=key, event_id=event_id))
     
@@ -1023,7 +1026,7 @@ def management_round_matches_view(key, event_id, round_num):
                 if last_match2 and last_match2.get('winner_id'):
                     player2 = players_collection.find_one({'_id': last_match2['winner_id']})
         else:
-            # 第二轮直接从 player_id 获取
+            # 第二、三轮直接从 player_id 获取
             if match.get('player1_id'):
                 player1 = players_collection.find_one({'_id': match['player1_id']})
             if match.get('player2_id'):
@@ -1052,6 +1055,12 @@ def management_round_matches_view(key, event_id, round_num):
         'winner_id': {'$ne': None}
     })
     
+    round2_completed = matches_collection.count_documents({
+        'event_id': event_obj_id,
+        'round': 2,
+        'winner_id': {'$ne': None}
+    })
+    
     total = len(matches) if len(matches) > 0 else 1
     
     return render_template('management_round_matches.html',
@@ -1061,7 +1070,8 @@ def management_round_matches_view(key, event_id, round_num):
                          matches=match_list,
                          completed=completed,
                          total=total,
-                         round1_completed=round1_completed)
+                         round1_completed=round1_completed,
+                         round2_completed=round2_completed)
 
 # ============= 比赛概览路由 =============
 @app.route('/<key>/management/matches/all/<string:event_id>/')
@@ -1190,6 +1200,12 @@ def management_save_winner(key, event_id):
         third = players_collection.find_one({'name': third_name})
         
         if first and second and third:
+            # 打印调试信息
+            print(f"\n=== Updating winners for event {event['name']} ===")
+            print(f"1st: {first['name']} ({first['house_id1']})")
+            print(f"2nd: {second['name']} ({second['house_id1']})")
+            print(f"3rd: {third['name']} ({third['house_id1']})")
+            
             # 检查是否已有前三名记录，如果有则先扣除旧积分
             old_1st_id = event.get('manual_1st_player_id')
             old_2nd_id = event.get('manual_2nd_player_id')
@@ -1198,6 +1214,7 @@ def management_save_winner(key, event_id):
             # 如果有旧记录，先扣除这些学院的积分
             if old_1st_id or old_2nd_id or old_3rd_id:
                 category = event.get('category', 'Individual')
+                print(f"Removing old points for category: {category}")
                 
                 # 获取旧的选手信息并扣除积分
                 old_players = []
@@ -1205,24 +1222,31 @@ def management_save_winner(key, event_id):
                     old_player = players_collection.find_one({'_id': old_1st_id})
                     if old_player:
                         old_players.append((old_player, '1st'))
+                        print(f"Old 1st: {old_player['name']} ({old_player['house_id1']})")
+                
                 if old_2nd_id:
                     old_player = players_collection.find_one({'_id': old_2nd_id})
                     if old_player:
                         old_players.append((old_player, '2nd'))
+                        print(f"Old 2nd: {old_player['name']} ({old_player['house_id1']})")
+                
                 if old_3rd_id:
                     old_player = players_collection.find_one({'_id': old_3rd_id})
                     if old_player:
                         old_players.append((old_player, '3rd'))
+                        print(f"Old 3rd: {old_player['name']} ({old_player['house_id1']})")
                 
                 # 扣除旧的积分
                 for old_player, position in old_players:
                     house_id = old_player['house_id1']
                     old_points = calculate_points(category, position, house_id)
                     
-                    houses_collection.update_one(
+                    result = houses_collection.update_one(
                         {'_id': house_id},
                         {'$inc': {'points': -old_points}}
                     )
+                    if result.modified_count > 0:
+                        print(f"Removed {old_points} points from {house_id} for {position}")
             
             # 更新赛事前三名
             events_collection.update_one(
@@ -1236,25 +1260,46 @@ def management_save_winner(key, event_id):
                 }}
             )
             
-            # 计算并添加新积分
+            # 计算并添加新积分 - 确保顺序正确
             category = event.get('category', 'Individual')
+            print(f"\nAdding new points for category: {category}")
             
-            for player, position in [(first, '1st'), (second, '2nd'), (third, '3rd')]:
-                house_id = player['house_id1']
-                points = calculate_points(category, position, house_id)
-                
-                houses_collection.update_one(
-                    {'_id': house_id},
-                    {'$inc': {'points': points}}
-                )
+            # 第一名
+            points1 = calculate_points(category, '1st', first['house_id1'])
+            result1 = houses_collection.update_one(
+                {'_id': first['house_id1']},
+                {'$inc': {'points': points1}}
+            )
+            print(f"Added {points1} points to {first['house_id1']} for 1st place")
+            
+            # 第二名
+            points2 = calculate_points(category, '2nd', second['house_id1'])
+            result2 = houses_collection.update_one(
+                {'_id': second['house_id1']},
+                {'$inc': {'points': points2}}
+            )
+            print(f"Added {points2} points to {second['house_id1']} for 2nd place")
+            
+            # 第三名
+            points3 = calculate_points(category, '3rd', third['house_id1'])
+            result3 = houses_collection.update_one(
+                {'_id': third['house_id1']},
+                {'$inc': {'points': points3}}
+            )
+            print(f"Added {points3} points to {third['house_id1']} for 3rd place")
             
             flash('Winners and house points updated successfully!', 'success')
         else:
-            flash('One or more players not found!', 'error')
+            missing = []
+            if not first: missing.append(first_name)
+            if not second: missing.append(second_name)
+            if not third: missing.append(third_name)
+            flash(f'Players not found: {", ".join(missing)}', 'error')
         
         return redirect(url_for('management_matches_all', key=key))
     
     return render_template('management_commit_winner.html', key=key, event=event)
+
 
 # ============= 学院排名路由 =============
 @app.route('/<key>/management/house_rankings/', methods=['GET', 'POST'])
@@ -1263,22 +1308,37 @@ def house_rankings(key):
     if request.method == 'POST':
         house_id = request.form['house_id']
         
-        # 获取points值，如果是空字符串则设为0
-        points_str = request.form.get('points', '0')
+        # 获取participation points值，如果是空字符串则设为0
+        points_str = request.form.get('participation_points', '0')
         try:
-            points = int(points_str) if points_str.strip() else 0
+            participation_points = int(points_str) if points_str.strip() else 0
         except ValueError:
-            points = 0
+            participation_points = 0
             flash('Invalid points value, set to 0', 'warning')
         
-        houses_collection.update_one(
+        # 更新参与分，保持比赛积分不变
+        result = houses_collection.update_one(
             {'_id': house_id},
-            {'$set': {'points': points}}
+            {'$set': {'participation_points': participation_points}}
         )
-        flash('House points updated!', 'success')
+        
+        if result.modified_count > 0:
+            flash(f'Participation points updated for house!', 'success')
+        else:
+            flash('No changes made', 'info')
+            
         return redirect(url_for('house_rankings', key=key))
     
+    # GET 请求：获取所有学院
     houses = list(houses_collection.find().sort('points', -1))
+    
+    # 确保每个house都有participation_points字段
+    for house in houses:
+        if 'participation_points' not in house:
+            house['participation_points'] = 0
+        # 计算总积分
+        house['total_points'] = house.get('points', 0) + house.get('participation_points', 0)
+    
     return render_template('management_house_rankings.html', key=key, houses=houses)
 
 # ============= 发布时间设置路由 =============

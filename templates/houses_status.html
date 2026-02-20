@@ -1,0 +1,27 @@
+<!-- 在 houses_status.html 中修改显示逻辑 -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <h2>Houses Rankings</h2>
+    {% set max_points = house_rankings | map(attribute='total_points') | max %}
+    <div class="rankings">
+        {% for house in house_rankings %}
+        <div class="house-card" style="border-left-color: {{ color_map[house.name] | default('#ccc') }}">
+            <div class="house-header">
+                <span class="house-rank">#{{ house.rank }}</span>
+                <span class="house-name">{{ house.name }}</span>
+                <span class="house-points">{{ house.total_points }} Points</span>
+            </div>
+            <div class="points-bar">
+                {% set width_percentage = (house.total_points / max_points * 100) if max_points > 0 else 0 %}
+                <div class="points-bar-fill" style="width: {{ width_percentage }}%;"></div>
+            </div>
+            <div style="font-size: 0.85rem; color: var(--text-light); margin-top: 0.25rem;">
+                Competition: {{ house.points }} | Participation: {{ house.participation_points }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

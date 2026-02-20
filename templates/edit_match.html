@@ -1,4 +1,3 @@
-<!-- templates/edit_match.html -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -10,22 +9,30 @@
 
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; max-width: 600px; margin: 0 auto; box-shadow: var(--shadow-subtle);">
         <form method="POST">
-            <!-- 表单内容保持不变 -->
+            <!-- 比赛名称 -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Match Name:</label>
-                <input type="text" name="name" value="{{ event.name }}" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <input type="text" name="name" value="{{ event.name }}" required 
+                       style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
             </div>
 
+            <!-- 开始时间 -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Start Time:</label>
-                <input type="text" name="start_time" value="{{ event.start_time }}" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <input type="datetime-local" name="start_time" value="{{ event.start_time_display }}" required 
+                       style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <small style="color: var(--text-light);">Current: {{ event.start_time }}</small>
             </div>
 
+            <!-- 结束时间 -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">End Time:</label>
-                <input type="text" name="end_time" value="{{ event.end_time }}" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <input type="datetime-local" name="end_time" value="{{ event.end_time_display }}" required 
+                       style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <small style="color: var(--text-light);">Current: {{ event.end_time }}</small>
             </div>
 
+            <!-- 状态 -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Status:</label>
                 <select name="status" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
@@ -35,6 +42,7 @@
                 </select>
             </div>
 
+            <!-- 类别 -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Category:</label>
                 <select name="category" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
@@ -44,18 +52,23 @@
                 </select>
             </div>
 
+            <!-- 地点 -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Location:</label>
-                <input type="text" name="location" value="{{ event.location }}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <input type="text" name="location" value="{{ event.location }}" 
+                       style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
             </div>
 
+            <!-- 描述 -->
             <div style="margin-bottom: 2rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Description:</label>
                 <textarea name="description" rows="4" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">{{ event.description }}</textarea>
             </div>
 
+            <!-- 按钮 -->
             <div style="display: flex; gap: 1rem;">
-                <button type="submit" style="flex: 2; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
+                <button type="submit" 
+                        style="flex: 2; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
                     Save Changes
                 </button>
                 
@@ -68,4 +81,17 @@
         </form>
     </div>
 </div>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 0 2rem;
+    }
+    
+    input:focus, select:focus, textarea:focus {
+        border-color: var(--uwc-green) !important;
+        outline: none;
+    }
+</style>
 {% endblock %}
