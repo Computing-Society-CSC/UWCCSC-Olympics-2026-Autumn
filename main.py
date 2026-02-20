@@ -1379,4 +1379,25 @@ def utility_processor():
     return dict(now=datetime.now)
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # 获取本机IP地址
+    import socket
+    try:
+        hostname = socket.gethostname()
+        local_ip = socket.gethostbyname(hostname)
+    except:
+        local_ip = "无法获取IP"
+    
+    print("\n" + "="*60)
+    print("🚀 CSC Olympics 2026 Server is running!")
+    print("="*60)
+    print(f"📱 本地访问: http://127.0.0.1:5000")
+    print(f"🌐 局域网访问: http://{local_ip}:5000")
+    print(f"🔑 管理密钥: {app.secret_key}")
+    print("="*60)
+    print("\n⚠️  确保你的防火墙允许端口5000的入站连接")
+    print("📝 其他设备需要连接到同一个WiFi网络")
+    print("="*60 + "\n")
+    
+    # 运行在0.0.0.0上，允许所有网络接口访问
+    # debug=False 可以提高性能，但开发时可以用True
+    app.run(host='0.0.0.0', port=5000, debug=True, threaded=True)
