@@ -46,6 +46,11 @@
         text-align: center;
         box-shadow: var(--shadow-subtle);
         transition: transform 0.3s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        min-height: 280px; /* 固定最小高度确保一致性 */
     }
 
     .logo-card:hover {
@@ -53,23 +58,44 @@
         box-shadow: var(--shadow-hover);
     }
 
-    .logo-card img {
-        max-width: 180px;
-        height: auto;
-        margin-bottom: 1.5rem;
+    /* 统一logo容器样式 */
+    .logo-wrapper {
+        width: 200px;  /* 固定宽度 */
+        height: 150px; /* 固定高度 */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1.5rem;
+        background: #f8f9fa;  /* 浅色背景，让透明背景的logo更好看 */
         border-radius: 12px;
+        padding: 1rem;
+    }
+
+    /* 统一logo图片样式 */
+    .logo-card img {
+        max-width: 100%;
+        max-height: 100%;
+        width: auto;
+        height: auto;
+        object-fit: contain;  /* 保持比例，完整显示 */
+        display: block;
     }
 
     .logo-card h3 {
         color: var(--uwc-blue);
         margin-bottom: 0.5rem;
         font-size: 1.3rem;
+        min-height: 3.5rem; /* 统一标题高度，防止文字换行导致不对齐 */
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
 
     .logo-card p {
         color: var(--text-light);
         font-size: 0.95rem;
         line-height: 1.5;
+        margin: 0; /* 移除多余的边距 */
     }
 
     .developers-section {
@@ -135,8 +161,8 @@
 
     /* Yihang的照片特殊调整 - 稍微往下一点 */
     .developer-card:first-child .developer-avatar img {
-        transform: scale(1.15) translateY(-8px);  /* 从-12px改为-8px，往下调了4px */
-        object-position: center 18%;  /* 从15%改为18%，稍微往下调一点 */
+        transform: scale(1.15) translateY(-8px);
+        object-position: center 18%;
     }
 
     .developer-name {
@@ -213,6 +239,11 @@
             width: 150px;
             height: 150px;
         }
+
+        .logo-wrapper {
+            width: 150px;
+            height: 120px;
+        }
     }
 </style>
 {% endblock %}
@@ -229,20 +260,29 @@
     <div class="logos-grid">
         <!-- CSC Olympics Logo -->
         <div class="logo-card">
-            <img src="/static/logo2.jpg" alt="CSC Olympics Logo">
-            <h3>CSC Olympics 2026</h3>
+            <div class="logo-wrapper">
+                <img src="/static/logo2.jpg" alt="CSC Olympics Logo">
+            </div>
+            <h3>CSC Olympics Core Team 2026</h3>
+            <p><!-- 可以添加简短描述，或者留空 --></p>
         </div>
 
         <!-- Computing Society Logo -->
         <div class="logo-card">
-            <img src="/static/cs_logo.jpg" alt="Computing Society Logo">
+            <div class="logo-wrapper">
+                <img src="/static/cs_logo.jpg" alt="Computing Society Logo">
+            </div>
             <h3>Computing Society Zhixing</h3>
+            <p><!-- 可以添加简短描述，或者留空 --></p>
         </div>
 
         <!-- UWC Logo -->
         <div class="logo-card">
-            <img src="/static/UWC_LOGO.png" alt="UWC Changshu China Logo">
+            <div class="logo-wrapper">
+                <img src="/static/UWC_LOGO.png" alt="UWC Changshu China Logo">
+            </div>
             <h3>UWC Changshu China</h3>
+            <p><!-- 可以添加简短描述，或者留空 --></p>
         </div>
     </div>
 
