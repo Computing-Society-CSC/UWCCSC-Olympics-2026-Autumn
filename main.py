@@ -347,13 +347,25 @@ def home():
     # 获取所有学院，按积分排序
     houses = list(houses_collection.find().sort('points', -1))
     
-    # 前三名学院
+    # 计算每个学院的总积分（比赛积分 + 参与分）
+    for house in houses:
+        competition_points = house.get('points', 0)
+        participation_points = house.get('participation_points', 0)
+        house['total_points'] = competition_points + participation_points
+        print(f"House {house['name']}: Comp={competition_points}, Part={participation_points}, Total={house['total_points']}")
+    
+    # 按总积分重新排序
+    houses.sort(key=lambda x: x['total_points'], reverse=True)
+    
+    # 前三名学院（按总积分）
     top_3_houses = []
     for idx, house in enumerate(houses[:3]):
         top_3_houses.append({
             'rank': idx + 1,
             'name': house['name'],
-            'points': house['points'],
+            'points': house['total_points'],  # 使用总积分
+            'competition_points': house.get('points', 0),
+            'participation_points': house.get('participation_points', 0),
             'color_name': house.get('color_name', 'House')
         })
     
@@ -385,6 +397,11 @@ def home():
     total_matches = events_collection.count_documents({})
     ongoing_matches = events_collection.count_documents({'status': 1})
     completed_events = events_collection.count_documents({'status': 2})
+    
+    # 调试输出
+    print("\n=== Top 3 Houses by Total Points ===")
+    for h in top_3_houses:
+        print(f"{h['rank']}. {h['name']}: {h['points']} points (Comp: {h['competition_points']}, Part: {h['participation_points']})")
     
     return render_template('home.html',
                          top_3_houses=top_3_houses,
