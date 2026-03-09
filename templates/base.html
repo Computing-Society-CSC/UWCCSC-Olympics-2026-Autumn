@@ -4,6 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="UWC Changshu China Computing Society Olympics 2026 - United by competition, inspired by each other">
+    <meta name="theme-color" content="#1a4b6d">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <title>{% block title %}CSC Olympics 2026 - UWC Changshu China{% endblock %}</title>
     <style>
         * {
@@ -25,13 +30,15 @@
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background-color: var(--background-light);
             color: var(--text-dark);
-            line-height: 1.6;
+            line-height: 1.7;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
 
         /* 导航栏 */
@@ -68,6 +75,39 @@
             border-radius: 6px;
         }
 
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            justify-content: space-around;
+            width: 30px;
+            height: 30px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .hamburger-line {
+            width: 30px;
+            height: 3px;
+            background: white;
+            border-radius: 2px;
+            transition: all 0.3s;
+            transform-origin: center;
+        }
+
+        .hamburger.active .hamburger-line:nth-child(1) {
+            transform: rotate(45deg) translate(7px, 7px);
+        }
+
+        .hamburger.active .hamburger-line:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger.active .hamburger-line:nth-child(3) {
+            transform: rotate(-45deg) translate(7px, -7px);
+        }
+
         .nav-links {
             display: flex;
             gap: 2rem;
@@ -84,9 +124,12 @@
             transition: all 0.2s;
         }
 
-        .nav-links a:hover {
+        .nav-links a:hover,
+        .nav-links a:focus {
             border-bottom-color: white;
             opacity: 0.9;
+            outline: 2px solid rgba(255,255,255,0.5);
+            outline-offset: 2px;
         }
 
         .nav-links a.active {
@@ -171,24 +214,59 @@
         .footer {
             background: var(--uwc-blue);
             color: white;
-            padding: 2rem;
+            padding: 3rem 2rem 2rem;
             margin-top: auto;
         }
 
         .footer-content {
             max-width: 1280px;
             margin: 0 auto;
-            text-align: center;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
         }
 
-        .footer p {
+        .footer-section h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: white;
+        }
+
+        .footer-section p {
             margin-bottom: 0.5rem;
             opacity: 0.9;
+            line-height: 1.6;
+        }
+
+        .footer-section a {
+            color: white;
+            text-decoration: none;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+
+        .footer-section a:hover {
+            opacity: 1;
+        }
+
+        .footer-links {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .footer-bottom {
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 2rem;
+            text-align: center;
         }
 
         .footer .copyright {
             font-size: 0.9rem;
             opacity: 0.7;
+            margin: 0;
         }
 
         /* 工具类 */
@@ -214,9 +292,12 @@
             color: white;
         }
 
-        .btn-primary:hover {
+        .btn-primary:hover,
+        .btn-primary:focus {
             transform: translateY(-2px);
             box-shadow: var(--shadow-hover);
+            outline: 2px solid var(--uwc-green);
+            outline-offset: 2px;
         }
 
         .btn-secondary {
@@ -229,6 +310,12 @@
             border-radius: var(--border-radius-card);
             padding: 1.5rem;
             box-shadow: var(--shadow-subtle);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-hover);
         }
 
         /* 表格样式 */
@@ -251,17 +338,48 @@
 
         /* 响应式 */
         @media (max-width: 768px) {
+            .hamburger {
+                display: flex;
+            }
+
             .nav-container {
-                flex-direction: column;
-                gap: 1rem;
+                position: relative;
             }
-            
+
             .nav-links {
-                gap: 1rem;
-                flex-wrap: wrap;
-                justify-content: center;
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                background-color: var(--uwc-green);
+                flex-direction: column;
+                gap: 0;
+                padding: 1rem 2rem;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                transform: translateY(-100%);
+                opacity: 0;
+                visibility: hidden;
+                transition: all 0.3s ease;
+                border-top: 1px solid rgba(255,255,255,0.1);
             }
-            
+
+            .nav-links.active {
+                transform: translateY(0);
+                opacity: 1;
+                visibility: visible;
+            }
+
+            .nav-links a {
+                padding: 1rem 0;
+                border-bottom: 1px solid rgba(255,255,255,0.1);
+                width: 100%;
+                text-align: center;
+            }
+
+            .nav-links a:last-child {
+                border-bottom: none;
+            }
+
             .main-content {
                 padding: 0 1rem;
             }
@@ -273,22 +391,27 @@
 <body>
     <nav class="nav">
         <div class="nav-container">
-            <a href=" " class="logo">
+            <a href="/" class="logo">
                 <img src="/static/logo2.jpg" alt="CSC Olympics Logo" onerror="this.style.display='none'">
                 <span>UWC CSC Olympics 2026</span>
             </a>
+            <button class="hamburger" aria-label="Toggle navigation menu" aria-expanded="false">
+                <span class="hamburger-line"></span>
+                <span class="hamburger-line"></span>
+                <span class="hamburger-line"></span>
+            </button>
             <div class="nav-links">
-                <a href="/" class="{% if request.path == '/' %}active{% endif %}">Home</a >
-                <a href="/houses_status/" class="{% if request.path == '/houses_status/' %}active{% endif %}">Houses</a >
-                <a href="/timetable/" class="{% if request.path == '/timetable/' %}active{% endif %}">Schedule</a >
-                <a href="/about/" class="{% if request.path == '/about/' %}active{% endif %}">About</a >
-                
+                <a href="/" class="{% if request.path == '/' %}active{% endif %}">Home</a>
+                <a href="/houses_status/" class="{% if request.path == '/houses_status/' %}active{% endif %}">Houses</a>
+                <a href="/timetable/" class="{% if request.path == '/timetable/' %}active{% endif %}">Schedule</a>
+                <a href="/about/" class="{% if request.path == '/about/' %}active{% endif %}">About</a>
+
                 <!-- 管理链接 - 只在有key参数时显示 -->
                 {% if key is defined and key %}
                     {% if request.path.startswith('/' + key + '/management/') %}
-                        <a href="/{{ key }}/management/" class="active management-link">Dashboard</a >
+                        <a href="/{{ key }}/management/" class="active management-link">Dashboard</a>
                     {% else %}
-                        <a href="/{{ key }}/management/" class="management-link">Management</a >
+                        <a href="/{{ key }}/management/" class="management-link">Management</a>
                     {% endif %}
                 {% endif %}
             </div>
@@ -315,9 +438,29 @@
 
     <footer class="footer">
         <div class="footer-content">
-            <p>United by competition, inspired by each other</p>
-            <p>This website is built by students, not by the school. Opinions are expressed by students.</p>
-            <p class="copyright">© 2026 CSC Olympics · UWC Changshu China</p >
+            <div class="footer-section">
+                <h3>UWC CSC Olympics 2026</h3>
+                <p>United by competition, inspired by each other</p>
+                <p>This website is built by students, not by the school. Opinions are expressed by students.</p>
+            </div>
+            <div class="footer-section">
+                <h3>Quick Links</h3>
+                <div class="footer-links">
+                    <a href="/">Home</a>
+                    <a href="/houses_status/">Houses</a>
+                    <a href="/timetable/">Schedule</a>
+                    <a href="/about/">About</a>
+                </div>
+            </div>
+            <div class="footer-section">
+                <h3>Contact</h3>
+                <p>UWC Changshu China</p>
+                <p>Computing Society</p>
+                <p>Olympics 2026 Committee</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p class="copyright">© 2026 CSC Olympics · UWC Changshu China</p>
         </div>
     </footer>
 
@@ -332,6 +475,41 @@
                     }, 300);
                 });
             }, 3000);
+        });
+
+        // 汉堡菜单功能
+        document.addEventListener('DOMContentLoaded', function() {
+            const hamburger = document.querySelector('.hamburger');
+            const navLinks = document.querySelector('.nav-links');
+
+            if (hamburger && navLinks) {
+                hamburger.addEventListener('click', function() {
+                    hamburger.classList.toggle('active');
+                    navLinks.classList.toggle('active');
+
+                    // 更新 aria-expanded 属性
+                    const isExpanded = hamburger.classList.contains('active');
+                    hamburger.setAttribute('aria-expanded', isExpanded);
+                });
+
+                // 点击导航链接时关闭菜单
+                navLinks.addEventListener('click', function(e) {
+                    if (e.target.tagName === 'A') {
+                        hamburger.classList.remove('active');
+                        navLinks.classList.remove('active');
+                        hamburger.setAttribute('aria-expanded', 'false');
+                    }
+                });
+
+                // 点击页面其他地方关闭菜单
+                document.addEventListener('click', function(e) {
+                    if (!hamburger.contains(e.target) && !navLinks.contains(e.target)) {
+                        hamburger.classList.remove('active');
+                        navLinks.classList.remove('active');
+                        hamburger.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
         });
 
         {% block js_script %}{% endblock %}
