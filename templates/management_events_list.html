@@ -1,0 +1,179 @@
+<!-- templates/management_events_list.html - 完全修复版 -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h1 style="color: var(--uwc-blue);">All Events</h1>
+        <div>
+            <a href="/{{ key }}/management/create-event/" style="background: var(--uwc-green); color: white; padding: 0.75rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">
+                + Create Event
+            </a>
+            <a href="/{{ key }}/management/" style="background: var(--uwc-blue); color: white; padding: 0.75rem 1.5rem; border-radius: 30px; text-decoration: none;">← Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Event Type Filter -->
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem; box-shadow: var(--shadow-subtle);">
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button class="filter-btn active" data-filter="all" style="background: var(--uwc-green); color: white; border: none; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">All</button>
+            <button class="filter-btn" data-filter="knockout" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">⚔️ Knockout</button>
+            <button class="filter-btn" data-filter="team" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🏀 Team</button>
+            <button class="filter-btn" data-filter="individual" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🏃 Individual</button>
+            <button class="filter-btn" data-filter="relay" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🏊 Relay</button>
+            <button class="filter-btn" data-filter="mixed" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🎯 Mixed</button>
+            <button class="filter-btn" data-filter="general" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">📋 General</button>
+        </div>
+    </div>
+
+    <!-- Events Grid -->
+    <div class="events-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 1.5rem;">
+        {% for event in events %}
+        <div class="event-card" data-type="{{ event.event_type }}" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle);">
+            <div style="padding: 1rem; background: {% if event.event_type == 'knockout' %}#1a4b6d{% elif event.event_type == 'team' %}#2a7a62{% elif event.event_type == 'individual' %}#F2A900{% elif event.event_type == 'relay' %}#620071{% elif event.event_type == 'mixed' %}#E78715{% else %}#6c757d{% endif %}; color: white;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 1.2rem; font-weight: 600;">{{ event.name }}</span>
+                    <span style="background: rgba(255,255,255,0.2); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">
+                        {% if event.event_type == 'knockout' %}⚔️ Knockout
+                        {% elif event.event_type == 'team' %}🏀 Team
+                        {% elif event.event_type == 'individual' %}🏃 Individual
+                        {% elif event.event_type == 'relay' %}🏊 Relay
+                        {% elif event.event_type == 'mixed' %}
+                            {% if event.mixed_type == 'archery_team' %}🏹 Archery
+                            {% elif event.mixed_type == 'kayak' %}🚣 Kayak
+                            {% else %}🎯 Mixed{% endif %}
+                        {% else %}📋 General{% endif %}
+                    </span>
+                </div>
+            </div>
+            
+            <div style="padding: 1.5rem;">
+                <div style="margin-bottom: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                        <span style="color: var(--text-light);">📅</span>
+                        <span>{{ event.start_time }}</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="color: var(--text-light);">📍</span>
+                        <span>{{ event.location or 'TBD' }}</span>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                    <span class="status-badge" style="padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;
+                        {% if event.status == 0 %}background: #e9ecef; color: #495057;
+                        {% elif event.status == 1 %}background: #fff3cd; color: #856404;
+                        {% else %}background: #d4edda; color: #155724;{% endif %}">
+                        {% if event.status == 0 %}📅 Scheduled
+                        {% elif event.status == 1 %}🔥 In Progress
+                        {% else %}✅ Completed{% endif %}
+                    </span>
+                    
+                    {% if event.winner %}
+                    <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">
+                        🏆 {{ event.winner }}
+                    </span>
+                    {% endif %}
+                </div>
+                
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; border-top: 1px solid #eee; padding-top: 1rem;">
+                    <!-- 通用按钮 - 所有赛事都有 -->
+                    <a href="/{{ key }}/management/matches/edit/{{ event._id }}/" style="background: var(--uwc-blue); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Edit</a>
+                    
+                    <!-- Winners按钮 - 所有赛事都有 -->
+                    <a href="/{{ key }}/management/matches/all/{{ event._id }}/win/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">🏆 Winners</a>
+                    
+                    <!-- 根据 event_type 显示特定按钮 -->
+                    {% if event.event_type == 'team' %}
+                        <!-- 团队赛事 -->
+                        <a href="/{{ key }}/management/team/{{ event._id }}/schedule/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Schedule</a>
+                        <a href="/{{ key }}/management/team/{{ event._id }}/scores/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Scores</a>
+                    
+                    {% elif event.event_type == 'mixed' %}
+                        <!-- Mixed Team 赛事 -->
+                        {% if event.mixed_type == 'archery_team' %}
+                            <!-- Archery 赛事显示 Schedule 和 Scores -->
+                            <a href="/{{ key }}/management/mixed/{{ event._id }}/schedule/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Schedule</a>
+                            <a href="/{{ key }}/management/mixed/{{ event._id }}/scores/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Scores</a>
+                        {% elif event.mixed_type == 'kayak' %}
+                            <!-- Kayak 赛事 -->
+                            <a href="/{{ key }}/management/mixed/{{ event._id }}/schedule/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Schedule</a>
+                            <a href="/{{ key }}/management/mixed/{{ event._id }}/kayak-results/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Results</a>
+                        {% endif %}
+                    
+                    {% elif event.event_type == 'knockout' %}
+                        <!-- 淘汰赛 -->
+                        <a href="/{{ key }}/management/matches/create/{{ event._id }}/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Create Bracket</a>
+                        <a href="/{{ key }}/management/matches/all/{{ event._id }}/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">View Bracket</a>
+                    
+                    {% elif event.event_type == 'individual' %}
+                        <!-- 个人赛 -->
+                        <a href="/{{ key }}/management/individual/{{ event._id }}/heats/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Set Heats</a>
+                        <a href="/{{ key }}/management/individual/{{ event._id }}/times/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Times</a>
+                    
+                    {% elif event.event_type == 'relay' %}
+                        <!-- 接力赛 -->
+                        <a href="/{{ key }}/management/relay/{{ event._id }}/teams/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Teams</a>
+                        <a href="/{{ key }}/management/relay/{{ event._id }}/results/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Results</a>
+                    {% endif %}
+                </div>
+                
+                <!-- 如果已经有胜者，显示在卡片底部 -->
+                {% if event.winner %}
+                <div style="margin-top: 0.5rem; padding: 0.5rem; background: #f0f9f0; border-radius: 8px; font-size: 0.9rem;">
+                    <span style="color: #155724;">🏆 Winner: {{ event.winner }}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+    // Filter functionality
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    const eventCards = document.querySelectorAll('.event-card');
+    
+    filterBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+            filterBtns.forEach(b => {
+                b.style.background = '#f8f9fa';
+                b.style.border = '1px solid #ddd';
+                b.style.color = 'var(--text-dark)';
+            });
+            
+            this.style.background = 'var(--uwc-green)';
+            this.style.color = 'white';
+            this.style.border = 'none';
+            
+            const filter = this.dataset.filter;
+            
+            eventCards.forEach(card => {
+                if (filter === 'all' || card.dataset.type === filter) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+    });
+</script>
+
+<style>
+    .event-card {
+        transition: all 0.3s;
+    }
+    
+    .event-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-hover);
+    }
+    
+    @media (max-width: 768px) {
+        .events-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}

@@ -1,3 +1,4 @@
+<!-- templates/management_round_matches.html - 修复Back按钮 -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -9,19 +10,23 @@
             {% elif round_num == 3 %}🏆 Finals - Round Robin
             {% endif %}
         </h1>
-        <a href="/{{ key }}/management/matches/all/{{ event_id }}/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Overview</a>
+        <!-- 修复Back按钮：返回赛事概览页面，使用正确的路由 -->
+        <a href="/{{ key }}/management/matches/all/{{ event_id }}/" 
+           style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">
+            ← Back to Tournament Overview
+        </a>
     </div>
 
     <!-- 轮次状态提示 -->
-    {% if round_num == 2 and round1_completed < 6 %}
+    {% if round_num == 2 and round1_completed < 4 %}
     <div style="background: #fff3cd; padding: 1rem; border-radius: 8px; margin-bottom: 2rem; text-align: center;">
-        <span style="color: #856404;">⚠️ Round 1 is not finished yet ({{ round1_completed }}/6 completed). Please complete all Quarter Finals first.</span>
+        <span style="color: #856404;">⚠️ Round 1 is not finished yet ({{ round1_completed }}/4 completed). Please complete all Quarter Finals first.</span>
     </div>
     {% endif %}
 
-    {% if round_num == 3 and round2_completed < 3 %}
+    {% if round_num == 3 and round2_completed < 2 %}
     <div style="background: #fff3cd; padding: 1rem; border-radius: 8px; margin-bottom: 2rem; text-align: center;">
-        <span style="color: #856404;">⏳ Waiting for Semi Finals to complete ({{ round2_completed }}/3)</span>
+        <span style="color: #856404;">⏳ Waiting for Semi Finals to complete ({{ round2_completed }}/2)</span>
     </div>
     {% endif %}
 
@@ -58,8 +63,8 @@
                             <div style="color: {% if round_num == 1 %}var(--uwc-green){% elif round_num == 2 %}#F2A900{% else %}#F2A900{% endif %}; font-size: 0.9rem;">{{ match.player1_house }}</div>
                             {% else %}
                             <span style="color: var(--text-light); font-style: italic;">
-                                {% if round_num == 1 %}Waiting for QF winner
-                                {% elif round_num == 2 %}Waiting for SF winner
+                                {% if round_num == 1 %}Waiting for player
+                                {% elif round_num == 2 %}Waiting for QF winner
                                 {% else %}Waiting for SF winner
                                 {% endif %}
                             </span>
@@ -76,8 +81,8 @@
                             <div style="color: {% if round_num == 1 %}var(--uwc-green){% elif round_num == 2 %}#F2A900{% else %}#F2A900{% endif %}; font-size: 0.9rem;">{{ match.player2_house }}</div>
                             {% else %}
                             <span style="color: var(--text-light); font-style: italic;">
-                                {% if round_num == 1 %}Waiting for QF winner
-                                {% elif round_num == 2 %}Waiting for SF winner
+                                {% if round_num == 1 %}Waiting for player
+                                {% elif round_num == 2 %}Waiting for QF winner
                                 {% else %}Waiting for SF winner
                                 {% endif %}
                             </span>
@@ -114,9 +119,9 @@
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-weight: 600;">
                     {% if round_num == 1 %}
-                        Progress: {{ completed }}/6 matches completed
+                        Progress: {{ completed }}/{{ total }} matches completed
                     {% elif round_num == 2 %}
-                        Progress: {{ completed }}/3 matches completed
+                        Progress: {{ completed }}/{{ total }} matches completed
                     {% elif round_num == 3 %}
                         Progress: {{ completed }}/3 matches completed
                     {% endif %}
@@ -135,9 +140,9 @@
         <!-- 轮次说明 -->
         <div style="margin-top: 1rem; padding: 0.5rem; text-align: center; color: var(--text-light); font-size: 0.9rem;">
             {% if round_num == 1 %}
-                ⚔️ Quarter Finals: 6 matches, winners advance to Semi Finals
+                ⚔️ Quarter Finals: {{ total }} matches, winners advance to Semi Finals
             {% elif round_num == 2 %}
-                ⚔️ Semi Finals: 3 matches, winners advance to Round Robin Finals
+                ⚔️ Semi Finals: {{ total }} matches, winners advance to Round Robin Finals
             {% elif round_num == 3 %}
                 🔄 Round Robin: Each player plays every other player once
             {% endif %}

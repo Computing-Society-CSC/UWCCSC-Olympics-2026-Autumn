@@ -1,10 +1,12 @@
+<!-- templates/management_view_game_matches.html - 修复Back按钮 -->
 {% extends "base.html" %}
 
 {% block content %}
 <div class="container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
         <h1 style="color: var(--uwc-blue);">{{ event.name if event else 'Tournament Bracket' }}</h1>
-        <a href="/{{ key }}/management/matches/all/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+        <!-- 修复Back按钮：返回到赛事列表页面 -->
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
     </div>
 
     <!-- Tournament Progress -->
@@ -12,22 +14,24 @@
         <div style="text-align: center; flex: 1;">
             <div style="font-size: 1.2rem; font-weight: 600; color: var(--uwc-blue);">Round 1</div>
             <div style="color: var(--text-light);">Quarter Finals</div>
-            <div style="font-size: 0.9rem; color: var(--uwc-green); font-weight: 600;">{{ round1_completed }}/6 Completed</div>
+            <div style="font-size: 0.9rem; color: var(--uwc-green); font-weight: 600;">{{ round1_completed }}/{{ expected_qf }} Completed</div>
             <div style="width: 80%; margin: 0.5rem auto; height: 8px; background: #eee; border-radius: 4px; overflow: hidden;">
-                <div style="width: {{ (round1_completed/6*100)|int if round1_completed else 0 }}%; height: 100%; background: var(--uwc-green); border-radius: 4px;"></div>
+                <div style="width: {{ (round1_completed/expected_qf*100)|int if expected_qf else 0 }}%; height: 100%; background: var(--uwc-green); border-radius: 4px;"></div>
             </div>
+            <a href="/{{ key }}/management/matches/round/{{ event_id }}/1/" style="display: inline-block; margin-top: 0.5rem; color: var(--uwc-green); text-decoration: none;">View Matches →</a>
         </div>
         <div style="text-align: center; flex: 1; border-left: 1px solid #eee; border-right: 1px solid #eee;">
             <div style="font-size: 1.2rem; font-weight: 600; color: var(--uwc-blue);">Round 2</div>
             <div style="color: var(--text-light);">Semi Finals</div>
-            <div style="font-size: 0.9rem; color: #F2A900; font-weight: 600;">{{ round2_completed }}/3 Completed</div>
+            <div style="font-size: 0.9rem; color: #F2A900; font-weight: 600;">{{ round2_completed }}/{{ expected_sf }} Completed</div>
             <div style="width: 80%; margin: 0.5rem auto; height: 8px; background: #eee; border-radius: 4px; overflow: hidden;">
-                <div style="width: {{ (round2_completed/3*100)|int if round2_completed else 0 }}%; height: 100%; background: #F2A900; border-radius: 4px;"></div>
+                <div style="width: {{ (round2_completed/expected_sf*100)|int if expected_sf else 0 }}%; height: 100%; background: #F2A900; border-radius: 4px;"></div>
             </div>
+            <a href="/{{ key }}/management/matches/round/{{ event_id }}/2/" style="display: inline-block; margin-top: 0.5rem; color: #F2A900; text-decoration: none;">View Matches →</a>
         </div>
         <div style="text-align: center; flex: 1;">
             <div style="font-size: 1.2rem; font-weight: 600; color: var(--uwc-blue);">Round 3</div>
-            <div style="color: var(--text-light);">Round Robin</div>
+            <div style="color: var(--text-light);">Finals</div>
             <div style="font-size: 0.9rem; color: #F2A900; font-weight: 600;">
                 {% set round3_completed = round3_matches|selectattr('winner_name', 'ne', 'TBD')|list|length %}
                 {{ round3_completed }}/3 Completed
@@ -35,6 +39,7 @@
             <div style="width: 80%; margin: 0.5rem auto; height: 8px; background: #eee; border-radius: 4px; overflow: hidden;">
                 <div style="width: {{ (round3_completed/3*100)|int if round3_completed else 0 }}%; height: 100%; background: #F2A900; border-radius: 4px;"></div>
             </div>
+            <a href="/{{ key }}/management/matches/round/{{ event_id }}/3/" style="display: inline-block; margin-top: 0.5rem; color: #F2A900; text-decoration: none;">View Matches →</a>
         </div>
     </div>
 
@@ -60,7 +65,7 @@
                 <tbody>
                     {% for match in matches if match.round_number == 1 %}
                     <tr style="border-bottom: 1px solid #eee; {% if match.winner_name != 'TBD' %}background: #f0f9f0;{% endif %}">
-                        <td style="padding: 1rem 0.5rem; font-weight: 600;">Match {{ loop.index }}</td>
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ match.match_display }}</td>
                         <td style="padding: 1rem 0.5rem;">
                             <div style="font-weight: 600;">{{ match.player1_name }}</div>
                             <div style="color: var(--uwc-green); font-size: 0.9rem;">{{ match.player1_house }}</div>
@@ -101,7 +106,7 @@
         <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.5rem;">
             <span style="background: #F2A900; color: white; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 600;">2</span>
             <h3 style="color: var(--uwc-blue); margin: 0;">Semi Finals</h3>
-            {% if round1_completed < 6 %}
+            {% if round1_completed < expected_qf %}
             <span style="background: #fff3cd; color: #856404; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.85rem; margin-left: 1rem;">
                 Locked - Complete Round 1 first
             </span>
@@ -123,7 +128,7 @@
                 <tbody>
                     {% for match in matches if match.round_number == 2 %}
                     <tr style="border-bottom: 1px solid #eee; {% if match.winner_name != 'TBD' %}background: #fff3e0;{% endif %}">
-                        <td style="padding: 1rem 0.5rem; font-weight: 600;">Match {{ loop.index }}</td>
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ match.match_display }}</td>
                         <td style="padding: 1rem 0.5rem;">
                             {% if match.player1_name != 'TBD' %}
                             <div style="font-weight: 600;">{{ match.player1_name }}</div>
@@ -175,8 +180,8 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
         <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.5rem;">
             <span style="background: #F2A900; color: white; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 600;">3</span>
-            <h3 style="color: var(--uwc-blue); margin: 0;">Round Robin Finals</h3>
-            {% if round2_completed < 3 %}
+            <h3 style="color: var(--uwc-blue); margin: 0;">Finals</h3>
+            {% if round2_completed < expected_sf %}
             <span style="background: #fff3cd; color: #856404; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.85rem; margin-left: 1rem;">
                 Locked - Complete Round 2 first
             </span>
@@ -198,12 +203,7 @@
                 <tbody>
                     {% for match in round3_matches %}
                     <tr style="border-bottom: 1px solid #eee; {% if match.winner_name != 'TBD' %}background: #f0f9f0;{% endif %}">
-                        <td style="padding: 1rem 0.5rem; font-weight: 600;">
-                            {% if loop.index == 1 %}Match A
-                            {% elif loop.index == 2 %}Match B
-                            {% else %}Match C
-                            {% endif %}
-                        </td>
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ match.match_display }}</td>
                         <td style="padding: 1rem 0.5rem;">
                             {% if match.player1_name != 'TBD' %}
                             <div style="font-weight: 600;">{{ match.player1_name }}</div>
@@ -235,7 +235,7 @@
                             {% endif %}
                         </td>
                         <td style="padding: 1rem 0.5rem;">
-                            {% if match.player1_name != 'TBD' and match.player2_name != 'TBD' and round2_completed == 3 %}
+                            {% if match.player1_name != 'TBD' and match.player2_name != 'TBD' and round2_completed == expected_sf %}
                             <a href="/{{ key }}/management/matches/all/{{ event_id }}/{{ match.match_uni_id }}/" 
                                style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; display: inline-block;">
                                 Upload Score
@@ -251,11 +251,11 @@
         </div>
 
         <!-- Round 3 完成进度 -->
-        {% set round3_completed = round3_matches|selectattr('winner_name', 'ne', 'TBD')|list|length %}
         <div style="margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-weight: 600;">Round Robin Progress: {{ round3_completed }}/3 matches completed</span>
+                <span style="font-weight: 600;">Finals Progress: {{ round3_matches|selectattr('winner_name', 'ne', 'TBD')|list|length }}/3 matches completed</span>
                 <div style="width: 200px; height: 8px; background: #eee; border-radius: 4px; overflow: hidden;">
+                    {% set round3_completed = round3_matches|selectattr('winner_name', 'ne', 'TBD')|list|length %}
                     <div style="width: {{ (round3_completed/3*100)|int if round3_completed else 0 }}%; height: 100%; background: #F2A900; border-radius: 4px;"></div>
                 </div>
             </div>

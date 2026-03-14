@@ -1,0 +1,120 @@
+<!-- templates/management_team_scores.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h1 style="color: var(--uwc-blue);">{{ event.name }} - Upload Scores</h1>
+        <!-- 修复Back按钮：返回到赛事列表页面 -->
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
+    </div>
+
+    <!-- Live Score Display -->
+    <div style="background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; margin-bottom: 2rem; color: white; text-align: center;">
+        <h2 style="font-size: 2rem; margin-bottom: 1rem;">🏆 Live Match Center</h2>
+        <p>Select a match below to record scores</p>
+    </div>
+
+    <!-- Matches List -->
+    <div style="display: grid; gap: 1.5rem;">
+        {% for match in matches %}
+        <div class="match-card" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle);">
+            <div style="padding: 1.5rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <span style="background: {% if match.status == 'completed' %}#d4edda; color: #155724;{% else %}#fff3cd; color: #856404;{% endif %}; padding: 0.25rem 1rem; border-radius: 20px; font-size: 0.9rem;">
+                        {{ match.status|upper }}
+                    </span>
+                    <span style="color: var(--text-light);">{{ match.start_time }} | {{ match.court }}</span>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 2rem; align-items: center; margin-bottom: 2rem;">
+                    <!-- Team 1 -->
+                    <div style="text-align: center;">
+                        <div style="font-size: 1.5rem; font-weight: 700; color: var(--uwc-blue);">{{ match.team1_name }}</div>
+                        <div style="color: var(--text-light); font-size: 0.9rem;">Team 1</div>
+                    </div>
+                    
+                    <!-- Score -->
+                    <div style="text-align: center;">
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <span style="font-size: 3rem; font-weight: 700; color: var(--uwc-green);">{{ match.score1 }}</span>
+                            <span style="font-size: 2rem; color: var(--text-light);">:</span>
+                            <span style="font-size: 3rem; font-weight: 700; color: var(--uwc-green);">{{ match.score2 }}</span>
+                        </div>
+                        {% if match.winner_name %}
+                        <div style="margin-top: 0.5rem; color: var(--uwc-green); font-weight: 600;">
+                            🏆 Winner: {{ match.winner_name }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Team 2 -->
+                    <div style="text-align: center;">
+                        <div style="font-size: 1.5rem; font-weight: 700; color: var(--uwc-blue);">{{ match.team2_name }}</div>
+                        <div style="color: var(--text-light); font-size: 0.9rem;">Team 2</div>
+                    </div>
+                </div>
+                
+                <!-- Score Upload Form -->
+                <form method="POST" style="border-top: 1px solid #eee; padding-top: 1.5rem;">
+                    <input type="hidden" name="match_id" value="{{ match._id }}">
+                    <input type="hidden" name="team1_id" value="{{ match.team1_id }}">
+                    <input type="hidden" name="team2_id" value="{{ match.team2_id }}">
+                    
+                    <div style="display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 1rem; align-items: center;">
+                        <div>
+                            <label style="display: block; margin-bottom: 0.25rem;">{{ match.team1_name }} Score</label>
+                            <input type="number" name="score1" value="{{ match.score1 }}" min="0" required 
+                                   style="width: 100%; padding: 0.75rem; border: 2px solid #ddd; border-radius: 8px; text-align: center; font-size: 1.2rem;">
+                        </div>
+                        
+                        <span style="font-size: 1.5rem; color: var(--text-light);">:</span>
+                        
+                        <div>
+                            <label style="display: block; margin-bottom: 0.25rem;">{{ match.team2_name }} Score</label>
+                            <input type="number" name="score2" value="{{ match.score2 }}" min="0" required 
+                                   style="width: 100%; padding: 0.75rem; border: 2px solid #ddd; border-radius: 8px; text-align: center; font-size: 1.2rem;">
+                        </div>
+                        
+                        <button type="submit" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border: none; border-radius: 8px; cursor: pointer; white-space: nowrap;">
+                            Update Score
+                        </button>
+                    </div>
+                    
+                    <!-- Sport-specific score提示 -->
+                    {% if event.team_sport == 'basketball' %}
+                    <p style="margin-top: 0.5rem; font-size: 0.9rem; color: var(--text-light);">
+                        ⚡ Overtime: First to 3 points | ⏱️ 15-second shot clock
+                    </p>
+                    {% elif event.team_sport == 'volleyball' %}
+                    <p style="margin-top: 0.5rem; font-size: 0.9rem; color: var(--text-light);">
+                        🏐 21 points wins | Rotate servers after each point
+                    </p>
+                    {% elif event.team_sport == 'frisbee' %}
+                    <p style="margin-top: 0.5rem; font-size: 0.9rem; color: var(--text-light);">
+                        🥏 First to 9 points | Universal point if tied at time end
+                    </p>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+    .match-card {
+        transition: all 0.3s;
+    }
+    
+    .match-card:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-hover);
+    }
+    
+    input[type=number]:focus {
+        border-color: var(--uwc-green) !important;
+        outline: none;
+    }
+</style>
+{% endblock %}

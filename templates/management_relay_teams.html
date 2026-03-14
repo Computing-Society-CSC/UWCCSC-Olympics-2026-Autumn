@@ -1,0 +1,163 @@
+<!-- templates/management_relay_teams.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Register Teams</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if event.relay_type == '4x100' %}🏃 4×100m Sprint Relay
+                {% else %}🏊 4×50m Freestyle Relay (Mixed){% endif %}
+                - {{ event.team_comp }}
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
+    </div>
+
+    <!-- 接力赛规则提示 -->
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">📋 Relay Rules</h4>
+        <ul style="color: var(--text-light); margin-left: 1.5rem;">
+            <li>Each team consists of 4 participants</li>
+            {% if event.relay_type == '4x50_swim' %}
+            <li>Mixed relay: 2 males and 2 females (all-girls houses can have 4 females)</li>
+            <li>Swimmers must touch wall before next swimmer starts</li>
+            <li>False start leads to immediate disqualification</li>
+            {% else %}
+            <li>Same gender relay: 4 participants of same gender</li>
+            <li>Baton exchange must happen within exchange zone (5-10m)</li>
+            <li>False start: one warning, then disqualification</li>
+            {% endif %}
+        </ul>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 2rem;">
+        <!-- 队伍注册表单 -->
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📝 Register Teams</h3>
+            
+            <form method="POST" id="teamsForm">
+                <div id="teamsContainer">
+                    <!-- 队伍表单会由JavaScript生成 -->
+                </div>
+                
+                <button type="submit" style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer; margin-top: 1rem;">
+                    ✅ Register Teams
+                </button>
+            </form>
+        </div>
+
+        <!-- 已注册队伍列表 -->
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📋 Registered Teams</h3>
+            
+            {% if teams %}
+            <div style="display: flex; flex-direction: column; gap: 1rem;">
+                {% for team in teams %}
+                <div style="background: #f8f9fa; border-radius: 12px; padding: 1rem; border-left: 4px solid var(--uwc-green);">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span style="font-weight: 600;">{{ team.house_name }}</span>
+                        <span style="font-size: 0.9rem; color: var(--text-light);">Lane {{ team.lane }}, Heat {{ team.heat }}</span>
+                    </div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.9rem;">
+                        {% for player in team.players %}
+                        <span style="background: white; padding: 0.25rem 0.75rem; border-radius: 20px;">
+                            {{ player.player_name }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                    {% if team.result_time %}
+                    <div style="margin-top: 0.5rem; color: var(--uwc-green); font-weight: 600;">
+                        Time: {{ team.result_time }}s
+                        {% if team.rank %} (Rank: #{{ team.rank }}){% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color: var(--text-light); text-align: center; padding: 2rem;">No teams registered yet</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    const houses = {{ houses|tojson }};
+    
+    function createTeamForm(index) {
+        let houseOptions = '<option value="">Select House</option>';
+        houses.forEach(h => {
+            houseOptions += `<option value="${h._id}">${h.name}</option>`;
+        });
+        
+        return `
+            <div class="team-form" style="background: #f8f9fa; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; border-left: 4px solid var(--uwc-green);">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Team ${index}</h4>
+                
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">House</label>
+                        <select name="team${index}_house" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            ${houseOptions}
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Lane</label>
+                        <input type="number" name="team${index}_lane" value="${index}" min="1" max="8" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Heat</label>
+                        <input type="number" name="team${index}_heat" value="1" min="1" max="3" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Runner 1 Name</label>
+                        <input type="text" name="team${index}_player1" placeholder="Full name" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Runner 2 Name</label>
+                        <input type="text" name="team${index}_player2" placeholder="Full name" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Runner 3 Name</label>
+                        <input type="text" name="team${index}_player3" placeholder="Full name" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Runner 4 Name</label>
+                        <input type="text" name="team${index}_player4" placeholder="Full name" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // 生成12个队伍表单
+    window.onload = function() {
+        const container = document.getElementById('teamsContainer');
+        let html = '';
+        for (let i = 1; i <= 12; i++) {
+            html += createTeamForm(i);
+        }
+        container.innerHTML = html;
+    };
+</script>
+
+<style>
+    .team-form {
+        transition: all 0.3s;
+    }
+    
+    .team-form:hover {
+        box-shadow: var(--shadow-subtle);
+    }
+    
+    input:focus, select:focus {
+        border-color: var(--uwc-green) !important;
+        outline: none;
+    }
+</style>
+{% endblock %}

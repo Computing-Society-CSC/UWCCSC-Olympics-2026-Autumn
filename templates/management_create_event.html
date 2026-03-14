@@ -1,0 +1,354 @@
+<!-- templates/management_create_event.html - 修复Mixed Team部分 -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <h1 style="color: var(--uwc-blue);">Create New Event</h1>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+    </div>
+
+    <!-- Event Type Selection -->
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; margin-bottom: 2rem; box-shadow: var(--shadow-subtle);">
+        <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">1. Select Event Type</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+            <button type="button" class="event-type-btn" data-type="knockout" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer; transition: all 0.3s;">
+                <div style="font-size: 2rem; margin-bottom: 0.5rem;">⚔️</div>
+                <div style="font-weight: 600;">Knockout</div>
+                <div style="font-size: 0.9rem; color: var(--text-light);">Tennis, Table Tennis</div>
+            </button>
+            <button type="button" class="event-type-btn" data-type="team" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer;">
+                <div style="font-size: 2rem; margin-bottom: 0.5rem;">🏀</div>
+                <div style="font-weight: 600;">Team vs Team</div>
+                <div style="font-size: 0.9rem; color: var(--text-light);">Basketball, Volleyball, Frisbee</div>
+            </button>
+            <button type="button" class="event-type-btn" data-type="individual" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer;">
+                <div style="font-size: 2rem; margin-bottom: 0.5rem;">🏃</div>
+                <div style="font-weight: 600;">Individual</div>
+                <div style="font-size: 0.9rem; color: var(--text-light);">Track, Swimming, Long Jump</div>
+            </button>
+            <button type="button" class="event-type-btn" data-type="relay" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer;">
+                <div style="font-size: 2rem; margin-bottom: 0.5rem;">🏊</div>
+                <div style="font-weight: 600;">Relay</div>
+                <div style="font-size: 0.9rem; color: var(--text-light);">4×100m, 4×50m Medley</div>
+            </button>
+            <button type="button" class="event-type-btn" data-type="mixed" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer;">
+                <div style="font-size: 2rem; margin-bottom: 0.5rem;">🎯</div>
+                <div style="font-weight: 600;">Mixed Team</div>
+                <div style="font-size: 0.9rem; color: var(--text-light);">Archery (Team), Kayak</div>
+            </button>
+        </div>
+    </div>
+
+    <!-- Event Details Form -->
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">2. Event Details</h3>
+        
+        <form method="POST" id="eventForm">
+            <input type="hidden" name="event_type" id="event_type" value="">
+            
+            <!-- Basic Info (Common for all types) -->
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; margin-bottom: 2rem;">
+                <div style="grid-column: 1/-1;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Event Name</label>
+                    <input type="text" name="name" id="event_name" required placeholder="e.g. Tennis (Male)" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                </div>
+                
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Start Time</label>
+                    <input type="datetime-local" name="start_time" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                </div>
+                
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">End Time</label>
+                    <input type="datetime-local" name="end_time" required style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                </div>
+                
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Location</label>
+                    <input type="text" name="location" placeholder="e.g. Sports Hall" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                </div>
+                
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Category</label>
+                    <select name="category" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="Individual">👤 Individual</option>
+                        <option value="Team">👥 Team</option>
+                        <option value="House">🏘️ House</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Status</label>
+                    <select name="status" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="0">📅 Scheduled</option>
+                        <option value="1">🔥 In Progress</option>
+                        <option value="2">✅ Completed</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Knockout Fields -->
+            <div id="knockoutFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Knockout Tournament Settings</h4>
+                <div style="display: grid; gap: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Number of Players</label>
+                        <select name="knockout_players" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="8">8 Players (Quarter → Semi → Final)</option>
+                            <option value="12" selected>12 Players (QF → SF → Round Robin)</option>
+                            <option value="16">16 Players (Round of 16 → QF → SF → Final)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Match Format</label>
+                        <select name="knockout_format" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="11_points">11 Points (Tennis, Table Tennis)</option>
+                            <option value="3_sets">Best of 3 Sets (Tennis Finals)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Final Round Type</label>
+                        <select name="final_type" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="single">Single Final Match</option>
+                            <option value="round_robin" selected>Round Robin (3 players)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Team Fields -->
+            <div id="teamFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Team vs Team Settings</h4>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Sport Type</label>
+                        <select name="team_sport" id="team_sport" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="basketball">🏀 Basketball</option>
+                            <option value="volleyball">🏐 Volleyball</option>
+                            <option value="frisbee">🥏 Frisbee</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Individual Fields -->
+            <div id="individualFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Individual Event Settings</h4>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Event Type</label>
+                        <select name="individual_type" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="sprint">🏃 Sprint (60m/125m/400m)</option>
+                            <option value="distance">🏃 800m</option>
+                            <option value="swim">🏊 Swimming</option>
+                            <option value="jump">🦘 Long Jump</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Gender</label>
+                        <select name="gender" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Qualification</label>
+                        <select name="qualification" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="heat_winners">Heat Winners + Fastest Times</option>
+                            <option value="all_times">All by Time (800m)</option>
+                            <option value="two_attempts">2 Attempts (Long Jump)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Finalists</label>
+                        <input type="number" name="finalists" value="6" min="3" max="8" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Relay Fields -->
+            <div id="relayFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Relay Event Settings</h4>
+                <div style="display: grid; gap: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Relay Type</label>
+                        <select name="relay_type" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="4x100">4×100m Sprint Relay</option>
+                            <option value="4x50_swim">4×50m Freestyle Relay (Mixed)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mixed Team Fields - 修复默认选中Archery -->
+            <div id="mixedFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Mixed Team Settings</h4>
+                <div style="display: grid; gap: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Event</label>
+                        <select name="mixed_type" id="mixed_type" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="archery_team" selected>🏹 Archery (Mixed Team) - 2 participants per house</option>
+                            <option value="kayak">🚣 Kayak (1 Male + 1 Female)</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Archery Specific Settings -->
+                    <div id="archerySettings">
+                        <div style="margin-top: 1rem; padding: 1rem; background: white; border-radius: 8px;">
+                            <h5 style="color: var(--uwc-blue); margin-bottom: 0.75rem;">🏹 Archery Rules</h5>
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                                <div>
+                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Team Size</label>
+                                    <input type="text" value="2 participants" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
+                                </div>
+                                <div>
+                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Qualifying Arrows</label>
+                                    <input type="text" value="18 per person" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
+                                </div>
+                                <div>
+                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Qualification</label>
+                                    <input type="text" value="Top 4 Houses" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
+                                </div>
+                                <div>
+                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Final Format</label>
+                                    <input type="text" value="Bronze & Gold Finals" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
+                                </div>
+                            </div>
+                            <ul style="margin-top: 0.75rem; color: var(--text-light); font-size: 0.9rem; padding-left: 1.2rem;">
+                                <li>Each set: 3 arrows per person (6 per house)</li>
+                                <li>Points scoring: Win=2, Tie=1, Loss=0</li>
+                                <li>First to 6 points wins the match</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <!-- Kayak Specific Settings -->
+                    <div id="kayakSettings" style="display: none;">
+                        <div style="margin-top: 1rem; padding: 1rem; background: white; border-radius: 8px;">
+                            <h5 style="color: var(--uwc-blue); margin-bottom: 0.75rem;">🚣 Kayak Rules</h5>
+                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                                <div>
+                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Team Size</label>
+                                    <input type="text" value="1 Male + 1 Female" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
+                                </div>
+                                <div>
+                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Distance</label>
+                                    <input type="text" value="1.5 km" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
+                                </div>
+                            </div>
+                            <ul style="margin-top: 0.75rem; color: var(--text-light); font-size: 0.9rem; padding-left: 1.2rem;">
+                                <li>Both competitors race together</li>
+                                <li>Ranked by finish time</li>
+                                <li>Must pass swimming test first</li>
+                                <li>No interference with other kayaks</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Description -->
+            <div style="margin-bottom: 2rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Description (Optional)</label>
+                <textarea name="description" rows="3" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;"></textarea>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                Create Event
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Event type selection
+    const typeBtns = document.querySelectorAll('.event-type-btn');
+    const typeFields = document.querySelectorAll('.type-fields');
+    const eventTypeInput = document.getElementById('event_type');
+    const eventNameInput = document.getElementById('event_name');
+
+    typeBtns.forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            // Remove active class from all buttons
+            typeBtns.forEach(b => {
+                b.style.background = '#f8f9fa';
+                b.style.borderColor = '#ddd';
+            });
+            
+            // Highlight selected button
+            this.style.background = '#e8f4f8';
+            this.style.borderColor = 'var(--uwc-green)';
+            
+            // Get selected type
+            const type = this.dataset.type;
+            eventTypeInput.value = type;
+            
+            // Show/hide relevant fields
+            typeFields.forEach(field => field.style.display = 'none');
+            document.getElementById(type + 'Fields').style.display = 'block';
+            
+            // Auto-fill event name based on type
+            if (!eventNameInput.value) {
+                const typeNames = {
+                    knockout: 'Tennis (Male)',
+                    team: 'Basketball (Mixed)',
+                    individual: '60m Sprint (Male)',
+                    relay: '4×100m Relay (Male)',
+                    mixed: 'Archery (Mixed Team)'  // 默认显示Archery
+                };
+                eventNameInput.value = typeNames[type];
+            }
+        });
+    });
+
+    // Mixed type切换逻辑
+    const mixedTypeSelect = document.getElementById('mixed_type');
+    if (mixedTypeSelect) {
+        mixedTypeSelect.addEventListener('change', function() {
+            const archerySettings = document.getElementById('archerySettings');
+            const kayakSettings = document.getElementById('kayakSettings');
+            
+            if (this.value === 'archery_team') {
+                archerySettings.style.display = 'block';
+                kayakSettings.style.display = 'none';
+                document.getElementById('event_name').value = 'Archery (Mixed Team)';
+            } else {
+                archerySettings.style.display = 'none';
+                kayakSettings.style.display = 'block';
+                document.getElementById('event_name').value = 'Kayak (1M/1F)';
+            }
+        });
+
+        // 触发一次change事件，确保默认显示Archery
+        mixedTypeSelect.dispatchEvent(new Event('change'));
+    }
+
+    // Form validation
+    document.getElementById('eventForm').addEventListener('submit', function(e) {
+        const eventType = document.getElementById('event_type').value;
+        if (!eventType) {
+            e.preventDefault();
+            alert('Please select an event type first');
+        }
+    });
+</script>
+
+<style>
+    .event-type-btn:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-subtle);
+    }
+    
+    .type-fields {
+        border-left: 4px solid var(--uwc-green);
+        transition: all 0.3s;
+    }
+    
+    input:focus, select:focus, textarea:focus {
+        border-color: var(--uwc-green) !important;
+        outline: none;
+    }
+</style>
+{% endblock %}

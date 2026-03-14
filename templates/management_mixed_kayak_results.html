@@ -1,0 +1,185 @@
+<!-- templates/management_mixed_kayak_results.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Race Results</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                🚣 1.5 km Kayak Race · 1 Male + 1 Female per house
+            </p>
+        </div>
+        <div>
+            <a href="/{{ key }}/management/mixed/{{ event._id }}/teams/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">
+                ← Back to Teams
+            </a>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
+    </div>
+
+    <!-- Race Rules -->
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">📋 Race Rules</h4>
+        <ul style="color: var(--text-light); margin-left: 1.5rem;">
+            <li>Total distance: 1.5 km (from dock to bridge)</li>
+            <li>All teams race together</li>
+            <li>No interference with other kayaks (pulling, pushing, tipping)</li>
+            <li>Must follow lifeguard instructions at all times</li>
+            <li>Athletes must be aware of orange buoys near shore</li>
+        </ul>
+    </div>
+
+    {% if not teams %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 2rem; text-align: center;">
+        <p style="color: #856404; margin-bottom: 1rem;">No teams registered yet. Please register teams first.</p>
+        <a href="/{{ key }}/management/mixed/{{ event._id }}/teams/" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border-radius: 30px; text-decoration: none;">
+            Register Teams
+        </a>
+    </div>
+    {% else %}
+
+    <form method="POST" id="timeForm">
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--uwc-green);">
+                        <th style="padding: 1rem 0.5rem; text-align: left;">House</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Participants</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">Minutes</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">Seconds</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">DQ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set house_order = ['A3', 'A4', 'A5', 'A6', 'B3', 'B4', 'B5', 'C3', 'C4', 'C5', 'C6', 'F0'] %}
+                    {% for house_id in house_order %}
+                        {% for team in teams %}
+                            {% if team.house_id == house_id %}
+                                {% set minutes = (team.result_time // 60)|int if team.result_time else '' %}
+                                {% set seconds = (team.result_time % 60)|round(2) if team.result_time else '' %}
+                                <tr style="border-bottom: 1px solid #eee;">
+                                    <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ team.house_name }}</td>
+                                    <td style="padding: 1rem 0.5rem;">
+                                        <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                                            {% for player in team.players %}
+                                            <span style="font-size: 0.9rem;">{{ player.player_name }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    </td>
+                                    <td style="padding: 1rem 0.5rem; text-align: center;">
+                                        <input type="number" name="minutes_{{ team._id }}" 
+                                               value="{{ minutes }}" min="0" max="30" step="1"
+                                               placeholder="min"
+                                               style="width: 80px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                                    </td>
+                                    <td style="padding: 1rem 0.5rem; text-align: center;">
+                                        <input type="number" name="seconds_{{ team._id }}" 
+                                               value="{{ seconds }}" min="0" max="59.99" step="0.01"
+                                               placeholder="sec"
+                                               style="width: 80px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                                    </td>
+                                    <td style="padding: 1rem 0.5rem; text-align: center;">
+                                        <input type="checkbox" name="dq_{{ team._id }}" {% if team.disqualified %}checked{% endif %}>
+                                        <label style="margin-left: 0.25rem;">DQ</label>
+                                    </td>
+                                </tr>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div style="margin-top: 1rem; padding: 0.5rem; background: #e8f4f8; border-radius: 8px; font-size: 0.9rem; color: var(--uwc-blue); text-align: center;">
+                ⏱️ Format: Minutes and seconds (e.g., 5 in Minutes and 30.5 in Seconds for 5 minutes 30.5 seconds). If under 1 minute, leave Minutes empty.
+            </div>
+
+            <div style="margin-top: 2rem;">
+                <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                    ✅ Save Results & Calculate Rankings
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Current Rankings -->
+    {% set ranked_teams = [] %}
+    {% for team in teams %}
+        {% if team.result_time and not team.disqualified %}
+            {% set _ = ranked_teams.append(team) %}
+        {% endif %}
+    {% endfor %}
+    
+    {% if ranked_teams %}
+    <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
+        <h3 style="margin-bottom: 1.5rem;">🏆 Final Rankings</h3>
+        <div style="display: grid; gap: 1rem;">
+            {% for team in ranked_teams|sort(attribute='result_time') %}
+            {% set minutes = (team.result_time // 60)|int %}
+            {% set seconds = (team.result_time % 60)|round(2) %}
+            <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.1); border-radius: 8px;">
+                <div style="width: 40px; height: 40px; background: {% if loop.index == 1%}#FFD700{% elif loop.index == 2%}#C0C0C0{% elif loop.index == 3%}#CD7F32{% else %}rgba(255,255,255,0.2){% endif %}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                    {{ loop.index }}
+                </div>
+                <div style="flex: 1;">
+                    <div style="font-weight: 600;">{{ team.house_name }}</div>
+                    <div style="font-size: 0.9rem; opacity: 0.9;">
+                        Time: {% if minutes > 0 %}{{ minutes }}m {% endif %}{{ seconds }}s
+                    </div>
+                </div>
+                {% if loop.index <= 3 %}
+                <div style="background: rgba(255,255,255,0.2); padding: 0.25rem 1rem; border-radius: 20px;">
+                    {% if loop.index == 1 %}🥇 Gold
+                    {% elif loop.index == 2 %}🥈 Silver
+                    {% else %}🥉 Bronze{% endif %}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% endif %}
+</div>
+
+<script>
+document.getElementById('timeForm').addEventListener('submit', function(e) {
+    const minuteInputs = document.querySelectorAll('input[name^="minutes_"]');
+    const secondInputs = document.querySelectorAll('input[name^="seconds_"]');
+    
+    for (let i = 0; i < minuteInputs.length; i++) {
+        const seconds = secondInputs[i].value ? parseFloat(secondInputs[i].value) : 0;
+        
+        if (seconds >= 60) {
+            alert('Seconds must be less than 60');
+            e.preventDefault();
+            return false;
+        }
+    }
+});
+</script>
+
+<style>
+    input[type=number]:focus {
+        border-color: #F2A900 !important;
+        outline: none;
+    }
+    
+    input[type=checkbox] {
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+    }
+    
+    table tr:hover {
+        background: #f8f9fa;
+    }
+    
+    /* 让两列时间输入框对齐 */
+    td:nth-child(3), td:nth-child(4) {
+        text-align: center;
+        vertical-align: middle;
+    }
+</style>
+{% endblock %}

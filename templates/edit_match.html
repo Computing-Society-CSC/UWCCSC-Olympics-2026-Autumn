@@ -1,13 +1,27 @@
+<!-- templates/edit_match.html - 修改删除按钮的确认信息 -->
 {% extends "base.html" %}
 
 {% block content %}
 <div class="container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
         <h1 style="color: var(--uwc-blue);">Edit Match</h1>
-        <a href="/{{ key }}/management/matches/all/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
     </div>
 
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; max-width: 600px; margin: 0 auto; box-shadow: var(--shadow-subtle);">
+        <!-- 赛事类型提示 -->
+        <div style="margin-bottom: 1.5rem; padding: 1rem; background: #e8f4f8; border-radius: 8px;">
+            <p style="margin: 0; color: var(--uwc-blue);">
+                <strong>Event Type:</strong> 
+                {% if event.event_type == 'knockout' %}⚔️ Knockout Tournament
+                {% elif event.event_type == 'team' %}🏀 Team vs Team
+                {% elif event.event_type == 'individual' %}🏃 Individual
+                {% elif event.event_type == 'relay' %}🏊 Relay
+                {% elif event.event_type == 'mixed' %}🎯 Mixed Team
+                {% else %}📋 General{% endif %}
+            </p>
+        </div>
+
         <form method="POST">
             <!-- 比赛名称 -->
             <div style="margin-bottom: 1.5rem;">
@@ -74,13 +88,24 @@
                 
                 <button type="submit" name="delete" value="1" 
                         style="flex: 1; background: #dc3545; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;"
-                        onclick="return confirm('Are you sure you want to delete this match? This will also delete all related matches and scores.')">
+                        onclick="return confirmDelete()">
                     Delete
                 </button>
             </div>
         </form>
     </div>
 </div>
+
+<script>
+function confirmDelete() {
+    return confirm('⚠️ WARNING: Deleting this event will also delete:\n' +
+                  '- All match results and scores\n' +
+                  '- All heats and timing data\n' +
+                  '- All team schedules\n' +
+                  '- Associated points will be deducted\n\n' +
+                  'This action cannot be undone. Are you sure?');
+}
+</script>
 
 <style>
     .container {

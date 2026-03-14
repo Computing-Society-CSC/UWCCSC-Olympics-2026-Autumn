@@ -1,0 +1,180 @@
+<!-- templates/management_relay_results.html - 修改时间输入部分 -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Record Results</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if event.relay_type == '4x100' %}🏃 4×100m Sprint Relay
+                {% else %}🏊 4×50m Freestyle Relay (Mixed){% endif %}
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
+    </div>
+
+    <!-- 如果没有队伍，显示提示 -->
+    {% if not teams %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 2rem; text-align: center; margin-bottom: 2rem;">
+        <p style="color: #856404; margin-bottom: 1rem;">No teams registered yet. Please register teams first.</p>
+        <a href="/{{ key }}/management/relay/{{ event._id }}/teams/" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border-radius: 30px; text-decoration: none;">
+            Register Teams
+        </a>
+    </div>
+    {% else %}
+
+    <!-- 按Heat分组 -->
+    {% set heats_dict = {} %}
+    {% for team in teams %}
+        {% set heat_num = team.heat|string %}
+        {% if heat_num not in heats_dict %}
+            {% set _ = heats_dict.__setitem__(heat_num, []) %}
+        {% endif %}
+        {% set _ = heats_dict[heat_num].append(team) %}
+    {% endfor %}
+
+    <form method="POST" id="timeForm">
+        {% for heat_num in range(1, 4) %}
+        {% set heat_num_str = heat_num|string %}
+        {% if heat_num_str in heats_dict %}
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; margin-bottom: 2rem; box-shadow: var(--shadow-subtle);">
+            <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">🔥 Heat {{ heat_num }}</h3>
+            
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--uwc-green);">
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Lane</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">House</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Team Members</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;" colspan="2">Time (minutes:seconds)</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">DQ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for team in heats_dict[heat_num_str]|sort(attribute='lane') %}
+                    {% set minutes = (team.result_time // 60)|int if team.result_time else '' %}
+                    {% set seconds = (team.result_time % 60)|round(2) if team.result_time else '' %}
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ team.lane }}</td>
+                        <td style="padding: 1rem 0.5rem;">{{ team.house_name }}</td>
+                        <td style="padding: 1rem 0.5rem;">
+                            <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                                {% for player in team.players %}
+                                <span style="font-size: 0.9rem;">{{ player.player_name }}</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td style="padding: 1rem 0.5rem; width: 80px;">
+                            <input type="number" name="minutes_{{ team._id }}" 
+                                   value="{{ minutes }}" min="0" max="10" step="1"
+                                   placeholder="min"
+                                   style="width: 70px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                        </td>
+                        <td style="padding: 1rem 0.5rem; width: 100px;">
+                            <input type="number" name="seconds_{{ team._id }}" 
+                                   value="{{ seconds }}" min="0" max="59.99" step="0.01"
+                                   placeholder="sec"
+                                   style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                            <span style="margin-left: 0.25rem;">s</span>
+                        </td>
+                        <td style="padding: 1rem 0.5rem;">
+                            <input type="checkbox" name="dq_{{ team._id }}" {% if team.disqualified %}checked{% endif %}>
+                            <label>DQ</label>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            
+            <div style="margin-top: 1rem; padding: 0.5rem; background: #e8f4f8; border-radius: 8px; font-size: 0.9rem; color: var(--uwc-blue);">
+                ⏱️ Format: Minutes (0-10) and Seconds (0-59.99). If under 1 minute, leave minutes empty.
+            </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        <div style="display: flex; gap: 1rem;">
+            <button type="submit" style="flex: 1; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                ✅ Save Results & Calculate Rankings
+            </button>
+            <a href="/{{ key }}/management/relay/{{ event._id }}/teams/" style="flex: 0 0 auto; background: var(--uwc-blue); color: white; padding: 1rem 2rem; border-radius: 8px; text-decoration: none; text-align: center;">
+                Edit Teams
+            </a>
+        </div>
+    </form>
+
+    <!-- 显示当前排名 -->
+    {% set ranked_teams = [] %}
+    {% for team in teams %}
+        {% if team.result_time and not team.disqualified %}
+            {% set _ = ranked_teams.append(team) %}
+        {% endif %}
+    {% endfor %}
+    
+    {% if ranked_teams %}
+    <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
+        <h3 style="margin-bottom: 1.5rem;">🏆 Current Rankings</h3>
+        <div style="display: grid; gap: 1rem;">
+            {% for team in ranked_teams|sort(attribute='result_time') %}
+            {% set minutes = (team.result_time // 60)|int %}
+            {% set seconds = (team.result_time % 60)|round(2) %}
+            <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.1); border-radius: 8px;">
+                <div style="width: 40px; height: 40px; background: {% if loop.index == 1%}#FFD700{% elif loop.index == 2%}#C0C0C0{% elif loop.index == 3%}#CD7F32{% else %}rgba(255,255,255,0.2){% endif %}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                    {{ loop.index }}
+                </div>
+                <div style="flex: 1;">
+                    <div style="font-weight: 600;">{{ team.house_name }}</div>
+                    <div style="font-size: 0.9rem; opacity: 0.9;">
+                        Time: {% if minutes > 0 %}{{ minutes }}m {% endif %}{{ seconds }}s
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% endif %}
+</div>
+
+<script>
+document.getElementById('timeForm').addEventListener('submit', function(e) {
+    // 在提交前可以添加验证
+    const minuteInputs = document.querySelectorAll('input[name^="minutes_"]');
+    const secondInputs = document.querySelectorAll('input[name^="seconds_"]');
+    
+    for (let i = 0; i < minuteInputs.length; i++) {
+        const minutes = minuteInputs[i].value ? parseFloat(minuteInputs[i].value) : 0;
+        const seconds = secondInputs[i].value ? parseFloat(secondInputs[i].value) : 0;
+        
+        if (seconds >= 60) {
+            alert('Seconds must be less than 60');
+            e.preventDefault();
+            return false;
+        }
+    }
+});
+</script>
+
+<style>
+    input[type=number]:focus {
+        border-color: var(--uwc-green) !important;
+        outline: none;
+    }
+    
+    input[type=checkbox] {
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+    }
+    
+    table tr:hover {
+        background: #f8f9fa;
+    }
+    
+    input[type=number] {
+        text-align: center;
+    }
+</style>
+{% endblock %}

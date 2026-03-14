@@ -1,0 +1,138 @@
+<!-- templates/management_mixed_qualifying.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Qualifying Round</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                🏹 18 arrows per person · 360 points maximum per house
+            </p>
+        </div>
+        <div>
+            <a href="/{{ key }}/management/mixed/{{ event._id }}/teams/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">
+                ← Back to Teams
+            </a>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
+    </div>
+
+    <!-- Qualification Rules -->
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">📋 Qualification Rules</h4>
+        <ul style="color: var(--text-light); margin-left: 1.5rem;">
+            <li>Each participant shoots 18 arrows (3 sets of 6 arrows)</li>
+            <li>House total = both participants' scores combined (max 360 points)</li>
+            <li>Top 4 houses advance to finals</li>
+            <li>Final matchups: 1st vs 4th, 2nd vs 3rd</li>
+        </ul>
+    </div>
+
+    {% if not teams %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 2rem; text-align: center;">
+        <p style="color: #856404; margin-bottom: 1rem;">No teams registered yet. Please register teams first.</p>
+        <a href="/{{ key }}/management/mixed/{{ event._id }}/teams/" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border-radius: 30px; text-decoration: none;">
+            Register Teams
+        </a>
+    </div>
+    {% else %}
+
+    <form method="POST">
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--uwc-green);">
+                        <th style="padding: 1rem 0.5rem; text-align: left;">House</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Participant 1</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Participant 2</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">Total Score</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">Rank</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for team in teams %}
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ team.house_name }}</td>
+                        <td style="padding: 1rem 0.5rem;">
+                            {% for player in team.players %}
+                                {% if loop.index == 1 %}
+                                {{ player.player_name }}
+                                {% endif %}
+                            {% endfor %}
+                        </td>
+                        <td style="padding: 1rem 0.5rem;">
+                            {% for player in team.players %}
+                                {% if loop.index == 2 %}
+                                {{ player.player_name }}
+                                {% endif %}
+                            {% endfor %}
+                        </td>
+                        <td style="padding: 1rem 0.5rem; text-align: center;">
+                            <input type="number" name="score_{{ team._id }}" 
+                                   value="{{ team.qualifying_score if team.qualifying_score else '' }}"
+                                   min="0" max="360" step="1"
+                                   style="width: 100px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                        </td>
+                        <td style="padding: 1rem 0.5rem; text-align: center;">
+                            {% if team.qualifying_rank %}
+                            <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px;">
+                                #{{ team.qualifying_rank }}
+                            </span>
+                            {% else %}
+                            —
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div style="margin-top: 2rem; display: flex; gap: 1rem;">
+                <button type="submit" style="flex: 1; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                    ✅ Save Scores & Calculate Rankings
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Live Rankings -->
+    {% set ranked_teams = teams|selectattr('qualifying_score', 'ne', None)|list %}
+    {% if ranked_teams %}
+    <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
+        <h3 style="margin-bottom: 1.5rem;">🏆 Current Qualifying Rankings</h3>
+        <div style="display: grid; gap: 1rem;">
+            {% for team in ranked_teams|sort(attribute='qualifying_score', reverse=true) %}
+            <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.1); border-radius: 8px;">
+                <div style="width: 40px; height: 40px; background: {% if loop.index == 1%}#FFD700{% elif loop.index == 2%}#C0C0C0{% elif loop.index == 3%}#CD7F32{% else %}rgba(255,255,255,0.2){% endif %}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                    {{ loop.index }}
+                </div>
+                <div style="flex: 1;">
+                    <div style="font-weight: 600;">{{ team.house_name }}</div>
+                    <div style="font-size: 0.9rem; opacity: 0.9;">Score: {{ team.qualifying_score }} points</div>
+                </div>
+                {% if loop.index <= 4 %}
+                <div style="background: rgba(255,255,255,0.2); padding: 0.25rem 1rem; border-radius: 20px; font-size: 0.9rem;">
+                    ⭐ Qualified for Finals
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% endif %}
+</div>
+
+<style>
+    input[type=number]:focus {
+        border-color: #F2A900 !important;
+        outline: none;
+    }
+    
+    table tr:hover {
+        background: #f8f9fa;
+    }
+</style>
+{% endblock %}

@@ -1,10 +1,12 @@
+<!-- templates/management_commit_winner.html - 修复Back按钮 -->
 {% extends "base.html" %}
 
 {% block content %}
 <div class="container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
         <h1 style="color: var(--uwc-blue);">Submit Winners</h1>
-        <a href="/{{ key }}/management/matches/all/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+        <!-- 修复Back按钮：返回到赛事列表页面 -->
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
     </div>
 
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; max-width: 600px; margin: 0 auto; box-shadow: var(--shadow-subtle);">
@@ -87,4 +89,23 @@
     setupAutocomplete('second_place', 'second_suggestions');
     setupAutocomplete('third_place', 'third_suggestions');
 </script>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 0 2rem;
+    }
+    
+    input:focus {
+        border-color: var(--uwc-green) !important;
+        outline: none;
+    }
+    
+    #first_suggestions div:hover, 
+    #second_suggestions div:hover, 
+    #third_suggestions div:hover {
+        background: #f0f0f0;
+    }
+</style>
 {% endblock %}
