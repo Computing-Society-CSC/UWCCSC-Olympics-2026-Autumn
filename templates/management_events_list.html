@@ -1,4 +1,4 @@
-<!-- templates/management_events_list.html - 完全修复版 -->
+<!-- templates/management_events_list.html - 删除调试信息 -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -90,14 +90,16 @@
                         <a href="/{{ key }}/management/team/{{ event._id }}/scores/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Scores</a>
                     
                     {% elif event.event_type == 'mixed' %}
-                        <!-- Mixed Team 赛事 -->
+                        <!-- 先显示 Teams 按钮 -->
+                        <a href="/{{ key }}/management/mixed/{{ event._id }}/teams/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Teams</a>
+                        
+                        <!-- 根据类型显示第二个按钮 -->
                         {% if event.mixed_type == 'archery_team' %}
-                            <!-- Archery 赛事显示 Schedule 和 Scores -->
-                            <a href="/{{ key }}/management/mixed/{{ event._id }}/schedule/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Schedule</a>
-                            <a href="/{{ key }}/management/mixed/{{ event._id }}/scores/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Scores</a>
+                            <!-- 射箭 -->
+                            <a href="/{{ key }}/management/mixed/{{ event._id }}/qualifying/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Qualifying</a>
+                            <a href="/{{ key }}/management/mixed/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
                         {% elif event.mixed_type == 'kayak' %}
-                            <!-- Kayak 赛事 -->
-                            <a href="/{{ key }}/management/mixed/{{ event._id }}/schedule/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Schedule</a>
+                            <!-- 皮划艇 -->
                             <a href="/{{ key }}/management/mixed/{{ event._id }}/kayak-results/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Results</a>
                         {% endif %}
                     

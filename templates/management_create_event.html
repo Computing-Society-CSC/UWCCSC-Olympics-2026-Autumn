@@ -1,4 +1,4 @@
-<!-- templates/management_create_event.html - 修复Mixed Team部分 -->
+<!-- templates/management_create_event.html - 修复 mixed_type 提交 -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -181,69 +181,17 @@
                 </div>
             </div>
 
-            <!-- Mixed Team Fields - 修复默认选中Archery -->
+            <!-- Mixed Team Fields -->
             <div id="mixedFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
                 <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Mixed Team Settings</h4>
                 <div style="display: grid; gap: 1rem;">
                     <div>
                         <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Event</label>
-                        <select name="mixed_type" id="mixed_type" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <select name="mixed_type" id="mixed_type" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;" required>
+                            <option value="">Select Event Type</option>
                             <option value="archery_team" selected>🏹 Archery (Mixed Team) - 2 participants per house</option>
                             <option value="kayak">🚣 Kayak (1 Male + 1 Female)</option>
                         </select>
-                    </div>
-                    
-                    <!-- Archery Specific Settings -->
-                    <div id="archerySettings">
-                        <div style="margin-top: 1rem; padding: 1rem; background: white; border-radius: 8px;">
-                            <h5 style="color: var(--uwc-blue); margin-bottom: 0.75rem;">🏹 Archery Rules</h5>
-                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
-                                <div>
-                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Team Size</label>
-                                    <input type="text" value="2 participants" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
-                                </div>
-                                <div>
-                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Qualifying Arrows</label>
-                                    <input type="text" value="18 per person" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
-                                </div>
-                                <div>
-                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Qualification</label>
-                                    <input type="text" value="Top 4 Houses" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
-                                </div>
-                                <div>
-                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Final Format</label>
-                                    <input type="text" value="Bronze & Gold Finals" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
-                                </div>
-                            </div>
-                            <ul style="margin-top: 0.75rem; color: var(--text-light); font-size: 0.9rem; padding-left: 1.2rem;">
-                                <li>Each set: 3 arrows per person (6 per house)</li>
-                                <li>Points scoring: Win=2, Tie=1, Loss=0</li>
-                                <li>First to 6 points wins the match</li>
-                            </ul>
-                        </div>
-                    </div>
-                    
-                    <!-- Kayak Specific Settings -->
-                    <div id="kayakSettings" style="display: none;">
-                        <div style="margin-top: 1rem; padding: 1rem; background: white; border-radius: 8px;">
-                            <h5 style="color: var(--uwc-blue); margin-bottom: 0.75rem;">🚣 Kayak Rules</h5>
-                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
-                                <div>
-                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Team Size</label>
-                                    <input type="text" value="1 Male + 1 Female" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
-                                </div>
-                                <div>
-                                    <label style="display: block; margin-bottom: 0.25rem; font-weight: 500;">Distance</label>
-                                    <input type="text" value="1.5 km" readonly style="width: 100%; padding: 0.5rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
-                                </div>
-                            </div>
-                            <ul style="margin-top: 0.75rem; color: var(--text-light); font-size: 0.9rem; padding-left: 1.2rem;">
-                                <li>Both competitors race together</li>
-                                <li>Ranked by finish time</li>
-                                <li>Must pass swimming test first</li>
-                                <li>No interference with other kayaks</li>
-                            </ul>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -296,34 +244,12 @@
                     team: 'Basketball (Mixed)',
                     individual: '60m Sprint (Male)',
                     relay: '4×100m Relay (Male)',
-                    mixed: 'Archery (Mixed Team)'  // 默认显示Archery
+                    mixed: 'Archery (Mixed Team)'
                 };
                 eventNameInput.value = typeNames[type];
             }
         });
     });
-
-    // Mixed type切换逻辑
-    const mixedTypeSelect = document.getElementById('mixed_type');
-    if (mixedTypeSelect) {
-        mixedTypeSelect.addEventListener('change', function() {
-            const archerySettings = document.getElementById('archerySettings');
-            const kayakSettings = document.getElementById('kayakSettings');
-            
-            if (this.value === 'archery_team') {
-                archerySettings.style.display = 'block';
-                kayakSettings.style.display = 'none';
-                document.getElementById('event_name').value = 'Archery (Mixed Team)';
-            } else {
-                archerySettings.style.display = 'none';
-                kayakSettings.style.display = 'block';
-                document.getElementById('event_name').value = 'Kayak (1M/1F)';
-            }
-        });
-
-        // 触发一次change事件，确保默认显示Archery
-        mixedTypeSelect.dispatchEvent(new Event('change'));
-    }
 
     // Form validation
     document.getElementById('eventForm').addEventListener('submit', function(e) {
@@ -331,6 +257,16 @@
         if (!eventType) {
             e.preventDefault();
             alert('Please select an event type first');
+            return;
+        }
+        
+        // 如果是 mixed 类型，确保 mixed_type 被选中
+        if (eventType === 'mixed') {
+            const mixedType = document.getElementById('mixed_type').value;
+            if (!mixedType) {
+                e.preventDefault();
+                alert('Please select an event type for Mixed Team');
+            }
         }
     });
 </script>

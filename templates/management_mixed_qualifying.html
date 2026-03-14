@@ -1,4 +1,4 @@
-<!-- templates/management_mixed_qualifying.html -->
+<!-- templates/management_mixed_qualifying.html - 修复house排序 -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -51,39 +51,44 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for team in teams %}
-                    <tr style="border-bottom: 1px solid #eee;">
-                        <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ team.house_name }}</td>
-                        <td style="padding: 1rem 0.5rem;">
-                            {% for player in team.players %}
-                                {% if loop.index == 1 %}
-                                {{ player.player_name }}
-                                {% endif %}
-                            {% endfor %}
-                        </td>
-                        <td style="padding: 1rem 0.5rem;">
-                            {% for player in team.players %}
-                                {% if loop.index == 2 %}
-                                {{ player.player_name }}
-                                {% endif %}
-                            {% endfor %}
-                        </td>
-                        <td style="padding: 1rem 0.5rem; text-align: center;">
-                            <input type="number" name="score_{{ team._id }}" 
-                                   value="{{ team.qualifying_score if team.qualifying_score else '' }}"
-                                   min="0" max="360" step="1"
-                                   style="width: 100px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                        </td>
-                        <td style="padding: 1rem 0.5rem; text-align: center;">
-                            {% if team.qualifying_rank %}
-                            <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px;">
-                                #{{ team.qualifying_rank }}
-                            </span>
-                            {% else %}
-                            —
+                    {% set house_order = ['A3', 'A4', 'A5', 'A6', 'B3', 'B4', 'B5', 'C3', 'C4', 'C5', 'C6', 'F0'] %}
+                    {% for house_id in house_order %}
+                        {% for team in teams %}
+                            {% if team.house_id == house_id %}
+                                <tr style="border-bottom: 1px solid #eee;">
+                                    <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ team.house_name }}</td>
+                                    <td style="padding: 1rem 0.5rem;">
+                                        {% for player in team.players %}
+                                            {% if loop.index == 1 %}
+                                            {{ player.player_name }}
+                                            {% endif %}
+                                        {% endfor %}
+                                    </td>
+                                    <td style="padding: 1rem 0.5rem;">
+                                        {% for player in team.players %}
+                                            {% if loop.index == 2 %}
+                                            {{ player.player_name }}
+                                            {% endif %}
+                                        {% endfor %}
+                                    </td>
+                                    <td style="padding: 1rem 0.5rem; text-align: center;">
+                                        <input type="number" name="score_{{ team._id }}" 
+                                               value="{{ team.qualifying_score if team.qualifying_score else '' }}"
+                                               min="0" max="360" step="1"
+                                               style="width: 100px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                                    </td>
+                                    <td style="padding: 1rem 0.5rem; text-align: center;">
+                                        {% if team.qualifying_rank %}
+                                        <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px;">
+                                            #{{ team.qualifying_rank }}
+                                        </span>
+                                        {% else %}
+                                        —
+                                        {% endif %}
+                                    </td>
+                                </tr>
                             {% endif %}
-                        </td>
-                    </tr>
+                        {% endfor %}
                     {% endfor %}
                 </tbody>
             </table>

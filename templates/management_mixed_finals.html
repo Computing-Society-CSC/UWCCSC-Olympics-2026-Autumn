@@ -1,0 +1,164 @@
+<!-- templates/management_mixed_finals.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Finals</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                🏹 Bronze & Gold Finals · Points Scoring System
+            </p>
+        </div>
+        <div>
+            <a href="/{{ key }}/management/mixed/{{ event._id }}/teams/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">← Teams</a>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
+    </div>
+
+    <!-- Qualified Teams -->
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">🏆 Qualified Teams</h4>
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;">
+            {% for team in teams %}
+            <div style="background: white; padding: 1rem; border-radius: 8px; border-left: 4px solid 
+                {% if loop.index == 1%}#FFD700
+                {% elif loop.index == 2%}#C0C0C0
+                {% elif loop.index == 3%}#CD7F32
+                {% else %}#6c757d{% endif %};">
+                <div style="font-weight: 600;">#{{ team.qualifying_rank }} - {{ team.house_name }}</div>
+                <div style="color: var(--text-light);">Score: {{ team.qualifying_score }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Semi Finals -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+        {% for match in finals %}
+            {% if match.round == 'semi_final_1' or match.round == 'semi_final_2' %}
+            <div class="match-card" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle);">
+                <div style="background: #F2A900; color: white; padding: 1rem;">
+                    <h4 style="margin: 0;">
+                        {% if match.round == 'semi_final_1' %}
+                        Semi Final 1 (1st vs 4th)
+                        {% else %}
+                        Semi Final 2 (2nd vs 3rd)
+                        {% endif %}
+                    </h4>
+                </div>
+                <div style="padding: 1.5rem;">
+                    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+                        <div style="flex: 1; text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 12px;">
+                            <div style="font-weight: 600; font-size: 1.2rem;">{{ match.team1_name }}</div>
+                        </div>
+                        <div style="font-size: 1.5rem; font-weight: 600; color: var(--uwc-blue);">VS</div>
+                        <div style="flex: 1; text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 12px;">
+                            <div style="font-weight: 600; font-size: 1.2rem;">{{ match.team2_name }}</div>
+                        </div>
+                    </div>
+
+                    {% if match.status == 'completed' %}
+                    <div style="text-align: center; margin-bottom: 1rem;">
+                        <div style="font-size: 2rem; font-weight: 700; color: var(--uwc-green);">
+                            {{ match.score1 }} : {{ match.score2 }}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <form method="POST">
+                        <input type="hidden" name="match_id" value="{{ match._id }}">
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <input type="number" name="score1" value="{{ match.score1 }}" min="0" max="6" 
+                                   style="flex: 1; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                            <span style="font-size: 1.2rem;">:</span>
+                            <input type="number" name="score2" value="{{ match.score2 }}" min="0" max="6" 
+                                   style="flex: 1; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                            <button type="submit" style="background: var(--uwc-green); color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 8px;">
+                                Update
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <!-- Finals -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+        {% for match in finals %}
+            {% if match.round == 'bronze_final' or match.round == 'gold_final' %}
+            <div class="match-card" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle); border: 2px solid {% if match.round == 'gold_final' %}#FFD700{% else %}#CD7F32{% endif %};">
+                <div style="background: {% if match.round == 'gold_final' %}#FFD700{% else %}#CD7F32{% endif %}; color: white; padding: 1rem;">
+                    <h4 style="margin: 0;">
+                        {% if match.round == 'gold_final' %}
+                        🏆 Gold Final
+                        {% else %}
+                        🥉 Bronze Final
+                        {% endif %}
+                    </h4>
+                </div>
+                <div style="padding: 1.5rem;">
+                    {% if match.team1_name == 'TBD' or match.team2_name == 'TBD' %}
+                    <p style="text-align: center; color: var(--text-light);">Waiting for semi-final results...</p>
+                    {% else %}
+                    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;">
+                        <div style="flex: 1; text-align: center;">{{ match.team1_name }}</div>
+                        <div style="font-weight: 600;">VS</div>
+                        <div style="flex: 1; text-align: center;">{{ match.team2_name }}</div>
+                    </div>
+
+                    {% if match.status == 'completed' %}
+                    <div style="text-align: center; margin-bottom: 1rem;">
+                        <div style="font-size: 2rem; font-weight: 700; color: {% if match.round == 'gold_final' %}#FFD700{% else %}#CD7F32{% endif %};">
+                            {{ match.score1 }} : {{ match.score2 }}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <form method="POST">
+                        <input type="hidden" name="match_id" value="{{ match._id }}">
+                        <div style="display: flex; gap: 0.5rem;">
+                            <input type="number" name="score1" value="{{ match.score1 }}" min="0" max="6" 
+                                   style="flex: 1; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <span style="font-size: 1.2rem;">:</span>
+                            <input type="number" name="score2" value="{{ match.score2 }}" min="0" max="6" 
+                                   style="flex: 1; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <button type="submit" style="background: {% if match.round == 'gold_final' %}#FFD700{% else %}#CD7F32{% endif %}; color: white; padding: 0.5rem 1rem; border: none; border-radius: 8px;">
+                                Update
+                            </button>
+                        </div>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <!-- Scoring Rules -->
+    <div style="margin-top: 2rem; padding: 1rem; background: #e8f4f8; border-radius: 12px;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">📋 Points Scoring System</h4>
+        <ul style="color: var(--text-light); margin-left: 1.5rem;">
+            <li>Each match: Best of 5 sets</li>
+            <li>Set win = 2 points, Tie = 1 point each</li>
+            <li>First to 6 points wins the match</li>
+            <li>Enter the final match score (e.g., 6-4, 5-5, etc.)</li>
+        </ul>
+    </div>
+</div>
+
+<style>
+    .match-card {
+        transition: all 0.3s;
+    }
+    .match-card:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-hover);
+    }
+    input[type=number] {
+        text-align: center;
+    }
+</style>
+{% endblock %}
