@@ -1,0 +1,126 @@
+<!-- templates/management_dodgeball_matches.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Matches</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                🤾 Round 1 · 10 minutes each
+            </p>
+        </div>
+        <div>
+            <a href="/{{ key }}/management/dodgeball/{{ event._id }}/teams/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">← Teams</a>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
+    </div>
+
+    <!-- Game Rules -->
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+            <div>
+                <h4 style="color: #856404; margin-bottom: 0.5rem;">⏱️ First 5 Minutes</h4>
+                <p style="color: #856404; font-size: 0.9rem;">White sidelines and baseline</p>
+            </div>
+            <div>
+                <h4 style="color: #856404; margin-bottom: 0.5rem;">⏱️ Last 5 Minutes</h4>
+                <p style="color: #856404; font-size: 0.9rem;">Baseline moves to blue line</p>
+            </div>
+        </div>
+    </div>
+
+    {% if not matches %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 3rem; text-align: center;">
+        <p style="color: #856404; margin-bottom: 1rem;">No matches scheduled yet.</p>
+        <a href="/{{ key }}/management/dodgeball/{{ event._id }}/teams/" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border-radius: 30px; text-decoration: none;">
+            Register Teams First
+        </a>
+    </div>
+    {% else %}
+
+    <form method="POST">
+        <div style="display: grid; gap: 1.5rem;">
+            {% for match in matches %}
+            <div class="match-card" style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 1rem;">
+                    <h4 style="color: var(--uwc-blue); margin: 0;">Match {{ loop.index }}</h4>
+                    <span class="status-badge" style="padding: 0.25rem 0.75rem; border-radius: 20px; background: {% if match.status == 'completed' %}#d4edda; color: #155724;{% else %}#fff3cd; color: #856404;{% endif %}">
+                        {{ match.status|title }}
+                    </span>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center; margin-bottom: 1.5rem;">
+                    <div style="text-align: center;">
+                        <div style="font-weight: 600; font-size: 1.2rem;">{{ match.team1_name }}</div>
+                        <div style="font-size: 0.9rem; color: var(--text-light);">Team 1</div>
+                    </div>
+                    <div style="font-size: 1.5rem; font-weight: 600; color: var(--uwc-blue);">VS</div>
+                    <div style="text-align: center;">
+                        <div style="font-weight: 600; font-size: 1.2rem;">{{ match.team2_name }}</div>
+                        <div style="font-size: 0.9rem; color: var(--text-light);">Team 2</div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 1.5rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">{{ match.team1_name }} Players Left</label>
+                        <input type="number" name="players1_{{ match._id }}" value="{{ match.players_left1 }}" min="0" max="20" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">{{ match.team2_name }} Players Left</label>
+                        <input type="number" name="players2_{{ match._id }}" value="{{ match.players_left2 }}" min="0" max="20" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Baseline</label>
+                        <select name="baseline_{{ match._id }}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="white" {% if match.baseline_position == 'white' %}selected{% endif %}>White Line (First 5 mins)</option>
+                            <option value="blue" {% if match.baseline_position == 'blue' %}selected{% endif %}>Blue Line (Last 5 mins)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">VAR Used - {{ match.team1_name }}</label>
+                        <input type="checkbox" name="var1_{{ match._id }}" {% if match.var_used1 %}checked{% endif %} style="width: 20px; height: 20px;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">VAR Used - {{ match.team2_name }}</label>
+                        <input type="checkbox" name="var2_{{ match._id }}" {% if match.var_used2 %}checked{% endif %} style="width: 20px; height: 20px;">
+                    </div>
+                </div>
+
+                {% if match.winner_id %}
+                <div style="text-align: center; color: var(--uwc-green); font-weight: 600; margin-top: 1rem;">
+                    🏆 Winner: {{ match.team1_name if match.winner_id == match.team1_id else match.team2_name }}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        <div style="margin-top: 2rem;">
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                ✅ Update All Matches
+            </button>
+        </div>
+    </form>
+
+    {% endif %}
+</div>
+
+<style>
+    .match-card {
+        transition: all 0.3s;
+    }
+    .match-card:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-hover);
+    }
+    input[type=number]:focus, select:focus {
+        border-color: #F2A900 !important;
+        outline: none;
+    }
+</style>
+{% endblock %}

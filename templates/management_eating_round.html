@@ -1,0 +1,114 @@
+<!-- templates/management_eating_round.html - 修复house变量错误 -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round {{ round_num }}</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                🍽️ 1 participant per house · 12 points for 1st, 1 point for last
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
+    </div>
+
+    <!-- Rules -->
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem;">
+        <p style="color: #856404; margin: 0;">
+            <strong>Note:</strong> Competition items will not be revealed until the start. Rankings are based on finishing order.
+        </p>
+    </div>
+
+    <form method="POST">
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--uwc-green);">
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Rank</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Points</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">House</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for i in range(1, 13) %}
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">#{{ i }}</td>
+                        <td style="padding: 1rem 0.5rem;">{{ 13 - i }} points</td>
+                        <td style="padding: 1rem 0.5rem;">
+                            <select name="rank_{{ i }}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                                <option value="">Select House</option>
+                                {% for house in houses %}
+                                <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
+                                    {{ house._id }} - {{ house.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td style="padding: 1rem 0.5rem; text-align: center;">
+                            <!-- 这里需要获取当前选中的house，但在这个循环中我们不知道哪个house被选中了 -->
+                            <!-- 所以这里我们简单显示一个占位符，或者通过JavaScript动态更新 -->
+                            <span style="color: var(--text-light);">—</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div style="margin-top: 2rem;">
+                <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                    ✅ Save Round {{ round_num }} Results
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Current Round Results -->
+    {% if results %}
+    <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
+        <h3 style="margin-bottom: 1.5rem;">📊 Current Round {{ round_num }} Rankings</h3>
+        <div style="display: grid; gap: 1rem;">
+            {% for i in range(1, 13) %}
+                {% set house_found = false %}
+                {% for house in houses %}
+                    {% if results.get(house._id) == i %}
+                        {% set house_found = true %}
+                        <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.1); border-radius: 8px;">
+                            <div style="width: 40px; height: 40px; background: {% if i == 1 %}#FFD700{% elif i == 2 %}#C0C0C0{% elif i == 3 %}#CD7F32{% else %}rgba(255,255,255,0.2){% endif %}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                                {{ i }}
+                            </div>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 600;">{{ house.name }}</div>
+                                <div style="font-size: 0.9rem;">{{ house._id }}</div>
+                            </div>
+                            <div style="font-size: 1.2rem; font-weight: 600;">{{ 13 - i }} pts</div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Quick Tips -->
+    <div style="margin-top: 1.5rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">💡 Tips</h4>
+        <ul style="color: var(--text-light); margin-left: 1.5rem;">
+            <li>Rank 1 gets 12 points, Rank 2 gets 11 points, ... Rank 12 gets 1 point</li>
+            <li>Make sure each house appears exactly once per round</li>
+            <li>After all 3 rounds, total points determine final ranking</li>
+        </ul>
+    </div>
+</div>
+
+<style>
+    select:focus {
+        border-color: #F2A900 !important;
+        outline: none;
+    }
+    table tr:hover {
+        background: #f8f9fa;
+    }
+</style>
+{% endblock %}

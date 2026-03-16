@@ -1,0 +1,122 @@
+<!-- templates/management_darts_qualifying.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Qualifying Round</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                🎯 Count-up · 8 rounds (24 darts) · Top 4 advance to finals
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
+    </div>
+
+    <!-- Scoring Rules -->
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">📋 Scoring System</h4>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; text-align: center;">
+            <div style="background: white; padding: 1rem; border-radius: 8px;">
+                <div style="font-size: 1.5rem; font-weight: 700; color: var(--uwc-blue);">Bull's Eye</div>
+                <div>50 points</div>
+            </div>
+            <div style="background: white; padding: 1rem; border-radius: 8px;">
+                <div style="font-size: 1.5rem; font-weight: 700; color: var(--uwc-blue);">Outer Ring</div>
+                <div>2× segment value</div>
+            </div>
+            <div style="background: white; padding: 1rem; border-radius: 8px;">
+                <div style="font-size: 1.5rem; font-weight: 700; color: var(--uwc-blue);">Inner Ring</div>
+                <div>3× segment value</div>
+            </div>
+        </div>
+    </div>
+
+    <form method="POST">
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--uwc-green);">
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Player</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">House</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">Round 1-8 Total</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for player in players %}
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ player.name }}</td>
+                        <td style="padding: 1rem 0.5rem;">{{ player.house_id1 }}</td>
+                        <td style="padding: 1rem 0.5rem; text-align: center;">
+                            <input type="number" name="score_{{ player._id }}" 
+                                   value="{{ scores.get(player._id|string, '') }}"
+                                   min="0" max="1080" step="1"
+                                   style="width: 120px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                        </td>
+                        <td style="padding: 1rem 0.5rem; text-align: center;">
+                            {% if player._id|string in scores %}
+                            <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px;">
+                                ✅ Recorded
+                            </span>
+                            {% else %}
+                            <span style="color: var(--text-light);">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div style="margin-top: 2rem; display: flex; gap: 1rem;">
+                <button type="submit" style="flex: 1; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                    ✅ Save Scores & Generate Finals
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Live Rankings -->
+    {% set qualified = [] %}
+    {% for player in players %}
+        {% if player._id|string in scores %}
+            {% set _ = qualified.append(player) %}
+        {% endif %}
+    {% endfor %}
+    
+    {% if qualified %}
+    <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
+        <h3 style="margin-bottom: 1.5rem;">📊 Current Rankings</h3>
+        <div style="display: grid; gap: 1rem;">
+            {% for player in qualified|sort(attribute='_id') %}
+            <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.1); border-radius: 8px;">
+                <div style="width: 40px; height: 40px; background: {% if loop.index <= 4 %}#FFD700{% else %}rgba(255,255,255,0.2){% endif %}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                    {{ loop.index }}
+                </div>
+                <div style="flex: 1;">
+                    <div style="font-weight: 600;">{{ player.name }}</div>
+                    <div style="font-size: 0.9rem;">{{ player.house_id1 }}</div>
+                </div>
+                <div style="font-size: 1.2rem; font-weight: 600;">{{ scores[player._id|string] }}</div>
+                {% if loop.index <= 4 %}
+                <div style="background: rgba(255,255,255,0.2); padding: 0.25rem 1rem; border-radius: 20px;">
+                    ⭐ Qualified
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    input[type=number]:focus {
+        border-color: #F2A900 !important;
+        outline: none;
+    }
+    table tr:hover {
+        background: #f8f9fa;
+    }
+</style>
+{% endblock %}
