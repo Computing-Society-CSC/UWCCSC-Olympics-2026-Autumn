@@ -1,27 +1,296 @@
-<!-- 在 houses_status.html 中修改显示逻辑 -->
 {% extends "base.html" %}
 
+{% block title %}House Rankings - CSC Olympics 2026{% endblock %}
+
+{% block css_style %}
+<style>
+    .houses-header {
+        text-align: center;
+        margin-bottom: 3rem;
+        padding-top: 1rem;
+    }
+
+    .houses-header h1 {
+        font-size: 2.5rem;
+        color: var(--uwc-blue);
+        margin-bottom: 0.5rem;
+        font-weight: 700;
+    }
+
+    .houses-header p {
+        font-size: 1.1rem;
+        color: var(--text-light);
+        max-width: 600px;
+        margin: 0 auto;
+    }
+
+    .rankings-container {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 0 1rem;
+    }
+
+    .house-card {
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+        box-shadow: var(--shadow-subtle);
+        border-left: 6px solid;
+        transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .house-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--shadow-hover);
+    }
+
+    .house-card.first-place {
+        background: linear-gradient(135deg, #fff8e1 0%, #fff3e0 100%);
+        border-left-color: #ff9800;
+    }
+
+    .house-card.second-place {
+        background: linear-gradient(135deg, #f5f5f5 0%, #eeeeee 100%);
+        border-left-color: #757575;
+    }
+
+    .house-card.third-place {
+        background: linear-gradient(135deg, #fff3e0 0%, #ffecb3 100%);
+        border-left-color: #ffb300;
+    }
+
+    .house-card.winner {
+        background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+        border-left-color: #4caf50;
+    }
+
+    .house-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+
+    .house-rank {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--uwc-blue);
+        min-width: 40px;
+        text-align: center;
+    }
+
+    .house-name {
+        font-size: 1.4rem;
+        font-weight: 600;
+        color: var(--text-dark);
+        flex: 1;
+        padding: 0 1rem;
+    }
+
+    .house-points {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--uwc-green);
+        background: rgba(42, 122, 98, 0.1);
+        padding: 0.5rem 1rem;
+        border-radius: 30px;
+        min-width: 120px;
+        text-align: center;
+    }
+
+    .house-logo {
+        width: 40px;
+        height: auto;
+        margin-right: 1rem;
+        border-radius: 8px;
+        flex-shrink: 0;
+    }
+
+    .points-bar-container {
+        margin: 1rem 0;
+    }
+
+    .points-bar-label {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.5rem;
+        font-size: 0.9rem;
+        color: var(--text-light);
+    }
+
+    .points-bar {
+        height: 20px;
+        background: #f0f0f0;
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .points-bar-fill {
+        height: 100%;
+        border-radius: 10px;
+        background: linear-gradient(90deg, var(--uwc-green), #4caf50);
+        transition: width 0.6s ease-out;
+        position: relative;
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .points-bar-fill::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(90deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0) 100%);
+    }
+
+    .points-breakdown {
+        display: flex;
+        gap: 1rem;
+        margin-top: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .points-breakdown-item {
+        background: var(--background-light);
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        font-size: 0.9rem;
+        color: var(--text-dark);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .points-breakdown-item i {
+        font-size: 1rem;
+    }
+
+    .competition-points {
+        border-left: 3px solid var(--uwc-green);
+    }
+
+    .participation-points {
+        border-left: 3px solid var(--uwc-blue);
+    }
+
+    .trophy-container {
+        text-align: center;
+        margin-bottom: 2rem;
+    }
+
+    .trophy-icon {
+        font-size: 4rem;
+        color: gold;
+        margin-bottom: 0.5rem;
+        filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2));
+    }
+
+    .leader-title {
+        font-size: 1.2rem;
+        color: var(--uwc-blue);
+        font-weight: 600;
+    }
+
+    .leader-subtitle {
+        color: var(--text-light);
+        font-size: 0.9rem;
+    }
+
+    .updated-time {
+        text-align: center;
+        color: var(--text-light);
+        font-size: 0.9rem;
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid #eee;
+    }
+
+    @media (max-width: 768px) {
+        .houses-header h1 {
+            font-size: 2rem;
+        }
+
+        .house-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .house-name {
+            padding: 0;
+        }
+
+        .house-points {
+            align-self: flex-start;
+            min-width: auto;
+        }
+
+        .points-breakdown {
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container">
-    <h2>Houses Rankings</h2>
+<div class="houses-header">
+    <h1>🏆 House Rankings</h1>
+    <p>Current standings for CSC Olympics 2026 - Updated in real-time</p>
+</div>
+
+<div class="rankings-container">
+    <!-- Trophy display for leading house -->
+    {% if house_rankings and house_rankings[0] %}
+    <div class="trophy-container">
+        <div class="trophy-icon">🏆</div>
+        <div class="leader-title">{{ house_rankings[0].name }} is currently leading!</div>
+        <div class="leader-subtitle">{{ house_rankings[0].total_points }} total points</div>
+    </div>
+    {% endif %}
+
+    <!-- Rankings list -->
     {% set max_points = house_rankings | map(attribute='total_points') | max %}
     <div class="rankings">
         {% for house in house_rankings %}
-        <div class="house-card" style="border-left-color: {{ color_map[house.name] | default('#ccc') }}">
+        {% set rank_class = '' %}
+        {% if loop.index == 1 %}
+            {% set rank_class = 'first-place' %}
+        {% elif loop.index == 2 %}
+            {% set rank_class = 'second-place' %}
+        {% elif loop.index == 3 %}
+            {% set rank_class = 'third-place' %}
+        {% endif %}
+        
+        <div class="house-card {{ rank_class }}" style="border-left-color: {{ color_map[house.name] | default('#ccc') }}">
             <div class="house-header">
-                <span class="house-rank">#{{ house.rank }}</span>
-                <span class="house-name">{{ house.name }}</span>
-                <span class="house-points">{{ house.total_points }} Points</span>
+                <div class="house-rank">#{{ house.rank }}</div>
+                <!-- House logo placeholder -->
+                <img class="house-logo" src="{{ house.logo_url | default('/static/placeholder_logo.png') }}" alt="{{ house.name }} Logo">
+                <div class="house-name">{{ house.name }}</div>
+                <div class="house-points">{{ house.total_points }} Points</div>
             </div>
-            <div class="points-bar">
-                {% set width_percentage = (house.total_points / max_points * 100) if max_points > 0 else 0 %}
-                <div class="points-bar-fill" style="width: {{ width_percentage }}%;"></div>
-            </div>
-            <div style="font-size: 0.85rem; color: var(--text-light); margin-top: 0.25rem;">
-                Competition: {{ house.points }} | Participation: {{ house.participation_points }}
+            
+            
+            <div class="points-breakdown">
+                <div class="points-breakdown-item competition-points">
+                    🏅 Competition: {{ house.points }} points
+                </div>
+                <div class="points-breakdown-item participation-points">
+                    🤝 Participation: {{ house.participation_points }} points
+                </div>
             </div>
         </div>
         {% endfor %}
+    </div>
+
+    <div class="updated-time">
+        Last updated: {{ now().strftime('%Y-%m-%d %H:%M:%S') }}
     </div>
 </div>
 {% endblock %}

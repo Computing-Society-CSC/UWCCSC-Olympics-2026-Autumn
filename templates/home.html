@@ -483,9 +483,6 @@
                 <div class="podium-points">{{ house.points }}</div>
                 <div class="podium-label">total points</div>
                 {% if house.competition_points is defined and house.participation_points is defined %}
-                <div style="font-size: 0.8rem; color: var(--text-light); margin-top: 0.5rem;">
-                    (Comp: {{ house.competition_points }} + Part: {{ house.participation_points }})
-                </div>
                 {% endif %}
             </div>
             {% endfor %}
