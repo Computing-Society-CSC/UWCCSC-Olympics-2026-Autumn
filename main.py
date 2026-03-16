@@ -335,14 +335,8 @@ def show_key():
 
 @app.route('/timetable/')
 def timetable():
-    events = list(events_collection.find().sort('start_time', 1))
-    timetable_data = {}
-    for event in events:
-        date = event.get('start_time', '').split(' ')[0]
-        if date not in timetable_data:
-            timetable_data[date] = []
-        timetable_data[date].append(event)
-    return render_template('timetable.html', timetable_data=timetable_data, route='timetable')
+    """显示奥运会完整赛程时间表（基于Excel数据的静态页面）"""
+    return render_template('timetable.html', route='timetable')
 
 @app.route('/houses_status/')
 def houses_status():

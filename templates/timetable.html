@@ -1,0 +1,716 @@
+{% extends "base.html" %}
+
+{% block title %}Event Schedule - CSC Olympics 2026{% endblock %}
+
+{% block css_style %}
+<style>
+    .timetable-header {
+        text-align: center;
+        margin-bottom: 3rem;
+    }
+
+    .timetable-header h1 {
+        font-size: 2.5rem;
+        color: var(--uwc-blue);
+        margin-bottom: 0.5rem;
+        font-weight: 700;
+    }
+
+    .timetable-header p {
+        font-size: 1.1rem;
+        color: var(--text-light);
+    }
+
+    .day-section {
+        margin-bottom: 3rem;
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        padding: 2rem;
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .day-header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 2rem;
+        padding-bottom: 1rem;
+        border-bottom: 3px solid var(--uwc-green);
+    }
+
+    .day-icon {
+        background: var(--uwc-green);
+        color: white;
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        font-weight: 700;
+    }
+
+    .day-info h2 {
+        font-size: 1.8rem;
+        color: var(--uwc-blue);
+        font-weight: 600;
+        margin-bottom: 0.25rem;
+    }
+
+    .day-info .date {
+        color: var(--text-light);
+        font-size: 1rem;
+    }
+
+    .schedule-grid {
+        display: grid;
+        gap: 1.5rem;
+        margin-top: 1.5rem;
+    }
+
+    .venue-section {
+        border-left: 4px solid var(--uwc-green);
+        padding-left: 1.5rem;
+    }
+
+    .venue-title {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: var(--uwc-blue);
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .venue-icon {
+        font-size: 1.5rem;
+    }
+
+    .event-list {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .event-card {
+        background: var(--background-light);
+        border-radius: 12px;
+        padding: 1rem 1.5rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: all 0.3s ease;
+        border: 2px solid transparent;
+    }
+
+    .event-card:hover {
+        border-color: var(--uwc-green);
+        transform: translateX(8px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .event-info {
+        flex: 1;
+    }
+
+    .event-name {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: var(--text-dark);
+        margin-bottom: 0.25rem;
+    }
+
+    .event-time {
+        font-size: 0.95rem;
+        color: var(--text-light);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .event-status {
+        padding: 0.4rem 1rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .status-upcoming {
+        background: #e3f2fd;
+        color: #1976d2;
+    }
+
+    .status-ongoing {
+        background: #fff3e0;
+        color: #f57c00;
+    }
+
+    .status-completed {
+        background: #e8f5e9;
+        color: #388e3c;
+    }
+
+    .no-events {
+        text-align: center;
+        padding: 3rem;
+        color: var(--text-light);
+    }
+
+    .legend {
+        display: flex;
+        gap: 2rem;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 3rem;
+        padding: 1.5rem;
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .legend-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+    }
+
+    /* 固定时间表 - 基于Excel数据 */
+    .fixed-schedule {
+        max-height: 600px;
+        overflow-y: auto;
+        overflow-x: auto;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+    }
+
+    .schedule-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 0;
+    }
+
+    .schedule-table th {
+        background: var(--uwc-green);
+        color: white;
+        padding: 1rem;
+        text-align: left;
+        font-weight: 600;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .schedule-table td {
+        padding: 0.8rem 1rem;
+        border-bottom: 1px solid #e0e0e0;
+        vertical-align: top;
+    }
+
+    .schedule-table tr:hover {
+        background: #f5f5f5;
+    }
+
+    .time-cell {
+        font-weight: 600;
+        color: var(--uwc-blue);
+        white-space: nowrap;
+    }
+
+    .event-cell {
+        font-size: 0.95rem;
+        line-height: 1.4;
+    }
+
+    .event-cell.empty {
+        color: var(--text-light);
+        font-style: italic;
+    }
+
+    @media (max-width: 768px) {
+        .timetable-header h1 {
+            font-size: 2rem;
+        }
+
+        .day-header {
+            flex-direction: column;
+            text-align: center;
+        }
+
+        .day-info h2 {
+            font-size: 1.5rem;
+        }
+
+        .event-card {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.75rem;
+        }
+
+        .legend {
+            gap: 1rem;
+        }
+
+        .schedule-table {
+            font-size: 0.85rem;
+        }
+
+        .schedule-table th,
+        .schedule-table td {
+            padding: 0.5rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="timetable-header">
+    <h1>🗓️ Event Schedule</h1>
+    <p>Complete timetable for CSC Olympics 2026</p>
+</div>
+
+<!-- Day 1: Friday, April 10 -->
+<div class="day-section">
+    <div class="day-header">
+        <div class="day-icon">1</div>
+        <div class="day-info">
+            <h2>Friday, April 10, 2026</h2>
+            <p class="date">Opening Day</p>
+        </div>
+    </div>
+
+    <div class="fixed-schedule">
+        <table class="schedule-table">
+            <thead>
+                <tr>
+                    <th style="width: 120px;">Time</th>
+                    <th>Indoor 3rd</th>
+                    <th>Indoor 4th</th>
+                    <th>Outdoor Tennis</th>
+                    <th>Outdoor Field</th>
+                    <th>Canteen</th>
+                    <th>Swimming Pool</th>
+                    <th>Kuncheng Lake</th>
+                    <th>Blackbox</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="time-cell">16:30</td>
+                    <td colspan="8" class="event-cell" style="text-align: center; font-weight: 600; background: #fff3e0;">
+                        🎉 Opening Ceremony (All Venues)
+                    </td>
+                </tr>
+                <tr>
+                    <td class="time-cell">17:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Tug of War</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">18:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Food Eating (12)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">19:00</td>
+                    <td class="event-cell">Dodgeball Part 1</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">20:00</td>
+                    <td class="event-cell">Dodgeball Part 1</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Day 2: Saturday, April 11 -->
+<div class="day-section">
+    <div class="day-header">
+        <div class="day-icon">2</div>
+        <div class="day-info">
+            <h2>Saturday, April 11, 2026</h2>
+            <p class="date">Competition Day</p>
+        </div>
+    </div>
+
+    <div class="fixed-schedule">
+        <table class="schedule-table">
+            <thead>
+                <tr>
+                    <th style="width: 120px;">Time</th>
+                    <th>Indoor 3rd</th>
+                    <th>Indoor 4th</th>
+                    <th>Outdoor Tennis</th>
+                    <th>Outdoor Field</th>
+                    <th>Canteen</th>
+                    <th>Swimming Pool</th>
+                    <th>Kuncheng Lake</th>
+                    <th>Blackbox</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="time-cell">09:00</td>
+                    <td class="event-cell">Table Tennis 9-11 (1)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Tennis (2)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">10:00</td>
+                    <td class="event-cell">Table Tennis 9-11 (1)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Tennis (2)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">11:00</td>
+                    <td class="event-cell">Table Tennis 9-11 (1)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Tennis (2)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">12:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Tennis (2)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">13:00</td>
+                    <td class="event-cell">Volleyball 1-4</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">14:00</td>
+                    <td class="event-cell">Volleyball 1-4</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">15:00</td>
+                    <td class="event-cell">Volleyball 1-4</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">16:00</td>
+                    <td class="event-cell">Volleyball 1-4<br>Basketball Round 1</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">17:00</td>
+                    <td class="event-cell">Basketball Round 1</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">18:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Arm Wrestling</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">19:00</td>
+                    <td class="event-cell">Basketball Part 2</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Frisbee</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">20:00</td>
+                    <td class="event-cell">Basketball Part 2</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Frisbee</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">21:00</td>
+                    <td class="event-cell">Basketball Part 2</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Frisbee</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Day 3: Sunday, April 12 -->
+<div class="day-section">
+    <div class="day-header">
+        <div class="day-icon">3</div>
+        <div class="day-info">
+            <h2>Sunday, April 12, 2026</h2>
+            <p class="date">Finals & Closing</p>
+        </div>
+    </div>
+
+    <div class="fixed-schedule">
+        <table class="schedule-table">
+            <thead>
+                <tr>
+                    <th style="width: 120px;">Time</th>
+                    <th>Indoor 3rd</th>
+                    <th>Indoor 4th</th>
+                    <th>Outdoor Tennis</th>
+                    <th>Outdoor Field</th>
+                    <th>Canteen</th>
+                    <th>Swimming Pool</th>
+                    <th>Kuncheng Lake</th>
+                    <th>Blackbox</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="time-cell">09:00</td>
+                    <td class="event-cell">Badminton (2)</td>
+                    <td class="event-cell">Archery (2)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Track & Field</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Kayaking</td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">10:00</td>
+                    <td class="event-cell">Badminton (2)</td>
+                    <td class="event-cell">Archery (2)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Track & Field</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Kayaking</td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">11:00</td>
+                    <td class="event-cell">Badminton (2)</td>
+                    <td class="event-cell">Archery (2)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Track & Field</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Kayaking</td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">12:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Track & Field</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">14:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Football</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Swimming</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">15:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Football</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Swimming</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">16:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Football</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Swimming</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">17:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Football</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">18:00</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell">Darts</td>
+                </tr>
+                <tr>
+                    <td class="time-cell">19:00</td>
+                    <td class="event-cell">Dodgeball Part 2 (7-9)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">20:00</td>
+                    <td class="event-cell">Dodgeball Part 2 (7-9)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+                <tr>
+                    <td class="time-cell">21:00</td>
+                    <td class="event-cell">Dodgeball Part 2 (7-9)</td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                    <td class="event-cell empty"></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="legend">
+    <div class="legend-item">
+        <div class="legend-dot" style="background: #fff3e0;"></div>
+        <span>Opening/Closing Ceremony</span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-dot" style="background: var(--uwc-green);"></div>
+        <span>Team Events</span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-dot" style="background: var(--uwc-blue);"></div>
+        <span>Individual Events</span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-dot" style="background: #e8f5e9;"></div>
+        <span>Mixed Events</span>
+    </div>
+</div>
+{% endblock %}
