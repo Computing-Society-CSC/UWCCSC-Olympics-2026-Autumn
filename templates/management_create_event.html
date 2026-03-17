@@ -32,10 +32,15 @@
                 <div style="font-weight: 600;">Relay</div>
                 <div style="font-size: 0.9rem; color: var(--text-light);">4×100m, 4×50m Medley</div>
             </button>
-            <button type="button" class="event-type-btn" data-type="mixed" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer;">
+            <button type="button" class="event-type-btn" data-type="archery_darts" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer;">
                 <div style="font-size: 2rem; margin-bottom: 0.5rem;">🎯</div>
-                <div style="font-weight: 600;">Mixed Team</div>
-                <div style="font-size: 0.9rem; color: var(--text-light);">Archery (Team), Kayak</div>
+                <div style="font-weight: 600;">Archery & Darts</div>
+                <div style="font-size: 0.9rem; color: var(--text-light);">Top-4 Qualifying + Finals</div>
+            </button>
+            <button type="button" class="event-type-btn" data-type="general" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer;">
+                <div style="font-size: 2rem; margin-bottom: 0.5rem;">📋</div>
+                <div style="font-weight: 600;">General Bracket</div>
+                <div style="font-size: 0.9rem; color: var(--text-light);">Pairing → Pairing → Round Robin</div>
             </button>
             <button type="button" class="event-type-btn" data-type="eating" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer;">
                 <div style="font-size: 2rem; margin-bottom: 0.5rem;">🍽️</div>
@@ -162,7 +167,6 @@
                             <option value="swim">🏊 Swimming</option>
                             <option value="jump">🦘 Long Jump</option>
                             <option value="arm_wrestling">💪 Arm Wrestling</option>
-                            <option value="darts">🎯 Darts</option>
                         </select>
                     </div>
                     <div>
@@ -171,15 +175,6 @@
                             <option value="male">Male</option>
                             <option value="female">Female</option>
                         </select>
-                    </div>
-                    <div id="dartsSettings" style="display: none; grid-column: span 2;">
-                        <div style="padding: 1rem; background: white; border-radius: 8px;">
-                            <h5 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">🎯 Darts Rules</h5>
-                            <p style="color: var(--text-light); font-size: 0.9rem;">
-                                Qualifying: Count-up (24 darts)<br>
-                                Finals: 301 (exact zero to win)
-                            </p>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -198,16 +193,36 @@
                 </div>
             </div>
 
-            <!-- Mixed Team Fields (保持不变) -->
-            <div id="mixedFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
-                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Mixed Team Settings</h4>
+            <!-- Archery & Darts Fields -->
+            <div id="archery_dartsFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Archery & Darts Settings</h4>
                 <div style="display: grid; gap: 1rem;">
                     <div>
                         <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Event</label>
-                        <select name="mixed_type" id="mixed_type" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;" required>
-                            <option value="">Select Event Type</option>
-                            <option value="archery_team" selected>🏹 Archery (Mixed Team) - 2 participants per house</option>
-                            <option value="kayak">🚣 Kayak (1 Male + 1 Female)</option>
+                        <select name="archery_darts_type" id="archery_darts_type" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;" required>
+                            <option value="archery" selected>🏹 Archery</option>
+                            <option value="darts">🎯 Darts</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- General Bracket Fields -->
+            <div id="generalFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">General Bracket Settings</h4>
+                <div style="display: grid; gap: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Event Type</label>
+                        <select name="general_type" id="general_type" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;" required>
+                            <option value="basketball">🏀 Basketball</option>
+                            <option value="frisbee">🥏 Frisbee</option>
+                            <option value="volleyball">🏐 Volleyball</option>
+                            <option value="armwrestling">💪 Arm Wrestling</option>
+                            <option value="dodgeball">🤾 Dodgeball</option>
+                            <option value="tug_of_war">🪢 Tug of War</option>
+                            <option value="badminton">🏸 Badminton</option>
+                            <option value="table_tennis">🏓 Table Tennis</option>
+                            <option value="tennis">🎾 Tennis</option>
                         </select>
                     </div>
                 </div>
@@ -293,14 +308,23 @@
     if (individualTypeSelect) {
         individualTypeSelect.addEventListener('change', function() {
             const dartsSettings = document.getElementById('dartsSettings');
-            dartsSettings.style.display = this.value === 'darts' ? 'block' : 'none';
+            if (dartsSettings) {
+                dartsSettings.style.display = this.value === 'darts' ? 'block' : 'none';
+            }
         });
     }
 
-    // Mixed type切换逻辑
-    const mixedTypeSelect = document.getElementById('mixed_type');
-    if (mixedTypeSelect) {
-        mixedTypeSelect.addEventListener('change', function() {
+    // Archery & Darts type切换逻辑
+    const archeryDartsTypeSelect = document.getElementById('archery_darts_type');
+    if (archeryDartsTypeSelect) {
+        archeryDartsTypeSelect.addEventListener('change', function() {
+            // 不再自动填充事件名称
+        });
+    }
+
+    const generalTypeSelect = document.getElementById('general_type');
+    if (generalTypeSelect) {
+        generalTypeSelect.addEventListener('change', function() {
             // 不再自动填充事件名称
         });
     }
@@ -314,11 +338,18 @@
             return;
         }
         
-        if (eventType === 'mixed') {
-            const mixedType = document.getElementById('mixed_type').value;
-            if (!mixedType) {
+        if (eventType === 'archery_darts') {
+            const archeryDartsType = document.getElementById('archery_darts_type').value;
+            if (!archeryDartsType) {
                 e.preventDefault();
-                alert('Please select an event type for Mixed Team');
+                alert('Please select an event type for Archery & Darts');
+            }
+        }
+        if (eventType === 'general') {
+            const generalType = document.getElementById('general_type').value;
+            if (!generalType) {
+                e.preventDefault();
+                alert('Please select an event type for General Bracket');
             }
         }
     });

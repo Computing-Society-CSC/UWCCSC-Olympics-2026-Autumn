@@ -1,0 +1,137 @@
+<!-- templates/management_general_round3.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 3</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                Round robin among top 3
+            </p>
+        </div>
+        <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">← Round 2</a>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+    </div>
+
+    {% if not matches %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 2rem; text-align: center;">
+        <p style="color: #856404; margin-bottom: 1rem;">Round 3 has not been generated yet. Complete Round 2 first.</p>
+        <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border-radius: 30px; text-decoration: none;">
+            Go to Round 2
+        </a>
+    </div>
+    {% else %}
+
+    {% set winner_only = event.general_type in ['armwrestling','dodgeball','tug_of_war'] %}
+    <form method="POST">
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+            {% if event.general_type == 'badminton' %}
+            <div style="margin-bottom: 1rem; color: var(--text-light);">Round 3: best of 3 sets (first to 2 sets)</div>
+            {% elif event.general_type == 'tennis' %}
+            <div style="margin-bottom: 1rem; color: var(--text-light);">Round 3: one set to 4 games (enter loser games)</div>
+            {% endif %}
+            {% for m in matches %}
+            {% if event.general_type == 'badminton' %}
+            <div style="margin-bottom: 1rem;">
+                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; font-weight: 600; margin-bottom: 0.5rem;">
+                    <div></div>
+                    <div style="text-align: center;">{{ m.house1_name }}</div>
+                    <div style="text-align: center;">{{ m.house2_name }}</div>
+                </div>
+                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
+                    <div style="text-align: right; color: var(--text-light);">Set 1</div>
+                    <input type="number" name="set1_1_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set1_2_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                </div>
+                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
+                    <div style="text-align: right; color: var(--text-light);">Set 2</div>
+                    <input type="number" name="set2_1_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set2_2_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                </div>
+                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; align-items: center;">
+                    <div style="text-align: right; color: var(--text-light);">Set 3</div>
+                    <input type="number" name="set3_1_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set3_2_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                </div>
+                {% if m.set_scores %}
+                <div style="margin-top: 0.5rem; color: var(--text-light); font-size: 0.9rem;">
+                    Set wins: {{ m.score1 }} - {{ m.score2 }} |
+                    Sets:
+                    {% for s in m.set_scores %}
+                        {{ s[0] }}-{{ s[1] }}{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            {% else %}
+            <div style="display: grid; grid-template-columns: 1fr 90px 90px 1fr; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
+                <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}</div>
+                {% if winner_only %}
+                <div style="grid-column: 2 / 4;">
+                    <select name="winner_{{ m._id }}" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="">Select Winner</option>
+                        {% if m.house1_id %}<option value="{{ m.house1_id }}">Winner: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{{ m.house2_id }}">Winner: {{ m.house2_name }}</option>{% endif %}
+                    </select>
+                </div>
+                {% else %}
+                {% if event.general_type == 'tennis' %}
+                <div style="grid-column: 2 / 4; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                    <select name="winner_{{ m._id }}" style="padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="">Select Winner</option>
+                        {% if m.house1_id %}<option value="{{ m.house1_id }}">Winner: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{{ m.house2_id }}">Winner: {{ m.house2_name }}</option>{% endif %}
+                    </select>
+                    <input type="number" name="loser_games_{{ m._id }}" min="0" max="3" placeholder="Loser games (0-3)" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                </div>
+                {% else %}
+                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 }}" min="0"
+                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 }}" min="0"
+                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                {% endif %}
+                {% endif %}
+                <div style="font-weight: 600; padding-left: 0.5rem;">{{ m.house2_name }}</div>
+            </div>
+            {% endif %}
+            {% endfor %}
+
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                ✅ Save Round 3 Scores
+            </button>
+        </div>
+    </form>
+
+    {% if standings %}
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">🏆 Current Standings</h4>
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="border-bottom: 2px solid var(--uwc-green);">
+                    <th style="padding: 0.75rem 0.5rem; text-align: left;">Rank</th>
+                    <th style="padding: 0.75rem 0.5rem; text-align: left;">House</th>
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">Wins</th>
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">Diff</th>
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">For</th>
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">Against</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in standings %}
+                <tr style="border-bottom: 1px solid #eee;">
+                    <td style="padding: 0.75rem 0.5rem;">#{{ loop.index }}</td>
+                    <td style="padding: 0.75rem 0.5rem;">{{ row.house_name }}</td>
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.wins }}</td>
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.diff }}</td>
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.points_for }}</td>
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.points_against }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

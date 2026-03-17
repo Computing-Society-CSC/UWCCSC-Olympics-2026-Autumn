@@ -21,7 +21,7 @@
             <button class="filter-btn" data-filter="team" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🏀 Team</button>
             <button class="filter-btn" data-filter="individual" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🏃 Individual</button>
             <button class="filter-btn" data-filter="relay" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🏊 Relay</button>
-            <button class="filter-btn" data-filter="mixed" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🎯 Mixed</button>
+            <button class="filter-btn" data-filter="archery_darts" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🎯 Archery & Darts</button>
             <button class="filter-btn" data-filter="eating" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🍽️ Eating</button>
             <button class="filter-btn" data-filter="general" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">📋 General</button>
         </div>
@@ -36,7 +36,7 @@
                 {% elif event.event_type == 'team' %}#2a7a62
                 {% elif event.event_type == 'individual' %}#F2A900
                 {% elif event.event_type == 'relay' %}#620071
-                {% elif event.event_type == 'mixed' %}#E78715
+                {% elif event.event_type == 'archery_darts' %}#E78715
                 {% elif event.event_type == 'eating' %}#dc3545
                 {% else %}#6c757d{% endif %}; color: white;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -62,11 +62,22 @@
                             {% elif event.individual_type == 'jump' %}🦘 Long Jump
                             {% else %}🏃 Individual{% endif %}
                         {% elif event.event_type == 'relay' %}🏊 Relay
-                        {% elif event.event_type == 'mixed' %}
-                            {% if event.mixed_type == 'archery_team' %}🏹 Archery
-                            {% elif event.mixed_type == 'kayak' %}🚣 Kayak
-                            {% else %}🎯 Mixed{% endif %}
+                        {% elif event.event_type == 'archery_darts' %}
+                            {% if event.archery_darts_type == 'archery' %}🏹 Archery
+                            {% elif event.archery_darts_type == 'darts' %}🎯 Darts
+                            {% else %}🎯 Archery & Darts{% endif %}
                         {% elif event.event_type == 'eating' %}🍽️ Food Eating
+                        {% elif event.event_type == 'general' %}
+                            {% if event.general_type == 'basketball' %}🏀 Basketball
+                            {% elif event.general_type == 'frisbee' %}🥏 Frisbee
+                            {% elif event.general_type == 'volleyball' %}🏐 Volleyball
+                            {% elif event.general_type == 'armwrestling' %}💪 Arm Wrestling
+                            {% elif event.general_type == 'dodgeball' %}🤾 Dodgeball
+                            {% elif event.general_type == 'tug_of_war' %}🪢 Tug of War
+                            {% elif event.general_type == 'badminton' %}🏸 Badminton
+                            {% elif event.general_type == 'table_tennis' %}🏓 Table Tennis
+                            {% elif event.general_type == 'tennis' %}🎾 Tennis
+                            {% else %}📋 General{% endif %}
                         {% else %}📋 General{% endif %}
                     </span>
                 </div>
@@ -105,8 +116,10 @@
                     <!-- 通用按钮 - 所有赛事都有 -->
                     <a href="/{{ key }}/management/matches/edit/{{ event._id }}/" style="background: var(--uwc-blue); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Edit</a>
                     
-                    <!-- Winners按钮 - 所有赛事都有 -->
+                    <!-- Winners按钮 - 除 Archery & Darts 外 -->
+                    {% if event.event_type not in ['archery_darts', 'general'] %}
                     <a href="/{{ key }}/management/matches/all/{{ event._id }}/win/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">🏆 Winners</a>
+                    {% endif %}
                     
                     <!-- ========== KNOCKOUT 类型 ========== -->
                     {% if event.event_type == 'knockout' and event.knockout_format in ['21_points', '3x11_points', '3x15_points'] %}
@@ -161,18 +174,16 @@
                         <a href="/{{ key }}/management/individual/{{ event._id }}/heats/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Set Heats</a>
                         <a href="/{{ key }}/management/individual/{{ event._id }}/times/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Times</a>
                     
-                    <!-- ========== MIXED 类型 ========== -->
-                    {% elif event.event_type == 'mixed' %}
-                        <a href="/{{ key }}/management/mixed/{{ event._id }}/teams/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Teams</a>
-                        
-                        {% if event.mixed_type == 'archery_team' %}
-                            <!-- 射箭 -->
-                            <a href="/{{ key }}/management/mixed/{{ event._id }}/qualifying/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Qualifying</a>
-                            <a href="/{{ key }}/management/mixed/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
-                        {% elif event.mixed_type == 'kayak' %}
-                            <!-- 皮划艇 -->
-                            <a href="/{{ key }}/management/mixed/{{ event._id }}/kayak-results/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Results</a>
-                        {% endif %}
+                    <!-- ========== ARCHERY & DARTS 类型 ========== -->
+                    {% elif event.event_type == 'archery_darts' %}
+                        <a href="/{{ key }}/management/archery-darts/{{ event._id }}/qualifying/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Qualifying</a>
+                        <a href="/{{ key }}/management/archery-darts/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
+
+                    <!-- ========== GENERAL BRACKET 类型 ========== -->
+                    {% elif event.event_type == 'general' %}
+                        <a href="/{{ key }}/management/general/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
+                        <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
+                        <a href="/{{ key }}/management/general/{{ event._id }}/round3/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
 
                     <!-- ========== RELAY 类型 ========== -->
                     {% elif event.event_type == 'relay' %}
@@ -205,6 +216,10 @@
                 {% elif event.event_type == 'individual' and event.individual_type == 'darts' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
                     🎯 Count-up qualifying · 301 finals (exact zero)
+                </div>
+                {% elif event.event_type == 'archery_darts' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🎯🏹 Top 4 qualify · Semis + Gold/Bronze finals
                 </div>
                 {% elif event.event_type == 'knockout' and event.knockout_format in ['21_points', '3x11_points', '3x15_points'] %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">

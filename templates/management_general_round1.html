@@ -1,0 +1,86 @@
+<!-- templates/management_general_round1.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 1</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                12 houses paired · Winners advance
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+    </div>
+
+    {% if not matches %}
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">📋 Setup Round 1 Matchups</h4>
+        <p style="color: var(--text-light); margin: 0;">Use N/A for empty slots (e.g., faculty not participating).</p>
+    </div>
+
+    <form method="POST">
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            {% for i in range(1,7) %}
+            <div style="display: grid; grid-template-columns: 1fr 80px 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
+                <select name="match{{ i }}_house1" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">N/A</option>
+                    {% for h in houses %}
+                    <option value="{{ h._id }}">{{ h.name }} ({{ h._id }})</option>
+                    {% endfor %}
+                </select>
+                <div style="text-align: center; font-weight: 600;">VS</div>
+                <select name="match{{ i }}_house2" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">N/A</option>
+                    {% for h in houses %}
+                    <option value="{{ h._id }}">{{ h.name }} ({{ h._id }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endfor %}
+
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                ✅ Create Round 1 Matchups
+            </button>
+        </div>
+    </form>
+    {% else %}
+    {% set winner_only = event.general_type in ['armwrestling','dodgeball','tug_of_war'] %}
+
+    <form method="POST">
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            {% if event.general_type == 'badminton' %}
+            <div style="margin-bottom: 1rem; color: var(--text-light);">Round 1: 1 game to 21 points</div>
+            {% endif %}
+            {% for m in matches %}
+            <div style="display: grid; grid-template-columns: 1fr 90px 90px 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
+                <div style="text-align: right; font-weight: 600;">{{ m.house1_name }}</div>
+                {% if winner_only %}
+                <div style="grid-column: 2 / 4;">
+                    <select name="winner_{{ m._id }}" {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
+                            style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="">Select Winner</option>
+                        {% if m.house1_id %}<option value="{{ m.house1_id }}">Winner: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{{ m.house2_id }}">Winner: {{ m.house2_name }}</option>{% endif %}
+                    </select>
+                </div>
+                {% else %}
+                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 }}" min="0"
+                       {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
+                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 }}" min="0"
+                       {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
+                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                {% endif %}
+                <div style="font-weight: 600;">{{ m.house2_name }}</div>
+            </div>
+            {% endfor %}
+
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                ✅ Save Round 1 Scores
+            </button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
