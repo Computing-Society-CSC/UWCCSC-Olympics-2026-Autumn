@@ -1,0 +1,61 @@
+<!-- templates/results_index.html -->
+{% extends "base.html" %}
+
+{% block title %}Results - CSC Olympics 2026{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">Results Center</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">Audience-friendly match details and scores</p>
+        </div>
+    </div>
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Archery & Darts</h3>
+
+        {% if events %}
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem;">
+            {% for event in events %}
+            <a href="/results/archery-darts/{{ event._id }}/" style="text-decoration: none; color: inherit;">
+                <div style="border: 1px solid #eee; border-radius: 16px; padding: 1.25rem; transition: transform 0.2s, box-shadow 0.2s; background: #fff;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                        <div style="font-weight: 700; color: var(--uwc-blue);">{{ event.name }}</div>
+                        <span style="font-size: 0.85rem; background: #f0f4f8; color: #2a7a62; padding: 0.2rem 0.6rem; border-radius: 999px;">
+                            {% if event.archery_darts_type == 'darts' %}Darts{% else %}Archery{% endif %}
+                        </span>
+                    </div>
+                    <div style="color: var(--text-light); font-size: 0.95rem;">
+                        <div><strong>Time:</strong> {{ event.start_time }} - {{ event.end_time }}</div>
+                        <div><strong>Location:</strong> {{ event.location }}</div>
+                    </div>
+                    <div style="margin-top: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+                        {% if event.status == 2 %}
+                            <span style="background: #d4edda; color: #155724; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Finished</span>
+                        {% elif event.status == 1 %}
+                            <span style="background: #fff3cd; color: #856404; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Live</span>
+                        {% else %}
+                            <span style="background: #e2e3e5; color: #6c757d; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Upcoming</span>
+                        {% endif %}
+                        {% if event.locked %}
+                            <span style="background: #fde2e2; color: #a61b1b; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Results Locked</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color: var(--text-light);">No Archery or Darts events have been created yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    a:hover > div {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-hover);
+    }
+</style>
+{% endblock %}

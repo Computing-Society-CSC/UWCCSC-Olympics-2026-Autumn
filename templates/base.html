@@ -404,6 +404,7 @@
                 <a href="/" class="{% if request.path == '/' %}active{% endif %}">Home</a>
                 <a href="/houses_status/" class="{% if request.path == '/houses_status/' %}active{% endif %}">Houses</a>
                 <a href="/timetable/" class="{% if request.path == '/timetable/' %}active{% endif %}">Schedule</a>
+                <a href="/results/" class="{% if request.path.startswith('/results') %}active{% endif %}">Results</a>
                 <a href="/about/" class="{% if request.path == '/about/' %}active{% endif %}">About</a>
 
                 <!-- 管理链接 - 只在有key参数时显示 -->
@@ -449,6 +450,7 @@
                     <a href="/">Home</a>
                     <a href="/houses_status/">Houses</a>
                     <a href="/timetable/">Schedule</a>
+                    <a href="/results/">Results</a>
                     <a href="/about/">About</a>
                 </div>
             </div>

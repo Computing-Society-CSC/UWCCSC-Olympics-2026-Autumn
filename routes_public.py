@@ -107,6 +107,87 @@ def houses_status():
                          flash_message=flash_message)
 
 
+def _is_event_locked(event):
+    today = datetime.now().strftime('%Y-%m-%d')
+    is_third_day = today == core.EVENT_DATES['day3']
+    if not is_third_day or is_third_day_released():
+        return False
+    event_date = (event.get('start_time') or '')[:10]
+    return event_date == core.EVENT_DATES['day3']
+
+
+@core.app.route('/results/')
+def results_index():
+    archery_darts_events = list(core.events_collection.find({
+        'event_type': 'archery_darts'
+    }).sort('start_time', 1))
+
+    events = []
+    for event in archery_darts_events:
+        events.append({
+            '_id': event['_id'],
+            'name': event.get('name', 'Archery & Darts'),
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location', 'TBD'),
+            'event_type': event.get('event_type'),
+            'archery_darts_type': event.get('archery_darts_type', 'archery'),
+            'status': event.get('status', 0),
+            'locked': _is_event_locked(event)
+        })
+
+    return render_template('results_index.html', events=events)
+
+
+@core.app.route('/results/archery-darts/<string:event_id>/')
+def results_archery_darts_detail(event_id):
+    try:
+        event_obj_id = ObjectId(event_id)
+    except:
+        return redirect(url_for('results_index'))
+
+    event = core.events_collection.find_one({'_id': event_obj_id})
+    if not event or event.get('event_type') != 'archery_darts':
+        return redirect(url_for('results_index'))
+
+    locked = _is_event_locked(event)
+    is_darts = event.get('archery_darts_type') == 'darts'
+
+    houses = list(core.houses_collection.find())
+    house_map = {h['_id']: h for h in houses}
+    color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
+
+    qualifiers = list(core.db['archery_darts_qualifying'].find({'event_id': event_obj_id}))
+    qualifiers.sort(key=lambda x: x.get('rank') or 999)
+
+    finals = list(core.db['archery_darts_finals'].find({'event_id': event_obj_id}))
+    finals_by_round = {m.get('round'): m for m in finals}
+
+    medalists = {}
+    gold = finals_by_round.get('gold')
+    bronze = finals_by_round.get('bronze')
+    if gold and bronze and gold.get('winner_id') and bronze.get('winner_id'):
+        first_house = gold['winner_id']
+        second_house = gold['house2_id'] if first_house == gold.get('house1_id') else gold.get('house1_id')
+        third_house = bronze['winner_id']
+        medalists = {
+            'gold': house_map.get(first_house),
+            'silver': house_map.get(second_house),
+            'bronze': house_map.get(third_house)
+        }
+
+    return render_template(
+        'results_archery_darts_detail.html',
+        event=event,
+        locked=locked,
+        is_darts=is_darts,
+        qualifiers=qualifiers,
+        finals=finals_by_round,
+        medalists=medalists,
+        color_map=color_map
+    )
+
+
 # ============= API 路由 =============
 @core.app.route('/autocomplete/players', methods=['GET'])
 def autocomplete_players():
