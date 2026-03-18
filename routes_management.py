@@ -1824,61 +1824,24 @@ def management_general_round1(key, event_id):
                 )
             else:
                 if event.get('general_type') == 'badminton':
-                    set1_1 = request.form.get(f'set1_1_{match_id}', '')
-                    set1_2 = request.form.get(f'set1_2_{match_id}', '')
-                    set2_1 = request.form.get(f'set2_1_{match_id}', '')
-                    set2_2 = request.form.get(f'set2_2_{match_id}', '')
-                    set3_1 = request.form.get(f'set3_1_{match_id}', '')
-                    set3_2 = request.form.get(f'set3_2_{match_id}', '')
-
-                    if '' in [set1_1, set1_2, set2_1, set2_2]:
+                    score1_raw = request.form.get(f'score1_{match_id}', '')
+                    score2_raw = request.form.get(f'score2_{match_id}', '')
+                    if score1_raw == '' or score2_raw == '':
                         continue
+                    score1 = int(score1_raw)
+                    score2 = int(score2_raw)
+                    if score1 == score2:
+                        flash('Scores cannot be tied!', 'error')
+                        return redirect(request.url)
 
-                    s1 = (int(set1_1), int(set1_2))
-                    s2 = (int(set2_1), int(set2_2))
-                    s3 = None
-                    if set3_1 != '' and set3_2 != '':
-                        s3 = (int(set3_1), int(set3_2))
-
-                    def _set_winner(a, b):
-                        if a == b:
-                            return None
-                        return 1 if a > b else 2
-
-                    wins1 = 0
-                    wins2 = 0
-                    for s in [s1, s2, s3]:
-                        if not s:
-                            continue
-                        w = _set_winner(s[0], s[1])
-                        if w is None:
-                            flash('Badminton sets cannot be tied.', 'error')
-                            return redirect(request.url)
-                        if w == 1:
-                            wins1 += 1
-                        else:
-                            wins2 += 1
-
-                    if wins1 == wins2 or (wins1 < 2 and wins2 < 2):
-                        core.db['general_matches'].update_one(
-                            {'_id': ObjectId(match_id)},
-                            {'$set': {
-                                'score1': wins1,
-                                'score2': wins2,
-                                'set_scores': [s1, s2] + ([s3] if s3 else [])
-                            }}
-                        )
-                        continue
-
-                    winner_id = match['house1_id'] if wins1 > wins2 else match['house2_id']
+                    winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
                     core.db['general_matches'].update_one(
                         {'_id': ObjectId(match_id)},
                         {'$set': {
+                            'score1': score1,
+                            'score2': score2,
                             'winner_id': winner_id,
-                            'status': 'completed',
-                            'score1': wins1,
-                            'score2': wins2,
-                            'set_scores': [s1, s2] + ([s3] if s3 else [])
+                            'status': 'completed'
                         }}
                     )
                     continue
