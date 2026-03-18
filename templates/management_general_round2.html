@@ -37,20 +37,24 @@
                     <div style="text-align: center;">{{ m.house1_name }}</div>
                     <div style="text-align: center;">{{ m.house2_name }}</div>
                 </div>
+                {% set ss = m.set_scores if m.set_scores else [] %}
+                {% set s1 = ss[0] if ss|length > 0 else [None, None] %}
+                {% set s2 = ss[1] if ss|length > 1 else [None, None] %}
+                {% set s3 = ss[2] if ss|length > 2 else [None, None] %}
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
                     <div style="text-align: right; color: var(--text-light);">Set 1</div>
-                    <input type="number" name="set1_1_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set1_2_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set1_1_{{ m._id }}" min="0" value="{{ s1[0] if s1[0] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set1_2_{{ m._id }}" min="0" value="{{ s1[1] if s1[1] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
                 </div>
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
                     <div style="text-align: right; color: var(--text-light);">Set 2</div>
-                    <input type="number" name="set2_1_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set2_2_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set2_1_{{ m._id }}" min="0" value="{{ s2[0] if s2[0] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set2_2_{{ m._id }}" min="0" value="{{ s2[1] if s2[1] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
                 </div>
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; align-items: center;">
                     <div style="text-align: right; color: var(--text-light);">Set 3</div>
-                    <input type="number" name="set3_1_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set3_2_{{ m._id }}" min="0" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set3_1_{{ m._id }}" min="0" value="{{ s3[0] if s3[0] is not none else '' }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set3_2_{{ m._id }}" min="0" value="{{ s3[1] if s3[1] is not none else '' }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
                 </div>
                 {% if m.set_scores %}
                 <div style="margin-top: 0.5rem; color: var(--text-light); font-size: 0.9rem;">
@@ -70,8 +74,8 @@
                     <select name="winner_{{ m._id }}" {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
                             style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select Winner</option>
-                        {% if m.house1_id %}<option value="{{ m.house1_id }}">Winner: {{ m.house1_name }}</option>{% endif %}
-                        {% if m.house2_id %}<option value="{{ m.house2_id }}">Winner: {{ m.house2_name }}</option>{% endif %}
+                        {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.winner_id == m.house1_id %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.winner_id == m.house2_id %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
                     </select>
                 </div>
                 {% else %}

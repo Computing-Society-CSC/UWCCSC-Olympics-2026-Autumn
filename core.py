@@ -26,7 +26,6 @@ db = client['olympics2026']
 houses_collection = db['houses']
 players_collection = db['players']
 events_collection = db['events']
-matches_collection = db['matches']
 
 # ============= 第三天成绩发布时间配置 =============
 EVENT_DATES = {
@@ -111,13 +110,14 @@ def init_default_data():
 def init_collections():
     """初始化所有必要的集合"""
     collections = [
-        'team_matches', 'individual_heats', 'relay_teams',
-        'mixed_teams', 'mixed_finals', 'football_teams',
-        'football_matches', 'dodgeball_teams', 'dodgeball_matches',
-        'tugofwar_teams', 'tugofwar_matches', 'armwrestling_matches',
-        'darts_qualifying', 'darts_finals', 'eating_rounds',
+        'mixed_teams', 'mixed_finals',
+        'eating_rounds',
         'archery_darts_qualifying', 'archery_darts_finals',
-        'general_matches'
+        'general_matches', 'track_field_heats',
+        'track_field_finals', 'track_field_long_jump',
+        'swimming_heats', 'swimming_finals',
+        'kayaking_results',
+        'football_round1_matches', 'football_round2_matches', 'football_round3_matches'
     ]
     for col in collections:
         if col not in db.list_collection_names():

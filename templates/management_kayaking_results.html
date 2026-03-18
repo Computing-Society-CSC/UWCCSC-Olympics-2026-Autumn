@@ -1,0 +1,46 @@
+<!-- templates/management_kayaking_results.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Kayaking</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">All 12 houses ranked by time</p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+    </div>
+
+    <form method="POST">
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60). Leave blank if not available.</div>
+            <div style="display: grid; grid-template-columns: 70px 1fr 120px 120px; gap: 0.75rem; font-weight: 600; margin-bottom: 0.5rem;">
+                <div>Lane</div>
+                <div>House</div>
+                <div>Minutes</div>
+                <div>Seconds</div>
+            </div>
+            {% for lane in results %}
+            <div style="display: grid; grid-template-columns: 70px 1fr 120px 120px; gap: 0.75rem; margin-bottom: 0.5rem; align-items: center;">
+                <div style="font-weight: 600;">{{ lane.lane_number }}</div>
+                <div style="padding: 0.5rem 0; font-weight: 600;">{{ lane.house_name }}</div>
+                <input type="number" name="lane{{ lane.lane_number }}_min" min="0" value="{{ lane.minutes if lane.minutes is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="lane{{ lane.lane_number }}_sec" min="0" max="59.99" step="0.01" value="{{ lane.seconds if lane.seconds is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+            </div>
+            {% endfor %}
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">✅ Save Kayaking Results</button>
+        </div>
+    </form>
+
+    {% if rankings %}
+    <div style="margin-top: 2rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Current Rankings</h4>
+        <ol style="margin: 0; padding-left: 1.5rem;">
+            {% for r in rankings %}
+            <li>{{ r.house_name }} — {{ r.time_display }}</li>
+            {% endfor %}
+        </ol>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

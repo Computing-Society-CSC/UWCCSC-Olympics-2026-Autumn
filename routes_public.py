@@ -107,42 +107,6 @@ def houses_status():
                          flash_message=flash_message)
 
 
-@core.app.route('/<int:event_id>/')
-def event_view(event_id):
-    event = core.events_collection.find_one({'_id': event_id})
-    if not event:
-        return render_template('404.html'), 404
-
-    top_3 = []
-    for pos in ['1st', '2nd', '3rd']:
-        player_id = event.get(f'manual_{pos}_player_id')
-        if player_id:
-            player = core.players_collection.find_one({'_id': player_id})
-            top_3.append(player)
-        else:
-            top_3.append(None)
-
-    matches = list(core.matches_collection.find({'event_id': event_id}).sort('round', 1))
-    rounds = {}
-    for match in matches:
-        round_num = match.get('round', 0)
-        if round_num not in rounds:
-            rounds[round_num] = []
-        rounds[round_num].append(match)
-
-    round_matches_list = [rounds[i] for i in sorted(rounds.keys()) if i > 0]
-
-    context = {
-        'event': event,
-        'manual_3places': top_3,
-        'round_matches_list': round_matches_list,
-        'route': 'event_view',
-        'is_football': 'Football' in event.get('name', '')
-    }
-
-    return render_template('match_view.html', **context)
-
-
 # ============= API 路由 =============
 @core.app.route('/autocomplete/players', methods=['GET'])
 def autocomplete_players():

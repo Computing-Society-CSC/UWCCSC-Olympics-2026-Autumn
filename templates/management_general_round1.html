@@ -60,8 +60,8 @@
                     <select name="winner_{{ m._id }}" {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
                             style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select Winner</option>
-                        {% if m.house1_id %}<option value="{{ m.house1_id }}">Winner: {{ m.house1_name }}</option>{% endif %}
-                        {% if m.house2_id %}<option value="{{ m.house2_id }}">Winner: {{ m.house2_name }}</option>{% endif %}
+                        {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.winner_id == m.house1_id %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.winner_id == m.house2_id %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
                     </select>
                 </div>
                 {% else %}

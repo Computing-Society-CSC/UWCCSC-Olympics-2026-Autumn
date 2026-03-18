@@ -13,11 +13,11 @@
         <div style="margin-bottom: 1.5rem; padding: 1rem; background: #e8f4f8; border-radius: 8px;">
             <p style="margin: 0; color: var(--uwc-blue);">
                 <strong>Event Type:</strong> 
-                {% if event.event_type == 'knockout' %}⚔️ Knockout Tournament
-                {% elif event.event_type == 'team' %}🏀 Team vs Team
-                {% elif event.event_type == 'individual' %}🏃 Individual
-                {% elif event.event_type == 'relay' %}🏊 Relay
-                {% elif event.event_type == 'archery_darts' %}🎯 Archery & Darts
+                {% if event.event_type == 'archery_darts' %}🎯 Archery & Darts
+                {% elif event.event_type == 'track_field' %}🏃 Track & Field
+                {% elif event.event_type == 'swimming' %}🏊 Swimming
+                {% elif event.event_type == 'kayaking' %}🛶 Kayaking
+                {% elif event.event_type == 'football' %}⚽ Football
                 {% elif event.event_type == 'mixed' %}🎯 Mixed Team
                 {% else %}📋 General{% endif %}
             </p>
@@ -74,12 +74,6 @@
                        style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
             </div>
 
-            <!-- 描述 -->
-            <div style="margin-bottom: 2rem;">
-                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Description:</label>
-                <textarea name="description" rows="4" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">{{ event.description }}</textarea>
-            </div>
-
             <!-- 按钮 -->
             <div style="display: flex; gap: 1rem;">
                 <button type="submit" 
@@ -101,8 +95,7 @@
 function confirmDelete() {
     return confirm('⚠️ WARNING: Deleting this event will also delete:\n' +
                   '- All match results and scores\n' +
-                  '- All heats and timing data\n' +
-                  '- All team schedules\n' +
+                  '- All rounds/heats/timing data\n' +
                   '- Associated points will be deducted\n\n' +
                   'This action cannot be undone. Are you sure?');
 }
