@@ -4,31 +4,6 @@
 
 {% block css_style %}
 <style>
-    * {
-        margin: 0;
-        padding: 0;
-        box-sizing: border-box;
-    }
-
-    :root {
-        --uwc-blue: #1a4b6d;
-        --uwc-green: #2a7a62;
-        --text-dark: #333333;
-        --text-light: #666666;
-        --background-light: #f8f9fa;
-        --card-white: #ffffff;
-        --shadow-subtle: 0 5px 20px rgba(0, 0, 0, 0.08);
-        --shadow-hover: 0 10px 30px rgba(0, 0, 0, 0.12);
-        --border-radius-card: 16px;
-    }
-
-    body {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        background-color: var(--background-light);
-        color: var(--text-dark);
-        line-height: 1.6;
-    }
-
 
     /* 涓诲鍣?*/
     .container {
@@ -40,13 +15,16 @@
     /* 娆㈣繋鍖哄煙 - 甯﹁儗鏅浘鐗?*/
     .welcome-section {
         position: relative;
-        padding: 3rem 2rem;
-        border-radius: 24px;
+        padding: 3.5rem 2.5rem;
+        border-radius: 28px;
         margin-bottom: 3rem;
         overflow: hidden;
-        background-image: url('/static/UWC_flags.jpg');
+        background: linear-gradient(135deg, rgba(19, 58, 85, 0.92), rgba(31, 122, 91, 0.88)),
+                    url('/static/UWC_flags.jpg');
         background-size: cover;
         background-position: center;
+        box-shadow: 0 20px 50px rgba(19, 58, 85, 0.3);
+        border: 1px solid rgba(255,255,255,0.25);
     }
 
     .welcome-overlay {
@@ -55,7 +33,8 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(255, 255, 255, 0.85);
+        background: radial-gradient(600px 300px at 10% 10%, rgba(255,255,255,0.35), transparent 60%),
+                    radial-gradient(500px 300px at 90% 0%, rgba(243,180,27,0.35), transparent 55%);
         z-index: 1;
     }
 
@@ -73,9 +52,9 @@
     }
 
     .welcome-text h1 {
-        font-size: 3rem;
-        font-weight: 600;
-        color: var(--uwc-blue);
+        font-size: 3.2rem;
+        font-weight: 700;
+        color: white;
         letter-spacing: -0.02em;
         margin-bottom: 0.5rem;
         line-height: 1.2;
@@ -83,13 +62,14 @@
 
     .welcome-subhead {
         font-size: 1.2rem;
-        color: var(--text-light);
+        color: rgba(255,255,255,0.8);
         margin-bottom: 1rem;
     }
 
     .welcome-badge {
         display: inline-block;
-        background: var(--uwc-green);
+        background: rgba(255,255,255,0.18);
+        backdrop-filter: blur(6px);
         color: white;
         padding: 0.25rem 1rem;
         border-radius: 30px;
@@ -98,10 +78,11 @@
     }
 
     .welcome-logo {
-        height: 160px;
+        height: 170px;
         width: auto;
         object-fit: contain;
         margin-left: 2rem;
+        filter: drop-shadow(0 12px 24px rgba(0,0,0,0.25));
     }
 
     /* 鍓嶄笁鍚嶅闄?*/
@@ -121,13 +102,15 @@
     }
 
     .podium-item {
-        background: var(--card-white);
+        background: white;
         border-radius: var(--border-radius-card);
         padding: 2rem 1.5rem;
         text-align: center;
         box-shadow: var(--shadow-subtle);
         transition: all 0.3s;
         border-top: 4px solid transparent;
+        position: relative;
+        overflow: hidden;
     }
 
     .podium-item:hover {
@@ -136,16 +119,16 @@
     }
 
     .podium-item.rank-1 {
-        border-top-color: #FFD700;
+        border-top-color: var(--accent-gold);
         padding: 2.5rem 1.5rem;
     }
 
     .podium-item.rank-2 {
-        border-top-color: #C0C0C0;
+        border-top-color: #c0c6d0;
     }
 
     .podium-item.rank-3 {
-        border-top-color: #CD7F32;
+        border-top-color: #c78b5b;
     }
 
     .podium-rank {
@@ -179,12 +162,12 @@
 
     /* 褰撳ぉ璧涚▼ */
     .today-schedule {
-        background: var(--card-white);
+        background: white;
         border-radius: var(--border-radius-card);
         padding: 2rem;
         margin-bottom: 3rem;
         box-shadow: var(--shadow-subtle);
-        border-left: 4px solid var(--uwc-green);
+        border-left: 4px solid var(--accent-ice);
     }
 
     .schedule-header {
@@ -230,6 +213,7 @@
     .schedule-item:hover {
         background: white;
         box-shadow: var(--shadow-subtle);
+        transform: translateY(-2px);
     }
 
     .schedule-time {
@@ -367,7 +351,7 @@
 {% block content %}
 <div class="container">
     <!-- 娆㈣繋鍖哄煙 - 浣cross敨UWC_LOGO.png鍦ㄥ彸杈?-->
-    <div class="welcome-section">
+    <div class="welcome-section fade-up">
         <div class="welcome-overlay"></div>
         <div class="welcome-content">
             <!-- 鏂囧瓧鍐呭鍦ㄥ乏杈?-->
@@ -386,7 +370,7 @@
 
     <!-- 鍓嶄笁鍚嶅闄?-->
     <div class="section-title">🏆 House Standings · Top 3</div>
-    <div class="podium">
+    <div class="podium fade-up">
         {% for house in top_3_houses %}
         <div class="podium-item rank-{{ loop.index }}">
             <div class="podium-rank">
@@ -405,7 +389,7 @@
     </div>
 
     <!-- 褰撳ぉ璧涚▼ -->
-    <div class="today-schedule">
+    <div class="today-schedule fade-up">
         <div class="schedule-header">
             <h2>📅 Today's Schedule</h2>
             <div class="schedule-date">{{ today_date or 'March 15, 2026' }}</div>

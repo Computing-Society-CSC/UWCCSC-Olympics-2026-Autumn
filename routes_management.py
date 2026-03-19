@@ -1290,9 +1290,38 @@ def house_rankings(key):
         flash('Participation points updated!', 'success')
         return redirect(url_for('house_rankings', key=key))
 
-    houses = list(core.houses_collection.find().sort('points', -1))
+    houses = list(core.houses_collection.find().sort('_id', 1))
+    events = list(core.events_collection.find({
+        'manual_1st_player_id': {'$ne': None}
+    }))
+    player_cache = {}
+    points_map = {}
+    for event in events:
+        category = event.get('category', 'Individual')
+        for pos_key, pos in [('manual_1st_player_id', '1st'),
+                             ('manual_2nd_player_id', '2nd'),
+                             ('manual_3rd_player_id', '3rd')]:
+            player_id = event.get(pos_key)
+            if not player_id:
+                continue
+            if player_id in player_cache:
+                player = player_cache[player_id]
+            else:
+                player = core.players_collection.find_one({'_id': player_id})
+                player_cache[player_id] = player
+            if not player:
+                continue
+            house_id = player.get('house_id1')
+            if not house_id:
+                continue
+            points = calculate_points(category, pos, house_id, event.get('name'))
+            points_map[house_id] = points_map.get(house_id, 0) + points
+
     for h in houses:
-        h['total_points'] = h.get('points', 0) + h.get('participation_points', 0)
+        comp_points = points_map.get(h['_id'], 0)
+        h['points'] = comp_points
+        h['total_points'] = comp_points + h.get('participation_points', 0)
+    houses.sort(key=lambda x: x['total_points'], reverse=True)
 
     return render_template('management_house_rankings.html', key=key, houses=houses)
 

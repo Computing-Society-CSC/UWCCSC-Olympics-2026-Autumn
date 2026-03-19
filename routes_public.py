@@ -192,12 +192,7 @@ def houses_status():
 
 
 def _is_event_locked(event):
-    today = datetime.now().strftime('%Y-%m-%d')
-    is_third_day = today == core.EVENT_DATES['day3']
-    if not is_third_day or is_third_day_released():
-        return False
-    event_date = (event.get('start_time') or '')[:10]
-    return event_date == core.EVENT_DATES['day3']
+    return False
 
 
 def _format_track_time(total_seconds):
