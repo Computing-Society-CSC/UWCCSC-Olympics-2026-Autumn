@@ -270,21 +270,10 @@
         <div class="house-card {{ rank_class }}" style="border-left-color: {{ color_map[house.name] | default('#ccc') }}">
             <div class="house-header">
                 <div class="house-rank">#{{ house.rank }}</div>
-                <!-- House logo placeholder -->
-                <img class="house-logo" src="{{ house.logo_url | default('/static/placeholder_logo.png') }}" alt="{{ house.name }} Logo">
                 <div class="house-name">{{ house.name }}</div>
                 <div class="house-points">{{ house.total_points }} Points</div>
             </div>
             
-            
-            <div class="points-breakdown">
-                <div class="points-breakdown-item competition-points">
-                    🏅 Competition: {{ house.points }} points
-                </div>
-                <div class="points-breakdown-item participation-points">
-                    🤝 Participation: {{ house.participation_points }} points
-                </div>
-            </div>
         </div>
         {% endfor %}
     </div>

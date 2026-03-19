@@ -1,0 +1,157 @@
+<!-- templates/results_football_detail.html -->
+{% extends "base.html" %}
+
+{% block title %}Results - {{ event.name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }}</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">Football advancement overview</p>
+        </div>
+        <div>
+            <a href="/results/" class="btn btn-secondary">Back to Results</a>
+        </div>
+    </div>
+
+    {% if locked %}
+    <div style="background: #fff3cd; color: #856404; padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 2rem;">
+        Results for Day 3 events will be revealed at the closing ceremony.
+    </div>
+    {% endif %}
+
+    {% if standings %}
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Top 3 Podium</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+            {% for row in standings[:3] %}
+            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if loop.index == 1 %}#FFD700{% elif loop.index == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
+                <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
+                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
+                <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
+                    W: {{ row.wins }} · Diff: {{ row.diff }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 1 (House Pairs)</h3>
+        {% if round1_matches %}
+        <div style="display: grid; gap: 1rem;">
+            {% for m in round1_matches %}
+            <div style="border: 1px solid #eee; border-radius: 12px; padding: 1rem;">
+                <div style="font-weight: 700; margin-bottom: 0.5rem;">Match {{ m.match_number }}</div>
+                <div style="display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 220px;">
+                        <div style="font-weight: 600;">Team 1</div>
+                        <div style="color: var(--text-light);">{{ m.team1_names|join(' + ') }}</div>
+                    </div>
+                    <div style="flex: 1; min-width: 220px;">
+                        <div style="font-weight: 600;">Team 2</div>
+                        <div style="color: var(--text-light);">{{ m.team2_names|join(' + ') }}</div>
+                    </div>
+                    <div style="min-width: 160px; text-align: right;">
+                        {% if locked %}TBD{% else %}
+                        <span style="font-weight: 700;">{{ m.score1 if m.score1 is not none else '-' }}</span>
+                        <span style="margin: 0 0.25rem;">:</span>
+                        <span style="font-weight: 700;">{{ m.score2 if m.score2 is not none else '-' }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="color: var(--text-light);">Round 1 has not been generated yet.</div>
+        {% endif %}
+    </div>
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 2 (Knockout)</h3>
+        {% if round2_matches %}
+        <div style="display: grid; gap: 1rem;">
+            {% for m in round2_matches %}
+            <div style="border: 1px solid #eee; border-radius: 12px; padding: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 220px;">
+                    <div style="font-weight: 600;">{{ m.house1_name }}</div>
+                </div>
+                <div style="flex: 1; min-width: 220px;">
+                    <div style="font-weight: 600;">{{ m.house2_name }}</div>
+                </div>
+                <div style="min-width: 160px; text-align: right;">
+                    {% if locked %}TBD{% else %}
+                    <span style="font-weight: 700;">{{ m.score1 if m.score1 is not none else '-' }}</span>
+                    <span style="margin: 0 0.25rem;">:</span>
+                    <span style="font-weight: 700;">{{ m.score2 if m.score2 is not none else '-' }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="color: var(--text-light);">Round 2 has not been generated yet.</div>
+        {% endif %}
+    </div>
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 3 (Round Robin)</h3>
+        {% if round3_matches %}
+        <div style="display: grid; gap: 1rem;">
+            {% for m in round3_matches %}
+            <div style="border: 1px solid #eee; border-radius: 12px; padding: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 220px;">
+                    <div style="font-weight: 600;">{{ m.house1_name }}</div>
+                </div>
+                <div style="flex: 1; min-width: 220px;">
+                    <div style="font-weight: 600;">{{ m.house2_name }}</div>
+                </div>
+                <div style="min-width: 160px; text-align: right;">
+                    {% if locked %}TBD{% else %}
+                    <span style="font-weight: 700;">{{ m.score1 if m.score1 is not none else '-' }}</span>
+                    <span style="margin: 0 0.25rem;">:</span>
+                    <span style="font-weight: 700;">{{ m.score2 if m.score2 is not none else '-' }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="color: var(--text-light);">Round 3 has not been generated yet.</div>
+        {% endif %}
+    </div>
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Final Standings</h3>
+        {% if standings %}
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Rank</th>
+                    <th>House</th>
+                    <th style="width: 120px;">Wins</th>
+                    <th style="width: 120px;">Point Diff</th>
+                    <th style="width: 120px;">Points For</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in standings %}
+                <tr>
+                    <td>#{{ loop.index }}</td>
+                    <td>{{ row.house_name }}</td>
+                    <td>{{ row.wins }}</td>
+                    <td>{{ row.diff }}</td>
+                    <td>{{ row.points_for }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div style="color: var(--text-light);">Standings not available yet.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

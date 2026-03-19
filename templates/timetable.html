@@ -225,30 +225,30 @@
         white-space: nowrap;
     }
 
-.event-cell {
+    .event-cell {
         font-size: 0.95rem;
         line-height: 1.4;
-        color: var(--text-dark);
+        color: #000;
     }
 
     .event-cell.house {
-        color: #ff9800; /* Orange for House events */
         font-weight: 600;
+        background: #fff3e0;
     }
 
     .event-cell.team {
-        color: #4caf50; /* Green for Team events */
         font-weight: 600;
+        background: #e8f5e9;
     }
 
     .event-cell.individual {
-        color: #2196f3; /* Blue for Individual events */
         font-weight: 600;
+        background: #e3f2fd;
     }
 
     .event-cell.mixed {
-        color: #673ab7; /* Deep purple for Mixed events (Individual + Team) */
         font-weight: 600;
+        background: #ede7f6;
     }
 
     .event-cell.empty {
@@ -354,7 +354,7 @@
                 </tr>
 <tr>
                     <td class="time-cell">19:00</td>
-                <td class="event-cell house">Dodgeball Part 1</td>
+                <td class="event-cell house" rowspan="2" style="vertical-align: middle;">Dodgeball Part 1</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -365,7 +365,6 @@
                 </tr>
 <tr>
                     <td class="time-cell">20:00</td>
-                <td class="event-cell house">Dodgeball Part 1</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -407,9 +406,9 @@
             <tbody>
 <tr>
                     <td class="time-cell">09:00</td>
-                    <td class="event-cell individual">Table Tennis 9-11 (1)</td>
+                    <td class="event-cell individual" rowspan="3" style="vertical-align: middle;">Table Tennis 9-11 (1)</td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell individual">Tennis (2)</td>
+                    <td class="event-cell individual" rowspan="4" style="vertical-align: middle;">Tennis (2)</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -418,9 +417,7 @@
                 </tr>
 <tr>
                     <td class="time-cell">10:00</td>
-                    <td class="event-cell individual">Table Tennis 9-11 (1)</td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell individual">Tennis (2)</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -429,9 +426,7 @@
                 </tr>
 <tr>
                     <td class="time-cell">11:00</td>
-                    <td class="event-cell individual">Table Tennis 9-11 (1)</td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell individual">Tennis (2)</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -442,7 +437,6 @@
                     <td class="time-cell">12:00</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell individual">Tennis (2)</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -451,7 +445,7 @@
                 </tr>
 <tr>
                     <td class="time-cell">13:00</td>
-                    <td class="event-cell team">Volleyball 1-4</td>
+                    <td class="event-cell team" rowspan="3" style="vertical-align: middle;">Volleyball 1-4</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -462,7 +456,6 @@
                 </tr>
 <tr>
                     <td class="time-cell">14:00</td>
-                    <td class="event-cell team">Volleyball 1-4</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -473,7 +466,6 @@
                 </tr>
 <tr>
                     <td class="time-cell">15:00</td>
-                    <td class="event-cell team">Volleyball 1-4</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -517,10 +509,10 @@
                 </tr>
 <tr>
                     <td class="time-cell">19:00</td>
-                    <td class="event-cell team">Basketball Part 2</td>
+                    <td class="event-cell team" rowspan="3" style="vertical-align: middle;">Basketball Part 2</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell team">Frisbee</td>
+                    <td class="event-cell team" rowspan="3" style="vertical-align: middle;">Frisbee</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -528,10 +520,8 @@
                 </tr>
 <tr>
                     <td class="time-cell">20:00</td>
-                    <td class="event-cell team">Basketball Part 2</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell team">Frisbee</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -539,10 +529,8 @@
                 </tr>
 <tr>
                     <td class="time-cell">21:00</td>
-                    <td class="event-cell team">Basketball Part 2</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell team">Frisbee</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -581,35 +569,27 @@
             <tbody>
 <tr>
                     <td class="time-cell">09:00</td>
-                    <td class="event-cell individual">Badminton (2)</td>
-                    <td class="event-cell individual">Archery (2)</td>
+                    <td class="event-cell individual" rowspan="3" style="vertical-align: middle;">Badminton (2)</td>
+                    <td class="event-cell individual" rowspan="3" style="vertical-align: middle;">Archery (2)</td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell mixed">Track & Field</td>
+                    <td class="event-cell mixed" rowspan="4" style="vertical-align: middle;">Track & Field</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell individual">Kayaking</td>
+                    <td class="event-cell individual" rowspan="3" style="vertical-align: middle;">Kayaking</td>
                     <td class="event-cell empty"></td>
                 </tr>
 <tr>
                     <td class="time-cell">10:00</td>
-                    <td class="event-cell individual">Badminton (2)</td>
-                    <td class="event-cell individual">Archery (2)</td>
-                    <td class="event-cell empty"></td>
-                    <td class="event-cell mixed">Track & Field</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell individual">Kayaking</td>
+                    <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                 </tr>
 <tr>
                     <td class="time-cell">11:00</td>
-                    <td class="event-cell individual">Badminton (2)</td>
-                    <td class="event-cell individual">Archery (2)</td>
-                    <td class="event-cell empty"></td>
-                    <td class="event-cell mixed">Track & Field</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell individual">Kayaking</td>
+                    <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                 </tr>
 <tr>
@@ -617,7 +597,6 @@
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell mixed">Track & Field</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -628,9 +607,9 @@
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell team">Football</td>
+                    <td class="event-cell team" rowspan="4" style="vertical-align: middle;">Football</td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell mixed">Swimming</td>
+                    <td class="event-cell mixed" rowspan="3" style="vertical-align: middle;">Swimming</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                 </tr>
@@ -639,9 +618,7 @@
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell team">Football</td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell mixed">Swimming</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                 </tr>
@@ -650,9 +627,7 @@
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell team">Football</td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell mixed">Swimming</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                 </tr>
@@ -661,7 +636,6 @@
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
-                    <td class="event-cell team">Football</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -680,7 +654,7 @@
                 </tr>
 <tr>
                     <td class="time-cell">19:00</td>
-                <td class="event-cell house">Dodgeball Part 2 (7-9)</td>
+                <td class="event-cell house" rowspan="3" style="vertical-align: middle;">Dodgeball Part 2 (7-9)</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -691,7 +665,6 @@
                 </tr>
 <tr>
                     <td class="time-cell">20:00</td>
-                <td class="event-cell house">Dodgeball Part 2 (7-9)</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
@@ -702,7 +675,6 @@
                 </tr>
 <tr>
                     <td class="time-cell">21:00</td>
-                <td class="event-cell house">Dodgeball Part 2 (7-9)</td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>
                     <td class="event-cell empty"></td>

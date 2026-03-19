@@ -23,6 +23,24 @@
     </div>
     {% endif %}
 
+    {% if medalists %}
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Top 3 Podium</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+            {% set top3 = [medalists.gold, medalists.silver, medalists.bronze] %}
+            {% for row in top3 %}
+            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if loop.index == 1 %}#FFD700{% elif loop.index == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
+                <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
+                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.name if row else 'TBD' }}</div>
+                <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
+                    {% if loop.index == 1 %}Gold{% elif loop.index == 2 %}Silver{% else %}Bronze{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Qualifying Round</h3>
         {% if qualifiers %}

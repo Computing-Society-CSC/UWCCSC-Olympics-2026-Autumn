@@ -366,11 +366,6 @@
         line-height: 1.5;
     }
 
-    /* 椤佃剼 */
-    .footer {
-        display: none;
-    }
-
     .home-footer {
         margin-top: 4rem;
         padding: 2rem;
@@ -499,14 +494,9 @@
                 </div>
                 {% endfor %}
             {% else %}
-                <div class="empty-schedule">鉁?No events scheduled for today</div>
+                <div class="empty-schedule">🔒 No events scheduled for today</div>
             {% endif %}
         </div>
     </div>
 </div>
-
-<footer class="home-footer">
-    <p>© 2026 CSC Olympics · UWC Changshu China</p>
-    <p style="margin-top: 0.5rem;">Made by <a href="#" class="uwc-link">Computing Society</a></p>
-</footer>
 {% endblock %}
