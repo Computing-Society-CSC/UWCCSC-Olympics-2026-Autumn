@@ -3,15 +3,62 @@ from flask import render_template, request, redirect, url_for, jsonify, flash
 from bson import ObjectId
 from datetime import datetime
 import core
-from helpers import calculate_total_points, is_third_day_released
+from helpers import calculate_total_points, is_third_day_released, calculate_points
 
 # ============= 公开路由 =============
 @core.app.route('/')
 @core.app.route('/home')
 def home():
     houses = list(core.houses_collection.find().sort('points', -1))
+    today = datetime.now().strftime('%Y-%m-%d')
+    is_third_day = today == core.EVENT_DATES['day3']
+    third_day_released = is_third_day_released()
+
+    def _sum_points_for_dates(dates):
+        totals = {}
+        if not dates:
+            return totals
+        events = list(core.events_collection.find({
+            'start_time': {'$regex': f'^({"|".join(dates)})'}
+        }))
+        for event in events:
+            category = event.get('category', 'Individual')
+            for pos_key, pos in [('manual_1st_player_id', '1st'),
+                                 ('manual_2nd_player_id', '2nd'),
+                                 ('manual_3rd_player_id', '3rd')]:
+                player_id = event.get(pos_key)
+                if not player_id:
+                    continue
+                player = core.players_collection.find_one({'_id': player_id})
+                if not player:
+                    continue
+                house_id = player.get('house_id1')
+                if not house_id:
+                    continue
+                points = calculate_points(category, pos, house_id, event.get('name'))
+                totals[house_id] = totals.get(house_id, 0) + points
+        return totals
+
+    if third_day_released:
+        dates = [core.EVENT_DATES['day1'], core.EVENT_DATES['day2'], core.EVENT_DATES['day3']]
+        points_map = _sum_points_for_dates(dates)
+        show_participation = True
+        flash_message = None
+    elif is_third_day:
+        dates = [core.EVENT_DATES['day1'], core.EVENT_DATES['day2']]
+        points_map = _sum_points_for_dates(dates)
+        show_participation = False
+        flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!"
+    else:
+        dates = [d for d in [core.EVENT_DATES['day1'], core.EVENT_DATES['day2'], core.EVENT_DATES['day3']] if d <= today]
+        points_map = _sum_points_for_dates(dates)
+        show_participation = False
+        flash_message = None
+
     for house in houses:
-        house['total_points'] = house.get('points', 0) + house.get('participation_points', 0)
+        competition_points = points_map.get(house['_id'], 0)
+        house['competition_points'] = competition_points
+        house['total_points'] = competition_points + (house.get('participation_points', 0) if show_participation else 0)
     houses.sort(key=lambda x: x['total_points'], reverse=True)
 
     top_3_houses = []
@@ -20,27 +67,22 @@ def home():
             'rank': idx + 1,
             'name': house['name'],
             'points': house['total_points'],
-            'competition_points': house.get('points', 0),
-            'participation_points': house.get('participation_points', 0),
+            'competition_points': house.get('competition_points', 0),
+            'participation_points': house.get('participation_points', 0) if show_participation else 0,
             'color_name': house.get('color_name', 'House')
         })
 
-    today = datetime.now().strftime('%Y-%m-%d')
     today_display = datetime.now().strftime('%A, %B %d')
-    is_third_day = today == core.EVENT_DATES['day3']
-    third_day_released = is_third_day_released()
 
     if is_third_day and not third_day_released:
         today_events = list(core.events_collection.find({
             'start_time': {'$regex': f'^{today}'},
             'status': {'$ne': 2}
         }).sort('start_time', 1))
-        flash_message = "🏆 Third day results will be revealed at the closing ceremony tonight!"
     else:
         today_events = list(core.events_collection.find({
             'start_time': {'$regex': f'^{today}'}
         }).sort('start_time', 1))
-        flash_message = None
 
     return render_template('home.html',
                          top_3_houses=top_3_houses,
@@ -77,34 +119,76 @@ def houses_status():
     house_rankings = []
     color_map = {}
 
-    if is_third_day and not third_day_released:
-        for idx, house in enumerate(houses):
-            house_rankings.append({
-                'rank': '?',
-                'name': house['name'],
-                'points': '🔒 TBD',
-                'total_points': '🔒 TBD',
-                'participation_points': house.get('participation_points', 0)
-            })
-            color_map[house['name']] = house['color']
-        flash_message = "🏆 Final house rankings will be revealed at the closing ceremony tonight!"
-    else:
-        for idx, house in enumerate(houses):
-            total_points = calculate_total_points(house)
-            house_rankings.append({
-                'rank': idx + 1,
-                'name': house['name'],
-                'points': house['points'],
-                'participation_points': house.get('participation_points', 0),
-                'total_points': total_points
-            })
-            color_map[house['name']] = house['color']
+    def _sum_points_for_dates(dates):
+        totals = {}
+        if not dates:
+            return totals
+        events = list(core.events_collection.find({
+            'start_time': {'$regex': f'^({"|".join(dates)})'}
+        }))
+        for event in events:
+            category = event.get('category', 'Individual')
+            for pos_key, pos in [('manual_1st_player_id', '1st'),
+                                 ('manual_2nd_player_id', '2nd'),
+                                 ('manual_3rd_player_id', '3rd')]:
+                player_id = event.get(pos_key)
+                if not player_id:
+                    continue
+                player = core.players_collection.find_one({'_id': player_id})
+                if not player:
+                    continue
+                house_id = player.get('house_id1')
+                if not house_id:
+                    continue
+                points = calculate_points(category, pos, house_id, event.get('name'))
+                totals[house_id] = totals.get(house_id, 0) + points
+        return totals
+
+    if third_day_released:
+        dates = [core.EVENT_DATES['day1'], core.EVENT_DATES['day2'], core.EVENT_DATES['day3']]
+        points_map = _sum_points_for_dates(dates)
+        show_participation = True
         flash_message = None
+    elif is_third_day:
+        dates = [core.EVENT_DATES['day1'], core.EVENT_DATES['day2']]
+        points_map = _sum_points_for_dates(dates)
+        show_participation = False
+        flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!"
+    else:
+        dates = [d for d in [core.EVENT_DATES['day1'], core.EVENT_DATES['day2'], core.EVENT_DATES['day3']] if d <= today]
+        points_map = _sum_points_for_dates(dates)
+        show_participation = False
+        flash_message = None
+
+    rankings_raw = []
+    for house in houses:
+        competition_points = points_map.get(house['_id'], 0)
+        total_points = competition_points + (house.get('participation_points', 0) if show_participation else 0)
+        rankings_raw.append({
+            'name': house['name'],
+            'points': competition_points,
+            'participation_points': house.get('participation_points', 0),
+            'total_points': total_points
+        })
+        color_map[house['name']] = house['color']
+
+    rankings_raw.sort(key=lambda x: (x['total_points'], x['name']), reverse=True)
+    for idx, row in enumerate(rankings_raw, start=1):
+        house_rankings.append({
+            'rank': idx,
+            'name': row['name'],
+            'points': row['points'],
+            'participation_points': row['participation_points'],
+            'total_points': row['total_points']
+        })
 
     return render_template('houses_status.html',
                          house_rankings=house_rankings,
                          color_map=color_map,
-                         flash_message=flash_message)
+                         flash_message=flash_message,
+                         show_participation=show_participation,
+                         is_third_day=is_third_day,
+                         third_day_released=third_day_released)
 
 
 def _is_event_locked(event):

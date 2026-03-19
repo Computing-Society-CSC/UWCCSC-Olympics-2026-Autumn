@@ -15,20 +15,36 @@ def login_required(f):
     return decorated_function
 
 
-def calculate_points(category, position, house_id):
-    """计算积分"""
+def calculate_points(category, position, house_id, event_name=None):
+    """计算积分（含女生学院加成规则）"""
     points_table = {
         'Individual': {'1st': 25, '2nd': 20, '3rd': 15},
         'Team': {'1st': 50, '2nd': 45, '3rd': 40},
         'House': {'1st': 75, '2nd': 65, '3rd': 55}
     }
     base_points = points_table.get(category, points_table['Individual'])[position]
-    return base_points
+    multiplier = 1.0
+    if house_id in ['B3', 'C5']:
+        if category in ['Team', 'House']:
+            multiplier = 1.5
+        elif category == 'Individual' and event_name and 'male' in event_name.lower():
+            multiplier = 1.5
+    return base_points * multiplier
 
 
 def calculate_total_points(house):
     return house.get('points', 0) + house.get('participation_points', 0)
 
 
+def get_release_time():
+    doc = core.db['settings'].find_one({'_id': 'release_time'})
+    if doc and doc.get('value'):
+        try:
+            return datetime.strptime(doc['value'], '%Y-%m-%d %H:%M:%S')
+        except:
+            pass
+    return core.RELEASE_TIME
+
+
 def is_third_day_released():
-    return datetime.now() >= core.RELEASE_TIME
+    return datetime.now() >= get_release_time()

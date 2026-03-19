@@ -17,7 +17,7 @@
     </div>
 
     {% if all_events %}
-    <div id="results-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem;">
+    <div id="results-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;">
         {% for event in all_events %}
         <a href="{{ event.href }}" style="text-decoration: none; color: inherit;">
             <div class="result-card" data-name="{{ event.name|lower }}" style="border: 1px solid #eee; border-radius: 16px; padding: 1.25rem; transition: transform 0.2s, box-shadow 0.2s; background: #fff;">

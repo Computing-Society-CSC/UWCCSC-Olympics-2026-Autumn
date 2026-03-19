@@ -128,8 +128,7 @@
         .nav-links a:focus {
             border-bottom-color: white;
             opacity: 0.9;
-            outline: 2px solid rgba(255,255,255,0.5);
-            outline-offset: 2px;
+            outline: none;
         }
 
         .nav-links a.active {
@@ -337,9 +336,10 @@
         }
 
         /* 响应式 */
-        @media (max-width: 768px) {
+        @media (max-width: 900px) {
             .hamburger {
                 display: flex;
+                z-index: 101;
             }
 
             .nav-container {
@@ -361,6 +361,7 @@
                 visibility: hidden;
                 transition: all 0.3s ease;
                 border-top: 1px solid rgba(255,255,255,0.1);
+                z-index: 100;
             }
 
             .nav-links.active {
@@ -402,7 +403,7 @@
             </button>
             <div class="nav-links">
                 <a href="/" class="{% if request.path == '/' %}active{% endif %}">Home</a>
-                <a href="/houses_status/" class="{% if request.path == '/houses_status/' %}active{% endif %}">Houses</a>
+                <a href="/houses_status/" class="{% if request.path == '/houses_status/' %}active{% endif %}">House Rankings</a>
                 <a href="/timetable/" class="{% if request.path == '/timetable/' %}active{% endif %}">Schedule</a>
                 <a href="/results/" class="{% if request.path.startswith('/results') %}active{% endif %}">Results</a>
                 <a href="/about/" class="{% if request.path == '/about/' %}active{% endif %}">About</a>
@@ -448,7 +449,7 @@
                 <h3>Quick Links</h3>
                 <div class="footer-links">
                     <a href="/">Home</a>
-                    <a href="/houses_status/">Houses</a>
+                    <a href="/houses_status/">House Rankings</a>
                     <a href="/timetable/">Schedule</a>
                     <a href="/results/">Results</a>
                     <a href="/about/">About</a>

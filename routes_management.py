@@ -3,7 +3,7 @@ from flask import render_template, request, redirect, url_for, jsonify, flash
 from bson import ObjectId
 from datetime import datetime
 import core
-from helpers import login_required, calculate_points
+from helpers import login_required, calculate_points, get_release_time
 
 # ============= 管理路由 =============
 @core.app.route('/<key>/management/')
@@ -1125,7 +1125,7 @@ def edit_match(key, event_id):
                     if pid:
                         player = core.players_collection.find_one({'_id': pid})
                         if player:
-                            points = calculate_points(category, pos, player['house_id1'])
+                            points = calculate_points(category, pos, player['house_id1'], event.get('name'))
                             core.houses_collection.update_one(
                                 {'_id': player['house_id1']},
                                 {'$inc': {'points': -points}}
@@ -1236,7 +1236,7 @@ def management_save_winner(key, event_id):
                 if old_id:
                     old = core.players_collection.find_one({'_id': old_id})
                     if old:
-                        points = calculate_points(category, pos, old['house_id1'])
+                        points = calculate_points(category, pos, old['house_id1'], event.get('name'))
                         core.houses_collection.update_one(
                             {'_id': old['house_id1']},
                             {'$inc': {'points': -points}}
@@ -1253,7 +1253,7 @@ def management_save_winner(key, event_id):
             )
 
             for player, pos in [(p1, '1st'), (p2, '2nd'), (p3, '3rd')]:
-                points = calculate_points(category, pos, player['house_id1'])
+                points = calculate_points(category, pos, player['house_id1'], event.get('name'))
                 core.houses_collection.update_one(
                     {'_id': player['house_id1']},
                     {'$inc': {'points': points}}
@@ -1303,14 +1303,20 @@ def management_release_time(key):
     if request.method == 'POST':
         new_time = request.form['release_time'].replace('T', ' ') + ':00'
         core.RELEASE_TIME = datetime.strptime(new_time, '%Y-%m-%d %H:%M:%S')
+        core.db['settings'].update_one(
+            {'_id': 'release_time'},
+            {'$set': {'value': new_time}},
+            upsert=True
+        )
         flash(f'Release time updated!', 'success')
         return redirect(url_for('management_release_time', key=key))
 
+    release_time = get_release_time()
     return render_template('management_release_time.html',
                          key=key,
-                         current_time=core.RELEASE_TIME.strftime('%Y-%m-%d %H:%M:%S'),
+                         current_time=release_time.strftime('%Y-%m-%d %H:%M:%S'),
                          now=datetime.now(),
-                         release_time=core.RELEASE_TIME)
+                         release_time=release_time)
 
 # ============= House-Based Winners Helper =============
 def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_house_id):
@@ -1344,7 +1350,7 @@ def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_ho
         if old_id:
             old = core.players_collection.find_one({'_id': old_id})
             if old:
-                points = calculate_points(category, pos, old['house_id1'])
+                points = calculate_points(category, pos, old['house_id1'], event.get('name'))
                 core.houses_collection.update_one(
                     {'_id': old['house_id1']},
                     {'$inc': {'points': -points}}
@@ -1361,7 +1367,7 @@ def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_ho
     )
 
     for player, pos in [(p1, '1st'), (p2, '2nd'), (p3, '3rd')]:
-        points = calculate_points(category, pos, player['house_id1'])
+        points = calculate_points(category, pos, player['house_id1'], event.get('name'))
         core.houses_collection.update_one(
             {'_id': player['house_id1']},
             {'$inc': {'points': points}}

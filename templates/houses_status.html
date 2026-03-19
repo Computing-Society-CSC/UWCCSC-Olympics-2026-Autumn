@@ -245,12 +245,21 @@
 </div>
 
 <div class="rankings-container">
+    {% if flash_message %}
+    <div style="background: #fff3cd; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; color: #856404; text-align: center;">
+        {{ flash_message }}
+    </div>
+    {% endif %}
+
     <!-- Trophy display for leading house -->
     {% if house_rankings and house_rankings[0] %}
     <div class="trophy-container">
         <div class="trophy-icon">🏆</div>
         <div class="leader-title">{{ house_rankings[0].name }} is currently leading!</div>
-        <div class="leader-subtitle">{{ house_rankings[0].total_points }} total points</div>
+        <div class="leader-subtitle">
+            {{ house_rankings[0].total_points }}
+            {% if show_participation %} total points{% else %} competition points{% endif %}
+        </div>
     </div>
     {% endif %}
 
@@ -276,10 +285,6 @@
             
         </div>
         {% endfor %}
-    </div>
-
-    <div class="updated-time">
-        Last updated: {{ now().strftime('%Y-%m-%d %H:%M:%S') }}
     </div>
 </div>
 {% endblock %}
