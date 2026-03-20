@@ -1068,10 +1068,11 @@ def management_football_round3(key, event_id):
                 continue
             s1 = int(s1)
             s2 = int(s2)
-            if s1 == s2:
-                flash('Scores cannot be tied.', 'error')
-                return redirect(request.url)
-            winner_id = m['house1_id'] if s1 > s2 else m['house2_id']
+            winner_id = None
+            if s1 > s2:
+                winner_id = m['house1_id']
+            elif s2 > s1:
+                winner_id = m['house2_id']
             core.db['football_round3_matches'].update_one(
                 {'_id': ObjectId(match_id)},
                 {'$set': {'score1': s1, 'score2': s2, 'winner_id': winner_id, 'status': 'completed'}}
