@@ -380,7 +380,8 @@
                 {% endif %}
             </div>
             <div class="podium-name">{{ house.name }}</div>
-            <div class="podium-points">{{ house.points }}</div>
+            {% set hp = house.points %}
+            <div class="podium-points">{{ hp|int if hp == hp|int else hp }}</div>
             <div class="podium-label">Total Points</div>
             {% if house.competition_points is defined and house.participation_points is defined %}
             {% endif %}

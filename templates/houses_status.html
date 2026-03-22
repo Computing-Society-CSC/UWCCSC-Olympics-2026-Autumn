@@ -257,7 +257,8 @@
         <div class="trophy-icon">🏆</div>
         <div class="leader-title">{{ house_rankings[0].name }} is currently leading!</div>
         <div class="leader-subtitle">
-            {{ house_rankings[0].total_points }}
+            {% set tp0 = house_rankings[0].total_points %}
+            {{ tp0|int if tp0 == tp0|int else tp0 }}
             {% if show_participation %} total points{% else %} competition points{% endif %}
         </div>
     </div>
@@ -280,7 +281,8 @@
             <div class="house-header">
                 <div class="house-rank">#{{ house.rank }}</div>
                 <div class="house-name">{{ house.name }}</div>
-                <div class="house-points">{{ house.total_points }} Points</div>
+                {% set tp = house.total_points %}
+                <div class="house-points">{{ tp|int if tp == tp|int else tp }} Points</div>
             </div>
             
         </div>

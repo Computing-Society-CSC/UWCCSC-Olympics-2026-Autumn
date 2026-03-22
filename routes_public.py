@@ -39,18 +39,22 @@ def home():
                 totals[house_id] = totals.get(house_id, 0) + points
         return totals
 
+    day1 = core.EVENT_DATES['day1']
+    day2 = core.EVENT_DATES['day2']
+    day3 = core.EVENT_DATES['day3']
+
     if third_day_released:
-        dates = [core.EVENT_DATES['day1'], core.EVENT_DATES['day2'], core.EVENT_DATES['day3']]
+        dates = [day1, day2, day3]
         points_map = _sum_points_for_dates(dates)
         show_participation = True
         flash_message = None
-    elif is_third_day:
-        dates = [core.EVENT_DATES['day1'], core.EVENT_DATES['day2']]
+    elif today >= day3:
+        dates = [day1, day2]
         points_map = _sum_points_for_dates(dates)
         show_participation = False
         flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!"
     else:
-        dates = [d for d in [core.EVENT_DATES['day1'], core.EVENT_DATES['day2'], core.EVENT_DATES['day3']] if d <= today]
+        dates = [day1, day2]
         points_map = _sum_points_for_dates(dates)
         show_participation = False
         flash_message = None
@@ -144,18 +148,22 @@ def houses_status():
                 totals[house_id] = totals.get(house_id, 0) + points
         return totals
 
+    day1 = core.EVENT_DATES['day1']
+    day2 = core.EVENT_DATES['day2']
+    day3 = core.EVENT_DATES['day3']
+
     if third_day_released:
-        dates = [core.EVENT_DATES['day1'], core.EVENT_DATES['day2'], core.EVENT_DATES['day3']]
+        dates = [day1, day2, day3]
         points_map = _sum_points_for_dates(dates)
         show_participation = True
         flash_message = None
-    elif is_third_day:
-        dates = [core.EVENT_DATES['day1'], core.EVENT_DATES['day2']]
+    elif today >= day3:
+        dates = [day1, day2]
         points_map = _sum_points_for_dates(dates)
         show_participation = False
         flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!"
     else:
-        dates = [d for d in [core.EVENT_DATES['day1'], core.EVENT_DATES['day2'], core.EVENT_DATES['day3']] if d <= today]
+        dates = [day1, day2]
         points_map = _sum_points_for_dates(dates)
         show_participation = False
         flash_message = None
@@ -248,7 +256,8 @@ def _compute_general_standings(round3_matches, general_type):
                     'wins': 0,
                     'losses': 0,
                     'points_for': 0,
-                    'points_against': 0
+                    'points_against': 0,
+                    'survivors': 0
                 }
 
         if match.get('status') != 'completed':
@@ -267,10 +276,14 @@ def _compute_general_standings(round3_matches, general_type):
             standings[h1]['wins'] += 1
             if h2:
                 standings[h2]['losses'] += 1
+            if general_type == 'dodgeball':
+                standings[h1]['survivors'] += match.get('left1', 0) or 0
         elif match.get('winner_id') == h2:
             standings[h2]['wins'] += 1
             if h1:
                 standings[h1]['losses'] += 1
+            if general_type == 'dodgeball':
+                standings[h2]['survivors'] += match.get('left2', 0) or 0
 
     ranked = list(standings.values())
     for row in ranked:
@@ -278,7 +291,9 @@ def _compute_general_standings(round3_matches, general_type):
         house = core.houses_collection.find_one({'_id': row['house_id']})
         row['house_name'] = house['name'] if house else row['house_id']
 
-    if general_type == 'tennis':
+    if general_type == 'dodgeball':
+        ranked.sort(key=lambda x: (x['wins'], x['survivors'], x['house_name']), reverse=True)
+    elif general_type == 'tennis':
         ranked.sort(key=lambda x: (x['wins'], x['house_name']), reverse=True)
     else:
         ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
@@ -867,6 +882,7 @@ def results_general_team_detail(event_id):
 
     is_badminton = event.get('general_type') == 'badminton'
     is_tennis = event.get('general_type') == 'tennis'
+    is_dodgeball = event.get('general_type') == 'dodgeball'
     winner_only = event.get('general_type') in ['armwrestling', 'dodgeball', 'tug_of_war']
 
     locked = _is_event_locked(event)
@@ -915,6 +931,7 @@ def results_general_team_detail(event_id):
         locked=locked,
         is_badminton=is_badminton,
         is_tennis=is_tennis,
+        is_dodgeball=is_dodgeball,
         winner_only=winner_only,
         round1_matches=round1_matches,
         round2_matches=round2_matches,

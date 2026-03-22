@@ -47,7 +47,11 @@
                     <th style="width: 80px;">Match</th>
                     <th>House 1</th>
                     <th>House 2</th>
-                    {% if winner_only %}
+                    {% if is_dodgeball %}
+                    <th style="width: 120px;">Left (H1)</th>
+                    <th style="width: 120px;">Left (H2)</th>
+                    <th style="width: 200px;">Winner</th>
+                    {% elif winner_only %}
                     <th style="width: 200px;">Winner</th>
                     {% elif is_badminton %}
                     <th style="width: 220px;">Sets</th>
@@ -66,7 +70,11 @@
                     <td>#{{ m.match_number }}</td>
                     <td>{{ m.house1_name }}</td>
                     <td>{{ m.house2_name }}</td>
-                    {% if winner_only %}
+                    {% if is_dodgeball %}
+                    <td>{% if locked %}TBD{% else %}{{ m.left1 if m.left1 is not none else '-' }}{% endif %}</td>
+                    <td>{% if locked %}TBD{% else %}{{ m.left2 if m.left2 is not none else '-' }}{% endif %}</td>
+                    <td>{% if locked %}TBD{% else %}{{ m.winner_name if m.winner_name else '-' }}{% endif %}</td>
+                    {% elif winner_only %}
                     <td>{% if locked %}TBD{% else %}{{ m.winner_name if m.winner_name else '-' }}{% endif %}</td>
                     {% elif is_badminton %}
                     <td>
@@ -276,8 +284,12 @@
                     <th>House</th>
                     <th style="width: 120px;">Wins</th>
                     <th style="width: 120px;">Losses</th>
+                    {% if is_dodgeball %}
+                    <th style="width: 140px;">Survivors</th>
+                    {% else %}
                     <th style="width: 120px;">Diff</th>
                     <th style="width: 140px;">Points For</th>
+                    {% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -287,8 +299,12 @@
                     <td>{{ row.house_name }}</td>
                     <td>{{ row.wins }}</td>
                     <td>{{ row.losses }}</td>
+                    {% if is_dodgeball %}
+                    <td>{{ row.survivors }}</td>
+                    {% else %}
                     <td>{{ row.diff }}</td>
                     <td>{{ row.points_for }}</td>
+                    {% endif %}
                 </tr>
                 {% endfor %}
             </tbody>

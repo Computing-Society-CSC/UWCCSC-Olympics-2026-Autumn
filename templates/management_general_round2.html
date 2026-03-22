@@ -23,50 +23,10 @@
     </div>
     {% else %}
 
-    {% set winner_only = event.general_type in ['armwrestling','dodgeball','tug_of_war'] %}
+    {% set winner_only = true %}
     <form method="POST">
         <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
-            {% if event.general_type == 'badminton' %}
-            <div style="margin-bottom: 1rem; color: var(--text-light);">Round 2: best of 3 sets (first to 2 sets)</div>
-            {% endif %}
             {% for m in matches %}
-            {% if event.general_type == 'badminton' %}
-            <div style="margin-bottom: 1rem;">
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; font-weight: 600; margin-bottom: 0.5rem;">
-                    <div></div>
-                    <div style="text-align: center;">{{ m.house1_name }}</div>
-                    <div style="text-align: center;">{{ m.house2_name }}</div>
-                </div>
-                {% set ss = m.set_scores if m.set_scores else [] %}
-                {% set s1 = ss[0] if ss|length > 0 else [None, None] %}
-                {% set s2 = ss[1] if ss|length > 1 else [None, None] %}
-                {% set s3 = ss[2] if ss|length > 2 else [None, None] %}
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
-                    <div style="text-align: right; color: var(--text-light);">Set 1</div>
-                    <input type="number" name="set1_1_{{ m._id }}" min="0" value="{{ s1[0] if s1[0] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set1_2_{{ m._id }}" min="0" value="{{ s1[1] if s1[1] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                </div>
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
-                    <div style="text-align: right; color: var(--text-light);">Set 2</div>
-                    <input type="number" name="set2_1_{{ m._id }}" min="0" value="{{ s2[0] if s2[0] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set2_2_{{ m._id }}" min="0" value="{{ s2[1] if s2[1] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                </div>
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; align-items: center;">
-                    <div style="text-align: right; color: var(--text-light);">Set 3</div>
-                    <input type="number" name="set3_1_{{ m._id }}" min="0" value="{{ s3[0] if s3[0] is not none else '' }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set3_2_{{ m._id }}" min="0" value="{{ s3[1] if s3[1] is not none else '' }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                </div>
-                {% if m.set_scores %}
-                <div style="margin-top: 0.5rem; color: var(--text-light); font-size: 0.9rem;">
-                    Set wins: {{ m.score1 }} - {{ m.score2 }} |
-                    Sets:
-                    {% for s in m.set_scores %}
-                        {{ s[0] }}-{{ s[1] }}{% if not loop.last %}, {% endif %}
-                    {% endfor %}
-                </div>
-                {% endif %}
-            </div>
-            {% else %}
             <div style="display: grid; grid-template-columns: 1fr 90px 90px 1fr; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
                 <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}</div>
                 {% if winner_only %}
@@ -78,17 +38,9 @@
                         {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.winner_id == m.house2_id %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
                     </select>
                 </div>
-                {% else %}
-                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 }}" min="0"
-                       {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
-                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 }}" min="0"
-                       {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
-                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 {% endif %}
                 <div style="font-weight: 600; padding-left: 0.5rem;">{{ m.house2_name }}</div>
             </div>
-            {% endif %}
             {% endfor %}
 
             <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">

@@ -3,7 +3,7 @@ from flask import render_template, request, redirect, url_for, jsonify, flash
 from bson import ObjectId
 from datetime import datetime
 import core
-from helpers import login_required, calculate_points, get_release_time
+from helpers import login_required, calculate_points, get_release_time, is_third_day_released
 
 # ============= 管理路由 =============
 @core.app.route('/<key>/management/')
@@ -1292,6 +1292,16 @@ def house_rankings(key):
         return redirect(url_for('house_rankings', key=key))
 
     houses = list(core.houses_collection.find().sort('_id', 1))
+    today = datetime.now().strftime('%Y-%m-%d')
+    day3 = core.EVENT_DATES['day3']
+    third_day_released = is_third_day_released()
+
+    if third_day_released:
+        public_status = "Public view: full totals (Day 1–3 + participation)."
+    elif today >= day3:
+        public_status = "Public view: Day 1–2 competition points only (participation hidden)."
+    else:
+        public_status = "Public view: Day 1–2 competition points only (participation hidden)."
     events = list(core.events_collection.find({
         'manual_1st_player_id': {'$ne': None}
     }))
@@ -1324,7 +1334,7 @@ def house_rankings(key):
         h['total_points'] = comp_points + h.get('participation_points', 0)
     houses.sort(key=lambda x: x['total_points'], reverse=True)
 
-    return render_template('management_house_rankings.html', key=key, houses=houses)
+    return render_template('management_house_rankings.html', key=key, houses=houses, public_status=public_status)
 
 # ============= 发布时间设置 =============
 @core.app.route('/<key>/management/release-time/', methods=['GET', 'POST'])
@@ -1762,7 +1772,8 @@ def _compute_general_standings(round3_matches, general_type):
                     'wins': 0,
                     'losses': 0,
                     'points_for': 0,
-                    'points_against': 0
+                    'points_against': 0,
+                    'survivors': 0
                 }
 
         if match.get('status') != 'completed':
@@ -1781,10 +1792,14 @@ def _compute_general_standings(round3_matches, general_type):
             standings[h1]['wins'] += 1
             if h2:
                 standings[h2]['losses'] += 1
+            if general_type == 'dodgeball':
+                standings[h1]['survivors'] += match.get('left1', 0) or 0
         elif match.get('winner_id') == h2:
             standings[h2]['wins'] += 1
             if h1:
                 standings[h1]['losses'] += 1
+            if general_type == 'dodgeball':
+                standings[h2]['survivors'] += match.get('left2', 0) or 0
 
     ranked = list(standings.values())
     for row in ranked:
@@ -1792,7 +1807,9 @@ def _compute_general_standings(round3_matches, general_type):
         house = core.houses_collection.find_one({'_id': row['house_id']})
         row['house_name'] = house['name'] if house else row['house_id']
 
-    if general_type == 'tennis':
+    if general_type == 'dodgeball':
+        ranked.sort(key=lambda x: (x['wins'], x['survivors'], x['house_name']), reverse=True)
+    elif general_type == 'tennis':
         ranked.sort(key=lambda x: (x['wins'], x['house_name']), reverse=True)
     else:
         ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
@@ -1941,101 +1958,18 @@ def management_general_round2(key, event_id):
     matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 2}).sort('match_number', 1))
 
     if request.method == 'POST':
-        winner_only = event.get('general_type') in ['armwrestling', 'dodgeball', 'tug_of_war']
         for match in matches:
             match_id = str(match['_id'])
-            if winner_only:
-                winner_id = request.form.get(f'winner_{match_id}')
-                if not winner_id:
-                    continue
-                core.db['general_matches'].update_one(
-                    {'_id': ObjectId(match_id)},
-                    {'$set': {
-                        'winner_id': winner_id,
-                        'status': 'completed'
-                    }}
-                )
-            else:
-                if event.get('general_type') == 'badminton':
-                    set1_1 = request.form.get(f'set1_1_{match_id}', '')
-                    set1_2 = request.form.get(f'set1_2_{match_id}', '')
-                    set2_1 = request.form.get(f'set2_1_{match_id}', '')
-                    set2_2 = request.form.get(f'set2_2_{match_id}', '')
-                    set3_1 = request.form.get(f'set3_1_{match_id}', '')
-                    set3_2 = request.form.get(f'set3_2_{match_id}', '')
-
-                    if '' in [set1_1, set1_2, set2_1, set2_2]:
-                        continue
-
-                    s1 = (int(set1_1), int(set1_2))
-                    s2 = (int(set2_1), int(set2_2))
-                    s3 = None
-                    if set3_1 != '' and set3_2 != '':
-                        s3 = (int(set3_1), int(set3_2))
-
-                    def _set_winner(a, b):
-                        if a == b:
-                            return None
-                        return 1 if a > b else 2
-
-                    wins1 = 0
-                    wins2 = 0
-                    for s in [s1, s2, s3]:
-                        if not s:
-                            continue
-                        w = _set_winner(s[0], s[1])
-                        if w is None:
-                            flash('Badminton sets cannot be tied.', 'error')
-                            return redirect(request.url)
-                        if w == 1:
-                            wins1 += 1
-                        else:
-                            wins2 += 1
-
-                    if wins1 == wins2 or (wins1 < 2 and wins2 < 2):
-                        core.db['general_matches'].update_one(
-                            {'_id': ObjectId(match_id)},
-                            {'$set': {
-                                'score1': wins1,
-                                'score2': wins2,
-                                'set_scores': [s1, s2] + ([s3] if s3 else [])
-                            }}
-                        )
-                        continue
-
-                    winner_id = match['house1_id'] if wins1 > wins2 else match['house2_id']
-                    core.db['general_matches'].update_one(
-                        {'_id': ObjectId(match_id)},
-                        {'$set': {
-                            'winner_id': winner_id,
-                            'status': 'completed',
-                            'score1': wins1,
-                            'score2': wins2,
-                            'set_scores': [s1, s2] + ([s3] if s3 else [])
-                        }}
-                    )
-                    continue
-
-                score1_raw = request.form.get(f'score1_{match_id}', '')
-                score2_raw = request.form.get(f'score2_{match_id}', '')
-                if score1_raw == '' or score2_raw == '':
-                    continue
-                score1 = int(score1_raw)
-                score2 = int(score2_raw)
-                if score1 == score2:
-                    flash('Scores cannot be tied!', 'error')
-                    return redirect(request.url)
-
-                winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
-                core.db['general_matches'].update_one(
-                    {'_id': ObjectId(match_id)},
-                    {'$set': {
-                        'score1': score1,
-                        'score2': score2,
-                        'winner_id': winner_id,
-                        'status': 'completed'
-                    }}
-                )
+            winner_id = request.form.get(f'winner_{match_id}')
+            if not winner_id:
+                continue
+            core.db['general_matches'].update_one(
+                {'_id': ObjectId(match_id)},
+                {'$set': {
+                    'winner_id': winner_id,
+                    'status': 'completed'
+                }}
+            )
 
         matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 2}))
         all_completed = all(m.get('status') == 'completed' for m in matches)
@@ -2080,16 +2014,37 @@ def management_general_round3(key, event_id):
         for match in matches:
             match_id = str(match['_id'])
             if winner_only:
-                winner_id = request.form.get(f'winner_{match_id}')
-                if not winner_id:
-                    continue
-                core.db['general_matches'].update_one(
-                    {'_id': ObjectId(match_id)},
-                    {'$set': {
-                        'winner_id': winner_id,
-                        'status': 'completed'
-                    }}
-                )
+                if event.get('general_type') == 'dodgeball':
+                    left1_raw = request.form.get(f'left1_{match_id}', '')
+                    left2_raw = request.form.get(f'left2_{match_id}', '')
+                    if left1_raw == '' or left2_raw == '':
+                        continue
+                    left1 = int(left1_raw)
+                    left2 = int(left2_raw)
+                    if (left1 == 0 and left2 == 0) or (left1 > 0 and left2 > 0):
+                        flash('Dodgeball finals require one side to be 0 (the losing side).', 'error')
+                        return redirect(request.url)
+                    winner_id = match['house1_id'] if left1 > left2 else match['house2_id']
+                    core.db['general_matches'].update_one(
+                        {'_id': ObjectId(match_id)},
+                        {'$set': {
+                            'winner_id': winner_id,
+                            'status': 'completed',
+                            'left1': left1,
+                            'left2': left2
+                        }}
+                    )
+                else:
+                    winner_id = request.form.get(f'winner_{match_id}')
+                    if not winner_id:
+                        continue
+                    core.db['general_matches'].update_one(
+                        {'_id': ObjectId(match_id)},
+                        {'$set': {
+                            'winner_id': winner_id,
+                            'status': 'completed'
+                        }}
+                    )
             else:
                 if event.get('general_type') == 'badminton':
                     set1_1 = request.form.get(f'set1_1_{match_id}', '')

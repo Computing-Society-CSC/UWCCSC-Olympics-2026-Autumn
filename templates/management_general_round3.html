@@ -154,7 +154,12 @@
             {% else %}
             <div style="display: grid; grid-template-columns: 1fr 90px 90px 1fr; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
                 <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}</div>
-                {% if winner_only %}
+                {% if event.general_type == 'dodgeball' %}
+                <input type="number" name="left1_{{ m._id }}" value="{{ m.left1 if m.left1 is not none else '' }}" min="0"
+                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="left2_{{ m._id }}" value="{{ m.left2 if m.left2 is not none else '' }}" min="0"
+                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                {% elif winner_only %}
                 <div style="grid-column: 2 / 4;">
                     <select name="winner_{{ m._id }}" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select Winner</option>
@@ -170,6 +175,11 @@
                 {% endif %}
                 <div style="font-weight: 600; padding-left: 0.5rem;">{{ m.house2_name }}</div>
             </div>
+            {% if event.general_type == 'dodgeball' %}
+            <div style="margin: -0.25rem 0 0.75rem 0; color: var(--text-light); font-size: 0.85rem; text-align: center;">
+                Enter players left. One side must be 0 (losing side).
+            </div>
+            {% endif %}
             {% endif %}
             {% endfor %}
 
@@ -188,9 +198,13 @@
                     <th style="padding: 0.75rem 0.5rem; text-align: left;">Rank</th>
                     <th style="padding: 0.75rem 0.5rem; text-align: left;">House</th>
                     <th style="padding: 0.75rem 0.5rem; text-align: center;">Wins</th>
+                    {% if event.general_type == 'dodgeball' %}
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">Survivors</th>
+                    {% else %}
                     <th style="padding: 0.75rem 0.5rem; text-align: center;">Diff</th>
                     <th style="padding: 0.75rem 0.5rem; text-align: center;">For</th>
                     <th style="padding: 0.75rem 0.5rem; text-align: center;">Against</th>
+                    {% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -199,9 +213,13 @@
                     <td style="padding: 0.75rem 0.5rem;">#{{ loop.index }}</td>
                     <td style="padding: 0.75rem 0.5rem;">{{ row.house_name }}</td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.wins }}</td>
+                    {% if event.general_type == 'dodgeball' %}
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.survivors }}</td>
+                    {% else %}
                     <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.diff }}</td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.points_for }}</td>
                     <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.points_against }}</td>
+                    {% endif %}
                 </tr>
                 {% endfor %}
             </tbody>

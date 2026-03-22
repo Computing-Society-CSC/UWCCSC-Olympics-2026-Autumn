@@ -15,6 +15,11 @@
                 Use this form to add participation points manually.
             </p>
         </div>
+        {% if public_status %}
+        <div style="margin-bottom: 1.5rem; padding: 0.9rem 1rem; background: #fff3cd; border-radius: 8px; color: #856404;">
+            <strong>Public status:</strong> {{ public_status }}
+        </div>
+        {% endif %}
 
         <table style="width: 100%; border-collapse: collapse;">
             <thead>
