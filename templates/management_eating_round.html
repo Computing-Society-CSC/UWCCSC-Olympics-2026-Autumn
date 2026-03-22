@@ -3,6 +3,7 @@
 
 {% block content %}
 <div class="container">
+    {% set house_order = ['A3', 'A4', 'A5', 'A6', 'B3', 'B4', 'B5', 'C3', 'C4', 'C5', 'C6', 'F0'] %}
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round {{ round_num }}</h1>
@@ -39,10 +40,21 @@
                         <td style="padding: 1rem 0.5rem;">
                             <select name="rank_{{ i }}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
                                 <option value="">Select House</option>
+                                {% for house_id in house_order %}
+                                    {% for house in houses %}
+                                        {% if house._id == house_id %}
+                                        <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
+                                            {{ house._id }} - {{ house.name }}
+                                        </option>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% endfor %}
                                 {% for house in houses %}
-                                <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
-                                    {{ house._id }} - {{ house.name }}
-                                </option>
+                                    {% if house._id not in house_order %}
+                                    <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
+                                        {{ house._id }} - {{ house.name }}
+                                    </option>
+                                    {% endif %}
                                 {% endfor %}
                             </select>
                         </td>

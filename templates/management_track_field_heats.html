@@ -3,6 +3,7 @@
 
 {% block content %}
 <div class="container">
+    {% set house_order = ['A3', 'A4', 'A5', 'A6', 'B3', 'B4', 'B5', 'C3', 'C4', 'C5', 'C6', 'F0'] %}
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Heats</h1>
@@ -41,8 +42,17 @@
                     <div style="font-weight: 600;">{{ lane.lane_number }}</div>
                     <select name="heat{{ heat_num }}_lane{{ lane.lane_number }}_house" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="NA" {% if not lane.house_id %}selected{% endif %}>N/A</option>
+                        {% for house_id in house_order %}
+                            {% for h in houses %}
+                                {% if h._id == house_id %}
+                                <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
                         {% for h in houses %}
-                        <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                            {% if h._id not in house_order %}
+                            <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                            {% endif %}
                         {% endfor %}
                     </select>
                     {% if short_sprint %}

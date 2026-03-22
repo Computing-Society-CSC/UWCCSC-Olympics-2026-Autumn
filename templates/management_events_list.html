@@ -3,8 +3,15 @@
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-        <h1 style="color: var(--uwc-blue);">All Events</h1>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; gap: 1rem; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <h1 style="color: var(--uwc-blue); margin: 0;">All Events</h1>
+            <div style="position: relative;">
+                <input id="eventSearch" type="text" placeholder="Search events" aria-label="Search events"
+                    style="padding: 0.6rem 2.2rem 0.6rem 0.9rem; border-radius: 999px; border: 1px solid #ddd; min-width: 220px; outline: none;">
+                <span style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); color: #888; pointer-events: none;">&#128269;</span>
+            </div>
+        </div>
         <div>
             <a href="/{{ key }}/management/create-event/" style="background: var(--uwc-green); color: white; padding: 0.75rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">
                 + Create Event
@@ -30,7 +37,7 @@
     <!-- Events Grid -->
     <div class="events-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 1.5rem;">
         {% for event in events %}
-        <div class="event-card" data-type="{{ event.event_type }}" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle);">
+        <div class="event-card" data-type="{{ event.event_type }}" data-search="{{ event.name }} {{ event.location or 'TBD' }} {{ event.event_type }}" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle);">
             <div style="padding: 1rem; background: 
                 {% if event.event_type == 'archery_darts' %}#E78715
                 {% elif event.event_type == 'eating' %}#dc3545
@@ -201,6 +208,24 @@
     // Filter functionality
     const filterBtns = document.querySelectorAll('.filter-btn');
     const eventCards = document.querySelectorAll('.event-card');
+    const eventSearch = document.getElementById('eventSearch');
+    let currentFilter = 'all';
+
+    const applyFilters = () => {
+        const keyword = (eventSearch?.value || '').trim().toLowerCase();
+
+        eventCards.forEach(card => {
+            const matchesType = currentFilter === 'all' || card.dataset.type === currentFilter;
+            const haystack = (card.dataset.search || '').toLowerCase();
+            const matchesKeyword = !keyword || haystack.includes(keyword);
+
+            if (matchesType && matchesKeyword) {
+                card.style.display = 'block';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    };
     
     filterBtns.forEach(btn => {
         btn.addEventListener('click', function() {
@@ -214,17 +239,14 @@
             this.style.color = 'white';
             this.style.border = 'none';
             
-            const filter = this.dataset.filter;
-            
-            eventCards.forEach(card => {
-                if (filter === 'all' || card.dataset.type === filter) {
-                    card.style.display = 'block';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
+            currentFilter = this.dataset.filter;
+            applyFilters();
         });
     });
+
+    if (eventSearch) {
+        eventSearch.addEventListener('input', applyFilters);
+    }
 </script>
 
 <style>
