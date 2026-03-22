@@ -45,7 +45,7 @@
                                     <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ house.name }}</td>
                                     <td style="padding: 1rem 0.5rem; text-align: center;">
                                         <input type="number" name="score_{{ house._id }}"
-                                               value="{{ row.score if row and row.score is not none else '' }}"
+                                               value="{{ row.score if row and row.score is not none else 0 }}"
                                                min="0" step="1"
                                                style="width: 120px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                                     </td>

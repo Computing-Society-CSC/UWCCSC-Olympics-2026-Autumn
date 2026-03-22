@@ -1,4 +1,4 @@
-<!-- templates/management_general_round1.html -->
+﻿<!-- templates/management_general_round1.html -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -8,7 +8,7 @@
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 1</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
-                12 houses paired · Winners advance
+                12 houses paired • Winners advance
             </p>
         </div>
         <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
@@ -16,7 +16,7 @@
 
     {% if not matches %}
     <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
-        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">📋 Setup Round 1 Matchups</h4>
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">🛠️ Setup Round 1 Matchups</h4>
         <p style="color: var(--text-light); margin: 0;">Use N/A for empty slots (e.g., faculty not participating).</p>
     </div>
 
@@ -24,7 +24,7 @@
         <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
             {% for i in range(1,7) %}
             <div style="display: grid; grid-template-columns: 1fr 80px 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
-                <select name="match{{ i }}_house1" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <select name="match{{ i }}_house1" class="house-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
                     <option value="">N/A</option>
                     {% for house_id in house_order %}
                         {% for h in houses %}
@@ -40,7 +40,7 @@
                     {% endfor %}
                 </select>
                 <div style="text-align: center; font-weight: 600;">VS</div>
-                <select name="match{{ i }}_house2" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <select name="match{{ i }}_house2" class="house-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
                     <option value="">N/A</option>
                     {% for house_id in house_order %}
                         {% for h in houses %}
@@ -84,10 +84,10 @@
                     </select>
                 </div>
                 {% else %}
-                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 }}" min="0"
+                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 if m.score1 is not none else 0 }}" min="0"
                        {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 }}" min="0"
+                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 if m.score2 is not none else 0 }}" min="0"
                        {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 {% endif %}
@@ -102,4 +102,31 @@
     </form>
     {% endif %}
 </div>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selects = Array.from(document.querySelectorAll('.house-select'));
+        if (!selects.length) return;
+
+        const updateOptions = () => {
+            const chosen = new Set(
+                selects.map(s => s.value).filter(v => v && v !== 'NA')
+            );
+            selects.forEach(sel => {
+                const current = sel.value;
+                Array.from(sel.options).forEach(opt => {
+                    if (!opt.value || opt.value === 'NA') {
+                        opt.disabled = false;
+                        return;
+                    }
+                    opt.disabled = opt.value !== current && chosen.has(opt.value);
+                });
+            });
+        };
+
+        selects.forEach(sel => sel.addEventListener('change', updateOptions));
+        updateOptions();
+    });
+</script>
 {% endblock %}
+
+

@@ -1,4 +1,4 @@
-<!-- templates/management_eating_round.html - 修复house变量错误 -->
+﻿<!-- templates/management_eating_round.html - 淇house鍙橀噺閿欒 -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -8,7 +8,7 @@
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round {{ round_num }}</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
-                🍽️ 1 participant per house · 12 points for 1st, 1 point for last
+                🍔 1 participant per house • 12 points for 1st, 1 point for last
             </p>
         </div>
         <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
@@ -38,7 +38,7 @@
                         <td style="padding: 1rem 0.5rem; font-weight: 600;">#{{ i }}</td>
                         <td style="padding: 1rem 0.5rem;">{{ 13 - i }} points</td>
                         <td style="padding: 1rem 0.5rem;">
-                            <select name="rank_{{ i }}" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <select name="rank_{{ i }}" class="house-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
                                 <option value="">Select House</option>
                                 {% for house_id in house_order %}
                                     {% for house in houses %}
@@ -59,8 +59,8 @@
                             </select>
                         </td>
                         <td style="padding: 1rem 0.5rem; text-align: center;">
-                            <!-- 这里需要获取当前选中的house，但在这个循环中我们不知道哪个house被选中了 -->
-                            <!-- 所以这里我们简单显示一个占位符，或者通过JavaScript动态更新 -->
+                            <!-- 杩欓噷闇€瑕佽幏鍙栧綋鍓嶉€変腑鐨刪ouse锛屼絾鍦ㄨ繖涓惊鐜腑鎴戜滑涓嶇煡閬撳摢涓猦ouse琚€変腑浜?-->
+                            <!-- 鎵€浠ヨ繖閲屾垜浠畝鍗曟樉绀轰竴涓崰浣嶇锛屾垨鑰呴€氳繃JavaScript鍔ㄦ€佹洿鏂?-->
                             <span style="color: var(--text-light);">—</span>
                         </td>
                     </tr>
@@ -79,7 +79,7 @@
     <!-- Current Round Results -->
     {% if results %}
     <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
-        <h3 style="margin-bottom: 1.5rem;">📊 Current Round {{ round_num }} Rankings</h3>
+        <h3 style="margin-bottom: 1.5rem;">📋 Current Round {{ round_num }} Rankings</h3>
         <div style="display: grid; gap: 1rem;">
             {% for i in range(1, 13) %}
                 {% set house_found = false %}
@@ -114,6 +114,31 @@
     </div>
 </div>
 
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selects = Array.from(document.querySelectorAll('.house-select'));
+        if (!selects.length) return;
+
+        const updateOptions = () => {
+            const chosen = new Set(
+                selects.map(s => s.value).filter(v => v && v !== 'NA')
+            );
+            selects.forEach(sel => {
+                const current = sel.value;
+                Array.from(sel.options).forEach(opt => {
+                    if (!opt.value || opt.value === 'NA') {
+                        opt.disabled = false;
+                        return;
+                    }
+                    opt.disabled = opt.value !== current && chosen.has(opt.value);
+                });
+            });
+        };
+
+        selects.forEach(sel => sel.addEventListener('change', updateOptions));
+        updateOptions();
+    });
+</script>
 <style>
     select:focus {
         border-color: #F2A900 !important;
@@ -124,3 +149,6 @@
     }
 </style>
 {% endblock %}
+
+
+

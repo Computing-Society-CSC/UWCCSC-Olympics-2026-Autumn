@@ -66,10 +66,10 @@
                     <form method="POST">
                         <input type="hidden" name="match_id" value="{{ match._id }}">
                         <div style="display: flex; gap: 0.5rem; align-items: center;">
-                            <input type="number" name="score1" value="{{ match.score1 }}" min="0"
+                            <input type="number" name="score1" value="{{ match.score1 if match.score1 is not none else 0 }}" min="0"
                                    style="flex: 1; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                             <span style="font-size: 1.2rem;">:</span>
-                            <input type="number" name="score2" value="{{ match.score2 }}" min="0"
+                            <input type="number" name="score2" value="{{ match.score2 if match.score2 is not none else 0 }}" min="0"
                                    style="flex: 1; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                             <button type="submit" style="background: var(--uwc-green); color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 8px;">
                                 Update
@@ -102,10 +102,10 @@
                     <form method="POST">
                         <input type="hidden" name="match_id" value="{{ match._id }}">
                         <div style="display: flex; gap: 0.5rem;">
-                            <input type="number" name="score1" value="{{ match.score1 }}" min="0"
+                            <input type="number" name="score1" value="{{ match.score1 if match.score1 is not none else 0 }}" min="0"
                                    style="flex: 1; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
                             <span style="font-size: 1.2rem;">:</span>
-                            <input type="number" name="score2" value="{{ match.score2 }}" min="0"
+                            <input type="number" name="score2" value="{{ match.score2 if match.score2 is not none else 0 }}" min="0"
                                    style="flex: 1; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
                             <button type="submit" style="background: {% if match.round == 'gold' %}#FFD700{% else %}#CD7F32{% endif %}; color: white; padding: 0.5rem 1rem; border: none; border-radius: 8px;">
                                 Update

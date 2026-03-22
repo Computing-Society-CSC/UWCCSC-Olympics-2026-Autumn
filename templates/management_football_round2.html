@@ -22,10 +22,10 @@
             {% for m in matches %}
             <div style="display: grid; grid-template-columns: 1fr 90px 90px 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
                 <div style="text-align: right; font-weight: 600;">{{ m.house1_name }}</div>
-                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 }}" min="0"
+                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 if m.score1 is not none else 0 }}" min="0"
                        {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 }}" min="0"
+                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 if m.score2 is not none else 0 }}" min="0"
                        {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 <div style="font-weight: 600;">{{ m.house2_name }}</div>

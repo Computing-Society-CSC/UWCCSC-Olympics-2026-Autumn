@@ -13,7 +13,7 @@
 
     <form method="POST">
         <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
-            <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60). Leave blank if not available.</div>
+            <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60).</div>
             <div style="display: grid; grid-template-columns: 70px 1fr 120px 120px; gap: 0.75rem; font-weight: 600; margin-bottom: 0.5rem;">
                 <div>Lane</div>
                 <div>House</div>
@@ -24,8 +24,8 @@
             <div style="display: grid; grid-template-columns: 70px 1fr 120px 120px; gap: 0.75rem; margin-bottom: 0.5rem; align-items: center;">
                 <div style="font-weight: 600;">{{ lane.lane_number }}</div>
                 <div style="padding: 0.5rem 0; font-weight: 600;">{{ lane.house_name }}</div>
-                <input type="number" name="lane{{ lane.lane_number }}_min" min="0" value="{{ lane.minutes if lane.minutes is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="lane{{ lane.lane_number }}_sec" min="0" max="59.99" step="0.01" value="{{ lane.seconds if lane.seconds is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="lane{{ lane.lane_number }}_min" min="0" value="{{ lane.minutes if lane.minutes is not none else 0 }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="lane{{ lane.lane_number }}_sec" min="0" max="59.99" step="0.01" value="{{ lane.seconds if lane.seconds is not none else 0 }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
             </div>
             {% endfor %}
             <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">✅ Save Kayaking Results</button>

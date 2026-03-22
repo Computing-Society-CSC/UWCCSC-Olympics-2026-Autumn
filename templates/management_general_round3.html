@@ -55,8 +55,8 @@
                 </div>
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; align-items: center;">
                     <div style="text-align: right; color: var(--text-light);">Set 3</div>
-                    <input type="number" name="set3_1_{{ m._id }}" min="0" value="{{ s3[0] if s3[0] is not none else '' }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set3_2_{{ m._id }}" min="0" value="{{ s3[1] if s3[1] is not none else '' }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set3_1_{{ m._id }}" min="0" value="{{ s3[0] if s3[0] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <input type="number" name="set3_2_{{ m._id }}" min="0" value="{{ s3[1] if s3[1] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
                 </div>
                 {% if m.set_scores %}
                 <div style="margin-top: 0.5rem; color: var(--text-light); font-size: 0.9rem;">
@@ -155,9 +155,9 @@
             <div style="display: grid; grid-template-columns: 1fr 90px 90px 1fr; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
                 <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}</div>
                 {% if event.general_type == 'dodgeball' %}
-                <input type="number" name="left1_{{ m._id }}" value="{{ m.left1 if m.left1 is not none else '' }}" min="0"
+                <input type="number" name="left1_{{ m._id }}" value="{{ m.left1 if m.left1 is not none else 0 }}" min="0"
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="left2_{{ m._id }}" value="{{ m.left2 if m.left2 is not none else '' }}" min="0"
+                <input type="number" name="left2_{{ m._id }}" value="{{ m.left2 if m.left2 is not none else 0 }}" min="0"
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 {% elif winner_only %}
                 <div style="grid-column: 2 / 4;">
@@ -168,9 +168,9 @@
                     </select>
                 </div>
                 {% else %}
-                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 }}" min="0"
+                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 if m.score1 is not none else 0 }}" min="0"
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 }}" min="0"
+                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 if m.score2 is not none else 0 }}" min="0"
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 {% endif %}
                 <div style="font-weight: 600; padding-left: 0.5rem;">{{ m.house2_name }}</div>

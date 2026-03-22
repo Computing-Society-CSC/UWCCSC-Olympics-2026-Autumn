@@ -1,4 +1,4 @@
-<!-- templates/management_football_round1.html -->
+﻿<!-- templates/management_football_round1.html -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -19,7 +19,7 @@
             <div style="margin-bottom: 1.5rem;">
                 <div style="font-weight: 600; margin-bottom: 0.5rem;">Match {{ i }}</div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr 80px 1fr 1fr; gap: 0.75rem; align-items: center;">
-                    <select name="match{{ i }}_t1_house1" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <select name="match{{ i }}_t1_house1" class="house-select" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select House</option>
                         {% for house_id in house_order %}
                             {% for h in houses %}
@@ -34,7 +34,7 @@
                             {% endif %}
                         {% endfor %}
                     </select>
-                    <select name="match{{ i }}_t1_house2" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <select name="match{{ i }}_t1_house2" class="house-select" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select House</option>
                         {% for house_id in house_order %}
                             {% for h in houses %}
@@ -50,7 +50,7 @@
                         {% endfor %}
                     </select>
                     <div style="text-align: center; font-weight: 700;">VS</div>
-                    <select name="match{{ i }}_t2_house1" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <select name="match{{ i }}_t2_house1" class="house-select" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select House</option>
                         {% for house_id in house_order %}
                             {% for h in houses %}
@@ -65,7 +65,7 @@
                             {% endif %}
                         {% endfor %}
                     </select>
-                    <select name="match{{ i }}_t2_house2" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <select name="match{{ i }}_t2_house2" class="house-select" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select House</option>
                         {% for house_id in house_order %}
                             {% for h in houses %}
@@ -95,8 +95,8 @@
                 <div style="text-align: right; font-weight: 600;">
                     {{ m.team1_names[0] }} + {{ m.team1_names[1] }}
                 </div>
-                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 }}" min="0" style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 }}" min="0" style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 if m.score1 is not none else 0 }}" min="0" style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 if m.score2 is not none else 0 }}" min="0" style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 <div style="font-weight: 600;">
                     {{ m.team2_names[0] }} + {{ m.team2_names[1] }}
                 </div>
@@ -108,4 +108,31 @@
     </form>
     {% endif %}
 </div>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selects = Array.from(document.querySelectorAll('.house-select'));
+        if (!selects.length) return;
+
+        const updateOptions = () => {
+            const chosen = new Set(
+                selects.map(s => s.value).filter(v => v && v !== 'NA')
+            );
+            selects.forEach(sel => {
+                const current = sel.value;
+                Array.from(sel.options).forEach(opt => {
+                    if (!opt.value || opt.value === 'NA') {
+                        opt.disabled = false;
+                        return;
+                    }
+                    opt.disabled = opt.value !== current && chosen.has(opt.value);
+                });
+            });
+        };
+
+        selects.forEach(sel => sel.addEventListener('change', updateOptions));
+        updateOptions();
+    });
+</script>
 {% endblock %}
+
+

@@ -1,4 +1,4 @@
-<!-- templates/management_track_field_heats.html -->
+﻿<!-- templates/management_track_field_heats.html -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -40,7 +40,7 @@
                 <div style="display: grid; grid-template-columns: 70px 1fr 120px 120px; gap: 0.75rem; margin-bottom: 0.5rem; align-items: center;">
                 {% endif %}
                     <div style="font-weight: 600;">{{ lane.lane_number }}</div>
-                    <select name="heat{{ heat_num }}_lane{{ lane.lane_number }}_house" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <select name="heat{{ heat_num }}_lane{{ lane.lane_number }}_house" class="house-select" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="NA" {% if not lane.house_id %}selected{% endif %}>N/A</option>
                         {% for house_id in house_order %}
                             {% for h in houses %}
@@ -59,8 +59,8 @@
                     <input type="hidden" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_min" value="{{ lane.minutes if lane.minutes is not none else 0 }}">
                     <input type="number" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_sec" min="0" max="59.99" step="0.01" value="{{ lane.seconds if lane.seconds is not none else 0 }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                     {% else %}
-                    <input type="number" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_min" min="0" value="{{ lane.minutes if lane.minutes is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                    <input type="number" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_sec" min="0" max="59.99" step="0.01" value="{{ lane.seconds if lane.seconds is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    <input type="number" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_min" min="0" value="{{ lane.minutes if lane.minutes is not none else 0 }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    <input type="number" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_sec" min="0" max="59.99" step="0.01" value="{{ lane.seconds if lane.seconds is not none else 0 }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                     {% endif %}
                 </div>
                 {% endfor %}
@@ -101,4 +101,31 @@
     </div>
     {% endif %}
 </div>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selects = Array.from(document.querySelectorAll('.house-select'));
+        if (!selects.length) return;
+
+        const updateOptions = () => {
+            const chosen = new Set(
+                selects.map(s => s.value).filter(v => v && v !== 'NA')
+            );
+            selects.forEach(sel => {
+                const current = sel.value;
+                Array.from(sel.options).forEach(opt => {
+                    if (!opt.value || opt.value === 'NA') {
+                        opt.disabled = false;
+                        return;
+                    }
+                    opt.disabled = opt.value !== current && chosen.has(opt.value);
+                });
+            });
+        };
+
+        selects.forEach(sel => sel.addEventListener('change', updateOptions));
+        updateOptions();
+    });
+</script>
 {% endblock %}
+
+
