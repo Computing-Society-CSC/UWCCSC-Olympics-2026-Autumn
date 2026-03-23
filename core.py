@@ -1,6 +1,7 @@
 # core.py - app setup, db connection, scheduler, and bootstrapping
 from flask import Flask
 from pymongo import MongoClient
+import certifi
 from datetime import datetime
 import os
 from dotenv import load_dotenv
@@ -19,7 +20,7 @@ MONGODB_URI = os.getenv(
     'MONGODB_URI',
     'mongodb+srv://Olympics:your-secret-key@cluster0.oxulaan.mongodb.net/olympics2026?retryWrites=true&w=majority'
 )
-client = MongoClient(MONGODB_URI)
+client = MongoClient(MONGODB_URI, tlsCAFile=certifi.where())
 db = client['olympics2026']
 
 # 集合
