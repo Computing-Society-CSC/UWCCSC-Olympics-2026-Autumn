@@ -1040,3 +1040,21 @@ def page_not_found(e):
 @core.app.context_processor
 def utility_processor():
     return dict(now=datetime.now)
+
+@core.app.before_request
+def track_client_ip():
+    # 代理时优先 X-Forwarded-For
+    ip = request.headers.get('X-Forwarded-For', request.remote_addr)
+    if ip and ',' in ip:
+        ip = ip.split(',')[0].strip()
+
+    # 这里只是演示，生产写日志或存 DB
+    print(f"[访问日志] URL={request.path} IP={ip} UA={request.user_agent.string}")
+
+    # 示例：写数据库
+    # core.db['access_logs'].insert_one({
+    #    'ip': ip,
+    #    'path': request.path,
+    #    'ua': request.user_agent.string,
+    #    'ts': datetime.utcnow()
+    # })
