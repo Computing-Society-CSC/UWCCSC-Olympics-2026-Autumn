@@ -1726,9 +1726,12 @@ def _generate_general_round3(event_obj_id):
     }).sort('match_number', 1))
 
     winners = []
+    seen = set()
     for m in round2_matches:
-        if m.get('winner_id'):
-            winners.append(m['winner_id'])
+        winner_id = m.get('winner_id')
+        if winner_id and winner_id not in seen:
+            winners.append(winner_id)
+            seen.add(winner_id)
 
     if len(winners) != 3:
         return False
