@@ -179,8 +179,6 @@
 
     /* 固定时间表 - 基于Excel数据 */
     .fixed-schedule {
-        max-height: 600px;
-        overflow-y: auto;
         overflow-x: auto;
         border: 1px solid #e0e0e0;
         border-radius: 8px;
@@ -195,7 +193,7 @@
     .schedule-table th {
         background: var(--uwc-green);
         color: white;
-        padding: 1rem;
+        padding: 0.6rem 0.75rem;
         text-align: left;
         font-weight: 600;
         position: sticky;
@@ -204,8 +202,13 @@
         box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     }
 
+    .schedule-table th:first-child {
+        left: 0;
+        z-index: 12;
+    }
+
     .schedule-table td {
-        padding: 0.8rem 1rem;
+        padding: 0.45rem 0.75rem;
         border-bottom: 1px solid #e0e0e0;
         vertical-align: top;
     }
@@ -215,6 +218,10 @@
         font-weight: 600;
         color: var(--uwc-blue);
         white-space: nowrap;
+        position: sticky;
+        left: 0;
+        background: var(--background-light);
+        z-index: 5;
     }
 
     .event-cell {
