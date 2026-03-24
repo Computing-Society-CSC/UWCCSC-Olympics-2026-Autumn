@@ -22,6 +22,8 @@
         </a>
     </div>
     {% else %}
+    {% set form_data = form_data if form_data is defined else {} %}
+    {% set form_errors = form_errors if form_errors is defined else {} %}
 
     {% set winner_only = event.general_type in ['armwrestling','dodgeball','tug_of_war'] %}
     <form method="POST">
@@ -83,64 +85,96 @@
                 {% set opts = ['0','15','30','40','Win'] %}
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
                     <div style="text-align: right; color: var(--text-light);">Game 1</div>
-                    <select name="game1_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    {% set key_11 = 'game1_1_' ~ m._id %}
+                    {% set key_12 = 'game1_2_' ~ m._id %}
+                    {% set err_1 = form_errors.get('game1_' ~ m._id) %}
+                    {% set val_11 = form_data.get(key_11) %}
+                    {% set val_12 = form_data.get(key_12) %}
+                    <select name="game1_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err_1 %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
-                        <option value="{{ o }}" {% if g1[0] == o %}selected{% endif %}>{{ o }}</option>
+                        <option value="{{ o }}" {% if (val_11 is not none and val_11 == o) or (val_11 is none and g1[0] == o) %}selected{% endif %}>{{ o }}</option>
                         {% endfor %}
                     </select>
-                    <select name="game1_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <select name="game1_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err_1 %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
-                        <option value="{{ o }}" {% if g1[1] == o %}selected{% endif %}>{{ o }}</option>
+                        <option value="{{ o }}" {% if (val_12 is not none and val_12 == o) or (val_12 is none and g1[1] == o) %}selected{% endif %}>{{ o }}</option>
                         {% endfor %}
                     </select>
                 </div>
+                {% if err_1 %}
+                <div style="margin: -0.25rem 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ err_1 }}</div>
+                {% endif %}
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
                     <div style="text-align: right; color: var(--text-light);">Game 2</div>
-                    <select name="game2_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    {% set key_21 = 'game2_1_' ~ m._id %}
+                    {% set key_22 = 'game2_2_' ~ m._id %}
+                    {% set err_2 = form_errors.get('game2_' ~ m._id) %}
+                    {% set val_21 = form_data.get(key_21) %}
+                    {% set val_22 = form_data.get(key_22) %}
+                    <select name="game2_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err_2 %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
-                        <option value="{{ o }}" {% if g2[0] == o %}selected{% endif %}>{{ o }}</option>
+                        <option value="{{ o }}" {% if (val_21 is not none and val_21 == o) or (val_21 is none and g2[0] == o) %}selected{% endif %}>{{ o }}</option>
                         {% endfor %}
                     </select>
-                    <select name="game2_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <select name="game2_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err_2 %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
-                        <option value="{{ o }}" {% if g2[1] == o %}selected{% endif %}>{{ o }}</option>
+                        <option value="{{ o }}" {% if (val_22 is not none and val_22 == o) or (val_22 is none and g2[1] == o) %}selected{% endif %}>{{ o }}</option>
                         {% endfor %}
                     </select>
                 </div>
+                {% if err_2 %}
+                <div style="margin: -0.25rem 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ err_2 }}</div>
+                {% endif %}
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
                     <div style="text-align: right; color: var(--text-light);">Game 3</div>
-                    <select name="game3_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    {% set key_31 = 'game3_1_' ~ m._id %}
+                    {% set key_32 = 'game3_2_' ~ m._id %}
+                    {% set err_3 = form_errors.get('game3_' ~ m._id) %}
+                    {% set val_31 = form_data.get(key_31) %}
+                    {% set val_32 = form_data.get(key_32) %}
+                    <select name="game3_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err_3 %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
-                        <option value="{{ o }}" {% if g3[0] == o %}selected{% endif %}>{{ o }}</option>
+                        <option value="{{ o }}" {% if (val_31 is not none and val_31 == o) or (val_31 is none and g3[0] == o) %}selected{% endif %}>{{ o }}</option>
                         {% endfor %}
                     </select>
-                    <select name="game3_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <select name="game3_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err_3 %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
-                        <option value="{{ o }}" {% if g3[1] == o %}selected{% endif %}>{{ o }}</option>
+                        <option value="{{ o }}" {% if (val_32 is not none and val_32 == o) or (val_32 is none and g3[1] == o) %}selected{% endif %}>{{ o }}</option>
                         {% endfor %}
                     </select>
                 </div>
+                {% if err_3 %}
+                <div style="margin: -0.25rem 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ err_3 }}</div>
+                {% endif %}
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; align-items: center;">
                     <div style="text-align: right; color: var(--text-light);">Game 4</div>
-                    <select name="game4_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    {% set key_41 = 'game4_1_' ~ m._id %}
+                    {% set key_42 = 'game4_2_' ~ m._id %}
+                    {% set err_4 = form_errors.get('game4_' ~ m._id) %}
+                    {% set val_41 = form_data.get(key_41) %}
+                    {% set val_42 = form_data.get(key_42) %}
+                    <select name="game4_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err_4 %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
-                        <option value="{{ o }}" {% if g4[0] == o %}selected{% endif %}>{{ o }}</option>
+                        <option value="{{ o }}" {% if (val_41 is not none and val_41 == o) or (val_41 is none and g4[0] == o) %}selected{% endif %}>{{ o }}</option>
                         {% endfor %}
                     </select>
-                    <select name="game4_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <select name="game4_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err_4 %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
-                        <option value="{{ o }}" {% if g4[1] == o %}selected{% endif %}>{{ o }}</option>
+                        <option value="{{ o }}" {% if (val_42 is not none and val_42 == o) or (val_42 is none and g4[1] == o) %}selected{% endif %}>{{ o }}</option>
                         {% endfor %}
                     </select>
                 </div>
+                {% if err_4 %}
+                <div style="margin: -0.25rem 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ err_4 }}</div>
+                {% endif %}
                 {% if m.set_scores %}
                 <div style="margin-top: 0.5rem; color: var(--text-light); font-size: 0.9rem;">
                     Games won: {{ m.score1 }} - {{ m.score2 }} |

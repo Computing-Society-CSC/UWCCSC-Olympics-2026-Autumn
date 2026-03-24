@@ -2013,6 +2013,7 @@ def management_general_round3(key, event_id):
     matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 3}).sort('match_number', 1))
 
     if request.method == 'POST':
+        form_errors = {}
         winner_only = event.get('general_type') in ['armwrestling', 'dodgeball', 'tug_of_war']
         for match in matches:
             match_id = str(match['_id'])
@@ -2104,33 +2105,37 @@ def management_general_round3(key, event_id):
 
                 if event.get('general_type') == 'tennis':
                     game_scores = []
+                    wins1 = 0
+                    wins2 = 0
+                    has_error = False
                     for i in range(1, 5):
                         g1 = request.form.get(f'game{i}_1_{match_id}', '')
                         g2 = request.form.get(f'game{i}_2_{match_id}', '')
                         if g1 == '' and g2 == '':
                             continue
                         if g1 == '' or g2 == '':
-                            flash('Tennis game scores must be filled for both sides.', 'error')
-                            return redirect(request.url)
+                            form_errors[f'game{i}_{match_id}'] = 'Both sides are required.'
+                            has_error = True
+                            continue
+                        def _tennis_points(val):
+                            if val in ['AD', 'Win']:
+                                return 50
+                            return int(val)
+                        p1 = _tennis_points(g1)
+                        p2 = _tennis_points(g2)
                         game_scores.append((g1, g2))
-
-                    def _tennis_points(val):
-                        if val in ['AD', 'Win']:
-                            return 50
-                        return int(val)
-
-                    wins1 = 0
-                    wins2 = 0
-                    for g in game_scores:
-                        p1 = _tennis_points(g[0])
-                        p2 = _tennis_points(g[1])
                         if p1 == p2:
-                            flash('Tennis game scores cannot be tied.', 'error')
-                            return redirect(request.url)
+                            if i == 4:
+                                form_errors[f'game{i}_{match_id}'] = 'Final game cannot be tied.'
+                                has_error = True
+                            continue
                         if p1 > p2:
                             wins1 += 1
                         else:
                             wins2 += 1
+
+                    if has_error:
+                        continue
 
                     if game_scores:
                         core.db['general_matches'].update_one(
@@ -2175,6 +2180,18 @@ def management_general_round3(key, event_id):
                         'status': 'completed'
                     }}
                 )
+
+        if form_errors:
+            matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 3}))
+            standings = _compute_general_standings(matches, event.get('general_type'))
+            flash('Some tennis games have errors. Please fix the highlighted fields.', 'error')
+            return render_template('management_general_round3.html',
+                                 key=key,
+                                 event=event,
+                                 matches=matches,
+                                 standings=standings,
+                                 form_data=request.form,
+                                 form_errors=form_errors)
 
         matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 3}))
         all_completed = all(m.get('status') == 'completed' for m in matches)
