@@ -158,6 +158,26 @@ def _track_field_time_total(minutes_raw, seconds_raw):
     return minutes, seconds, total
 
 
+def _is_na(value):
+    v = (value or '').strip().upper()
+    return v in {'NA', 'N/A', 'DNF'}
+
+
+def _parse_time_with_status(minutes_raw, seconds_raw):
+    minutes_raw = (minutes_raw or '').strip()
+    seconds_raw = (seconds_raw or '').strip()
+    if minutes_raw == '' and seconds_raw == '':
+        return None, None, None, 'pending'
+    if _is_na(minutes_raw) or _is_na(seconds_raw):
+        return None, None, None, 'dnf'
+    if minutes_raw == '':
+        minutes_raw = '0'
+    if seconds_raw == '':
+        seconds_raw = '0'
+    minutes, seconds, total = _track_field_time_total(minutes_raw, seconds_raw)
+    return minutes, seconds, total, 'completed'
+
+
 def _format_track_time(total_seconds):
     if total_seconds is None:
         return ''
@@ -188,7 +208,7 @@ def _ensure_track_field_heats(event_obj_id):
 
 def _track_field_all_times_complete(heats):
     for lane in heats:
-        if lane.get('house_id') and lane.get('time_total') is None:
+        if lane.get('house_id') and lane.get('time_total') is None and lane.get('status') != 'dnf':
             return False
     return True
 
@@ -236,7 +256,8 @@ def _generate_track_field_finals(event_obj_id, qualifiers):
                 'minutes': None,
                 'seconds': None,
                 'time_total': None,
-                'rank': None
+                'rank': None,
+                'status': 'pending'
             }},
             upsert=True
         )
@@ -265,6 +286,13 @@ def management_track_field_heats(key, event_id):
 
     houses = list(core.houses_collection.find().sort('_id', 1))
     _ensure_track_field_heats(event_obj_id)
+    # Backfill missing status for older records
+    for lane in core.db['track_field_heats'].find({'event_id': event_obj_id, 'status': {'$exists': False}}):
+        status = 'completed' if lane.get('time_total') is not None else 'pending'
+        core.db['track_field_heats'].update_one(
+            {'_id': lane['_id']},
+            {'$set': {'status': status}}
+        )
 
     if request.method == 'POST':
         used_houses = []
@@ -287,12 +315,12 @@ def management_track_field_heats(key, event_id):
                 if house_id == 'NA' or house_id == '':
                     core.db['track_field_heats'].update_one(
                         {'event_id': event_obj_id, 'heat_number': heat_num, 'lane_number': lane_num},
-                        {'$set': {'house_id': None, 'minutes': None, 'seconds': None, 'time_total': None}}
+                        {'$set': {'house_id': None, 'minutes': None, 'seconds': None, 'time_total': None, 'status': 'pending'}}
                     )
                     continue
 
                 try:
-                    minutes, seconds, total = _track_field_time_total(minutes_raw, seconds_raw)
+                    minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
                 except ValueError as e:
                     flash(str(e), 'error')
                     return redirect(request.url)
@@ -303,7 +331,8 @@ def management_track_field_heats(key, event_id):
                         'house_id': house_id,
                         'minutes': minutes,
                         'seconds': seconds,
-                        'time_total': total
+                        'time_total': total,
+                        'status': status
                     }}
                 )
 
@@ -314,7 +343,10 @@ def management_track_field_heats(key, event_id):
     for lane in heats:
         house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
         heats_by[lane['heat_number']].append(lane)
 
     heat_winners, fastest_next, qualifiers = _compute_track_field_qualifiers(heats)
@@ -369,6 +401,14 @@ def management_track_field_finals(key, event_id):
         flash('This event does not have a finals round.', 'info')
         return redirect(url_for('management_track_field_heats', key=key, event_id=event_id))
 
+    # Backfill missing status for older records
+    for lane in core.db['track_field_finals'].find({'event_id': event_obj_id, 'status': {'$exists': False}}):
+        status = 'completed' if lane.get('time_total') is not None else 'pending'
+        core.db['track_field_finals'].update_one(
+            {'_id': lane['_id']},
+            {'$set': {'status': status}}
+        )
+
     if request.method == 'POST':
         for lane_num in range(1, 7):
             lane = core.db['track_field_finals'].find_one({'event_id': event_obj_id, 'lane_number': lane_num})
@@ -377,14 +417,14 @@ def management_track_field_finals(key, event_id):
             minutes_raw = request.form.get(f'lane{lane_num}_min', '')
             seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
             try:
-                minutes, seconds, total = _track_field_time_total(minutes_raw, seconds_raw)
+                minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
             except ValueError as e:
                 flash(str(e), 'error')
                 return redirect(request.url)
 
             core.db['track_field_finals'].update_one(
                 {'event_id': event_obj_id, 'lane_number': lane_num},
-                {'$set': {'minutes': minutes, 'seconds': seconds, 'time_total': total}}
+                {'$set': {'minutes': minutes, 'seconds': seconds, 'time_total': total, 'status': status}}
             )
 
         flash('Finals updated!', 'success')
@@ -397,11 +437,14 @@ def management_track_field_finals(key, event_id):
     for lane in finals:
         house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
         if lane.get('time_total') is not None:
             rankings.append(lane)
 
-    if finals and all(l.get('time_total') is not None for l in finals if l.get('house_id')):
+    if finals and all((l.get('time_total') is not None or l.get('status') == 'dnf') for l in finals if l.get('house_id')):
         rankings.sort(key=lambda x: x['time_total'])
         for idx, lane in enumerate(rankings, start=1):
             core.db['track_field_finals'].update_one(
@@ -524,6 +567,12 @@ def _ensure_swimming_heats(event_obj_id):
                 {'_id': lane['_id']},
                 {'$set': {'house_id': house_id}}
             )
+        if lane.get('status') is None:
+            status = 'completed' if lane.get('time_total') is not None else 'pending'
+            core.db['swimming_heats'].update_one(
+                {'_id': lane['_id']},
+                {'$set': {'status': status}}
+            )
 
 
 def _generate_swimming_finals(event_obj_id, qualifiers):
@@ -538,7 +587,8 @@ def _generate_swimming_finals(event_obj_id, qualifiers):
                 'minutes': None,
                 'seconds': None,
                 'time_total': None,
-                'rank': None
+                'rank': None,
+                'status': 'pending'
             }},
             upsert=True
         )
@@ -571,18 +621,11 @@ def management_swimming_round1(key, event_id):
             minutes_raw = request.form.get(f'lane{lane_num}_min', '')
             seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
 
-            if minutes_raw == '' and seconds_raw == '':
-                minutes, seconds, total = None, None, None
-            else:
-                if minutes_raw == '':
-                    minutes_raw = '0'
-                if seconds_raw == '':
-                    seconds_raw = '0'
-                try:
-                    minutes, seconds, total = _track_field_time_total(minutes_raw, seconds_raw)
-                except ValueError as e:
-                    flash(str(e), 'error')
-                    return redirect(request.url)
+            try:
+                minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
+            except ValueError as e:
+                flash(str(e), 'error')
+                return redirect(request.url)
 
             core.db['swimming_heats'].update_one(
                 {'event_id': event_obj_id, 'lane_number': lane_num},
@@ -590,7 +633,8 @@ def management_swimming_round1(key, event_id):
                     'house_id': house_id,
                     'minutes': minutes,
                     'seconds': seconds,
-                    'time_total': total
+                    'time_total': total,
+                    'status': status
                 }}
             )
 
@@ -600,7 +644,10 @@ def management_swimming_round1(key, event_id):
     for lane in heats:
         house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
 
     qualifiers = []
     ranked = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])
@@ -635,6 +682,13 @@ def management_swimming_finals(key, event_id):
         flash('This page is only for Swimming events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
+    for lane in core.db['swimming_finals'].find({'event_id': event_obj_id, 'status': {'$exists': False}}):
+        status = 'completed' if lane.get('time_total') is not None else 'pending'
+        core.db['swimming_finals'].update_one(
+            {'_id': lane['_id']},
+            {'$set': {'status': status}}
+        )
+
     if request.method == 'POST':
         for lane_num in range(1, 7):
             lane = core.db['swimming_finals'].find_one({'event_id': event_obj_id, 'lane_number': lane_num})
@@ -642,22 +696,15 @@ def management_swimming_finals(key, event_id):
                 continue
             minutes_raw = request.form.get(f'lane{lane_num}_min', '')
             seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
-            if minutes_raw == '' and seconds_raw == '':
-                minutes, seconds, total = None, None, None
-            else:
-                if minutes_raw == '':
-                    minutes_raw = '0'
-                if seconds_raw == '':
-                    seconds_raw = '0'
-                try:
-                    minutes, seconds, total = _track_field_time_total(minutes_raw, seconds_raw)
-                except ValueError as e:
-                    flash(str(e), 'error')
-                    return redirect(request.url)
+            try:
+                minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
+            except ValueError as e:
+                flash(str(e), 'error')
+                return redirect(request.url)
 
             core.db['swimming_finals'].update_one(
                 {'event_id': event_obj_id, 'lane_number': lane_num},
-                {'$set': {'minutes': minutes, 'seconds': seconds, 'time_total': total}}
+                {'$set': {'minutes': minutes, 'seconds': seconds, 'time_total': total, 'status': status}}
             )
 
         flash('Finals updated!', 'success')
@@ -671,11 +718,14 @@ def management_swimming_finals(key, event_id):
     for lane in finals:
         house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
         if lane.get('time_total') is not None:
             rankings.append(lane)
 
-    if finals and all(l.get('time_total') is not None for l in finals if l.get('house_id')):
+    if finals and all((l.get('time_total') is not None or l.get('status') == 'dnf') for l in finals if l.get('house_id')):
         rankings.sort(key=lambda x: x['time_total'])
         for idx, lane in enumerate(rankings, start=1):
             core.db['swimming_finals'].update_one(
@@ -706,7 +756,8 @@ def _ensure_kayaking_results(event_obj_id):
                 'minutes': None,
                 'seconds': None,
                 'time_total': None,
-                'rank': None
+                'rank': None,
+                'status': 'pending'
             })
         core.db['kayaking_results'].insert_many(docs)
         return
@@ -718,6 +769,12 @@ def _ensure_kayaking_results(event_obj_id):
             core.db['kayaking_results'].update_one(
                 {'_id': lane['_id']},
                 {'$set': {'house_id': house_id}}
+            )
+        if lane.get('status') is None:
+            status = 'completed' if lane.get('time_total') is not None else 'pending'
+            core.db['kayaking_results'].update_one(
+                {'_id': lane['_id']},
+                {'$set': {'status': status}}
             )
 
 
@@ -745,11 +802,13 @@ def management_kayaking_results(key, event_id):
     if request.method == 'POST':
         for lane_num in range(1, 13):
             house_id = houses[lane_num - 1]['_id'] if lane_num <= len(houses) else None
-            minutes_raw = request.form.get(f'lane{lane_num}_min', '')
-            seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
+            minutes_raw = (request.form.get(f'lane{lane_num}_min', '') or '').strip()
+            seconds_raw = (request.form.get(f'lane{lane_num}_sec', '') or '').strip()
 
             if minutes_raw == '' and seconds_raw == '':
-                minutes, seconds, total = None, None, None
+                minutes, seconds, total, status = None, None, None, 'pending'
+            elif _is_na(minutes_raw) or _is_na(seconds_raw):
+                minutes, seconds, total, status = None, None, None, 'dnf'
             else:
                 if minutes_raw == '':
                     minutes_raw = '0'
@@ -760,6 +819,7 @@ def management_kayaking_results(key, event_id):
                 except ValueError as e:
                     flash(str(e), 'error')
                     return redirect(request.url)
+                status = 'completed'
 
             core.db['kayaking_results'].update_one(
                 {'event_id': event_obj_id, 'lane_number': lane_num},
@@ -767,7 +827,8 @@ def management_kayaking_results(key, event_id):
                     'house_id': house_id,
                     'minutes': minutes,
                     'seconds': seconds,
-                    'time_total': total
+                    'time_total': total,
+                    'status': status
                 }}
             )
 
@@ -778,12 +839,19 @@ def management_kayaking_results(key, event_id):
     for lane in results:
         house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
         if lane.get('time_total') is not None:
             rankings.append(lane)
 
     if rankings:
         rankings.sort(key=lambda x: x['time_total'])
+        core.db['kayaking_results'].update_many(
+            {'event_id': event_obj_id},
+            {'$set': {'rank': None}}
+        )
         for idx, lane in enumerate(rankings, start=1):
             core.db['kayaking_results'].update_one(
                 {'_id': lane['_id']},
@@ -1442,6 +1510,19 @@ def management_archery_darts_qualifying(key, event_id):
             score_raw = request.form.get(score_key, '')
             if score_raw.strip() == '':
                 continue
+            if _is_na(score_raw):
+                core.db['archery_darts_qualifying'].update_one(
+                    {'event_id': event_obj_id, 'house_id': house['_id']},
+                    {'$set': {
+                        'score': None,
+                        'status': 'dnf',
+                        'qualified': False,
+                        'rank': None,
+                        'house_name': house['name']
+                    }},
+                    upsert=True
+                )
+                continue
             score = int(score_raw)
             core.db['archery_darts_qualifying'].update_one(
                 {'event_id': event_obj_id, 'house_id': house['_id']},
@@ -1455,10 +1536,16 @@ def management_archery_darts_qualifying(key, event_id):
 
         qualifiers = list(core.db['archery_darts_qualifying'].find({
             'event_id': event_obj_id,
-            'score': {'$ne': None}
+            'score': {'$ne': None},
+            'status': {'$ne': 'dnf'}
         }))
         qualifiers.sort(key=lambda x: x['score'], reverse=True)
 
+        # Reset ranks/qualification, then apply top 4
+        core.db['archery_darts_qualifying'].update_many(
+            {'event_id': event_obj_id},
+            {'$set': {'rank': None, 'qualified': False}}
+        )
         for idx, q in enumerate(qualifiers):
             core.db['archery_darts_qualifying'].update_one(
                 {'_id': q['_id']},
@@ -1525,12 +1612,17 @@ def management_archery_darts_qualifying(key, event_id):
 
     scores = list(core.db['archery_darts_qualifying'].find({'event_id': event_obj_id}))
     scores_map = {s['house_id']: s for s in scores}
+    scores_list = []
+    for s in scores:
+        s['rank_sort'] = s.get('rank') if s.get('rank') is not None else 999
+        scores_list.append(s)
 
     return render_template('management_archery_darts_qualifying.html',
                          key=key,
                          event=event,
                          houses=houses,
-                         scores=scores_map)
+                         scores=scores_map,
+                         scores_list=scores_list)
 
 
 @core.app.route('/<key>/management/archery-darts/<string:event_id>/finals/', methods=['GET', 'POST'])

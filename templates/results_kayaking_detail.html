@@ -40,7 +40,7 @@
 
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Ranking</h3>
-        {% if rankings %}
+    {% if rankings_all %}
         <table>
             <thead>
                 <tr>
@@ -51,9 +51,9 @@
                 </tr>
             </thead>
             <tbody>
-                {% for lane in rankings %}
+                {% for lane in rankings_all %}
                 <tr>
-                    <td>#{{ loop.index }}</td>
+                    <td>{% if lane.rank %}#{{ lane.rank }}{% else %}-{% endif %}</td>
                     <td>{{ lane.lane_number }}</td>
                     <td>
                         <span style="display: inline-flex; align-items: center; gap: 0.5rem;">

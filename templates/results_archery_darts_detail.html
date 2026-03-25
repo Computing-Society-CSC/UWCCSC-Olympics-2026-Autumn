@@ -64,10 +64,12 @@
                         </span>
                     </td>
                     <td>
-                        {% if locked %}TBD{% else %}{{ row.score if row.score is not none else '-' }}{% endif %}
+                        {% if locked %}TBD{% else %}{% if row.status == 'dnf' %}N/A{% else %}{{ row.score if row.score is not none else '-' }}{% endif %}{% endif %}
                     </td>
                     <td>
-                        {% if row.qualified %}
+                        {% if row.status == 'dnf' %}
+                            <span style="background: #e2e3e5; color: #6c757d; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">DNF</span>
+                        {% elif row.qualified %}
                             <span style="background: #d4edda; color: #155724; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Qualified</span>
                         {% else %}
                             <span style="background: #e2e3e5; color: #6c757d; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Eliminated</span>

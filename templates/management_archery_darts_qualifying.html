@@ -20,6 +20,7 @@
         <ul style="color: var(--text-light); margin-left: 1.5rem;">
             <li>One house, one score</li>
             <li>All houses participate</li>
+            <li>Use N/A or DNF if not participating</li>
             <li>Top 4 houses advance to finals</li>
             <li>Final matchups: 1st vs 4th, 2nd vs 3rd</li>
         </ul>
@@ -44,9 +45,9 @@
                                 <tr style="border-bottom: 1px solid #eee;">
                                     <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ house.name }}</td>
                                     <td style="padding: 1rem 0.5rem; text-align: center;">
-                                        <input type="number" name="score_{{ house._id }}"
-                                               value="{{ row.score if row and row.score is not none else 0 }}"
-                                               min="0" step="1"
+                                        <input type="text" name="score_{{ house._id }}"
+                                               value="{% if row and row.status == 'dnf' %}N/A{% elif row and row.score is not none %}{{ row.score }}{% else %}{% endif %}"
+                                               placeholder="score or N/A"
                                                style="width: 120px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                                     </td>
                                     <td style="padding: 1rem 0.5rem; text-align: center;">
@@ -73,19 +74,19 @@
         </div>
     </form>
 
-    {% set ranked = scores.values()|list %}
+    {% set ranked = scores_list %}
     {% if ranked %}
     <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
         <h3 style="margin-bottom: 1.5rem;">🏆 Current Rankings</h3>
         <div style="display: grid; gap: 1rem;">
-            {% for row in ranked|sort(attribute='rank') %}
+            {% for row in ranked|sort(attribute='rank_sort') %}
             <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.1); border-radius: 8px;">
                 <div style="width: 40px; height: 40px; background: {% if row.rank and row.rank <= 3 %}{% if row.rank == 1 %}#FFD700{% elif row.rank == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}{% else %}rgba(255,255,255,0.2){% endif %}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
                     {{ row.rank if row.rank else '—' }}
                 </div>
                 <div style="flex: 1;">
                     <div style="font-weight: 600;">{{ row.house_name }}</div>
-                    <div style="font-size: 0.9rem; opacity: 0.9;">Score: {{ row.score }}</div>
+                    <div style="font-size: 0.9rem; opacity: 0.9;">Score: {% if row.status == 'dnf' %}N/A{% else %}{{ row.score }}{% endif %}</div>
                 </div>
                 {% if row.qualified %}
                 <div style="background: rgba(255,255,255,0.2); padding: 0.25rem 1rem; border-radius: 20px; font-size: 0.9rem;">
@@ -100,7 +101,8 @@
 </div>
 
 <style>
-    input[type=number]:focus {
+    input[type=number]:focus,
+    input[type=text]:focus {
         border-color: #F2A900 !important;
         outline: none;
     }

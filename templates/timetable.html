@@ -177,6 +177,26 @@
         border-radius: 50%;
     }
 
+    .schedule-hint {
+        display: none;
+        margin: 0.5rem 0 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: var(--uwc-blue);
+        background: #eef5ff;
+        border: 1px solid #cfe2ff;
+        text-align: center;
+    }
+
+    .schedule-hint.is-visible {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+    }
+
     /* 固定时间表 - 基于Excel数据 */
     .fixed-schedule {
         overflow-x: auto;
@@ -287,6 +307,10 @@
         .schedule-table td {
             padding: 0.5rem;
         }
+
+        .schedule-hint {
+            width: 100%;
+        }
     }
 </style>
 {% endblock %}
@@ -307,6 +331,7 @@
         </div>
     </div>
 
+    <div class="schedule-hint" aria-live="polite">Slide Left or Right to see more</div>
     <div class="fixed-schedule">
         <table class="schedule-table">
             <thead>
@@ -387,6 +412,7 @@
         </div>
     </div>
 
+    <div class="schedule-hint" aria-live="polite">Slide Left or Right to see more</div>
     <div class="fixed-schedule">
         <table class="schedule-table">
             <thead>
@@ -549,6 +575,7 @@
         </div>
     </div>
 
+    <div class="schedule-hint" aria-live="polite">Slide Left or Right to see more</div>
     <div class="fixed-schedule">
         <table class="schedule-table">
             <thead>
@@ -705,4 +732,23 @@
         <span>Mixed Events (Individual + Team)</span>
     </div>
 </div>
+<script>
+    const updateScheduleHints = () => {
+        const isMobile = window.matchMedia('(max-width: 768px)').matches;
+        document.querySelectorAll('.day-section').forEach((section) => {
+            const schedule = section.querySelector('.fixed-schedule');
+            const hint = section.querySelector('.schedule-hint');
+            if (!schedule || !hint) return;
+            const isOverflowing = schedule.scrollWidth > schedule.clientWidth + 1;
+            if (isMobile || isOverflowing) {
+                hint.classList.add('is-visible');
+            } else {
+                hint.classList.remove('is-visible');
+            }
+        });
+    };
+
+    window.addEventListener('load', updateScheduleHints);
+    window.addEventListener('resize', updateScheduleHints);
+</script>
 {% endblock %}

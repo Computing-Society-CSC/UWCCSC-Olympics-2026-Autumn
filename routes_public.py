@@ -570,6 +570,9 @@ def results_archery_darts_detail(event_id):
     color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
 
     qualifiers = list(core.db['archery_darts_qualifying'].find({'event_id': event_obj_id}))
+    for q in qualifiers:
+        if q.get('status') is None:
+            q['status'] = 'completed' if q.get('score') is not None else 'pending'
     qualifiers.sort(key=lambda x: x.get('rank') or 999)
 
     finals = list(core.db['archery_darts_finals'].find({'event_id': event_obj_id}))
@@ -625,7 +628,10 @@ def results_track_field_detail(event_id):
     for lane in heats:
         house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
         heats_by[lane['heat_number']].append(lane)
 
     heat_winners, fastest_next, qualifiers = _compute_track_field_qualifiers(heats)
@@ -635,7 +641,10 @@ def results_track_field_detail(event_id):
     for lane in finals:
         house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
         if lane.get('time_total') is not None:
             finals_ranked.append(lane)
     finals_ranked.sort(key=lambda x: x.get('time_total') or 999999)
@@ -714,7 +723,10 @@ def results_swimming_detail(event_id):
     for lane in heats:
         house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
 
     ranked_heats = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])
     qualifiers = ranked_heats[:6]
@@ -724,7 +736,10 @@ def results_swimming_detail(event_id):
     for lane in finals:
         house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
         if lane.get('time_total') is not None:
             finals_ranked.append(lane)
     finals_ranked.sort(key=lambda x: x.get('time_total') or 999999)
@@ -759,22 +774,33 @@ def results_kayaking_detail(event_id):
     color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
 
     results = list(core.db['kayaking_results'].find({'event_id': event_obj_id}).sort('lane_number', 1))
-    rankings = []
+    ranked = []
+    non_ranked = []
     for lane in results:
         house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
-        lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
         if lane.get('time_total') is not None:
-            rankings.append(lane)
+            ranked.append(lane)
+        else:
+            non_ranked.append(lane)
 
-    rankings.sort(key=lambda x: x.get('time_total') or 999999)
+    ranked.sort(key=lambda x: x.get('time_total') or 999999)
+    for idx, lane in enumerate(ranked, start=1):
+        lane['rank'] = idx
+    non_ranked.sort(key=lambda x: x.get('lane_number') or 999999)
+    rankings_all = ranked + non_ranked
 
     return render_template(
         'results_kayaking_detail.html',
         event=event,
         locked=locked,
         results=results,
-        rankings=rankings,
+        rankings=ranked,
+        rankings_all=rankings_all,
         color_map=color_map
     )
 

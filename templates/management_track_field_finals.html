@@ -14,7 +14,7 @@
 
     <form method="POST">
         <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
-            <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60).</div>
+            <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.</div>
             {% set short_sprint = event.track_field_type in ['60m','125m'] %}
             {% if short_sprint %}
             <div style="display: grid; grid-template-columns: 70px 1fr 120px; gap: 0.75rem; font-weight: 600; margin-bottom: 0.5rem;">
@@ -40,10 +40,10 @@
                 <div>{{ lane.house_name }}</div>
                 {% if short_sprint %}
                 <input type="hidden" name="lane{{ lane.lane_number }}_min" value="{{ lane.minutes if lane.minutes is not none else 0 }}">
-                <input type="number" name="lane{{ lane.lane_number }}_sec" min="0" max="59.99" step="0.01" value="{{ lane.seconds if lane.seconds is not none else 0 }}" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="text" name="lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec or N/A" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 {% else %}
-                <input type="number" name="lane{{ lane.lane_number }}_min" min="0" value="{{ lane.minutes if lane.minutes is not none else 0 }}" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="lane{{ lane.lane_number }}_sec" min="0" max="59.99" step="0.01" value="{{ lane.seconds if lane.seconds is not none else 0 }}" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="text" name="lane{{ lane.lane_number }}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min or N/A" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="text" name="lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec or N/A" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 {% endif %}
             </div>
             {% endfor %}
