@@ -52,7 +52,7 @@ def home():
         dates = [day1, day2]
         points_map = _sum_points_for_dates(dates)
         show_participation = False
-        flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!"
+        flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!(Below is the score for first 2 days)"
     else:
         dates = [day1, day2]
         points_map = _sum_points_for_dates(dates)
@@ -161,7 +161,7 @@ def houses_status():
         dates = [day1, day2]
         points_map = _sum_points_for_dates(dates)
         show_participation = False
-        flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!"
+        flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!(Below is the score for first 2 days)"
     else:
         dates = [day1, day2]
         points_map = _sum_points_for_dates(dates)
