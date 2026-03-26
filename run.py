@@ -21,7 +21,7 @@ def main():
     print(f"🔑 管理密钥: {core.app.secret_key}")
     print("="*60 + "\n")
 
-    core.app.run(host='0.0.0.0', port=5000, debug=True, threaded=True)
+    core.app.run(host='0.0.0.0', port=80, debug=True, threaded=True)
 
 
 if __name__ == '__main__':
