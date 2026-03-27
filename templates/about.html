@@ -50,30 +50,27 @@
         flex-direction: column;
         align-items: center;
         justify-content: flex-start;
-        min-height: 280px; /* 固定最小高度确保一致性 */
+        min-height: 280px;
     }
 
-
-    /* 统一logo容器样式 */
     .logo-wrapper {
-        width: 200px;  /* 固定宽度 */
-        height: 150px; /* 固定高度 */
+        width: 200px;
+        height: 150px;
         display: flex;
         align-items: center;
         justify-content: center;
         margin: 0 auto 1.5rem;
-        background: #f8f9fa;  /* 浅色背景，让透明背景的logo更好看 */
+        background: #f8f9fa;
         border-radius: 12px;
         padding: 1rem;
     }
 
-    /* 统一logo图片样式 */
     .logo-card img {
         max-width: 100%;
         max-height: 100%;
         width: auto;
         height: auto;
-        object-fit: contain;  /* 保持比例，完整显示 */
+        object-fit: contain;
         display: block;
     }
 
@@ -81,7 +78,7 @@
         color: var(--uwc-blue);
         margin-bottom: 0.5rem;
         font-size: 1.3rem;
-        min-height: 3.5rem; /* 统一标题高度，防止文字换行导致不对齐 */
+        min-height: 3.5rem;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -91,7 +88,7 @@
         color: var(--text-light);
         font-size: 0.95rem;
         line-height: 1.5;
-        margin: 0; /* 移除多余的边距 */
+        margin: 0;
     }
 
     .developers-section {
@@ -126,7 +123,6 @@
         transition: all 0.3s ease;
     }
 
-
     .developer-avatar {
         width: 170px;
         height: 170px;
@@ -140,18 +136,11 @@
         position: relative;
     }
 
-
     .developer-avatar img {
         width: 100%;
         height: 100%;
         object-fit: cover;
         display: block;
-    }
-
-    /* Yihang的照片特殊调整 - 稍微往下一点 */
-    .developer-card:first-child .developer-avatar img {
-        transform: scale(1.15) translateY(-8px);
-        object-position: center 18%;
     }
 
     .developer-name {
@@ -184,6 +173,16 @@
         border-top: 1px solid #eee;
     }
 
+    /* 无头像的占位样式 */
+    .developer-avatar.placeholder {
+        background: linear-gradient(135deg, #e9ecef, #dee2e6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3rem;
+        color: #adb5bd;
+    }
+
     .stats-section {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -209,6 +208,34 @@
     .stat-label {
         color: var(--text-light);
         font-size: 1rem;
+    }
+
+    /* 感谢区块样式 */
+    .thanks-section {
+        margin-top: 2.5rem;
+        padding: 1.8rem;
+        background: linear-gradient(135deg, #f1f3f5, #ffffff);
+        border-radius: 20px;
+        text-align: center;
+        border-left: 5px solid var(--uwc-green);
+    }
+
+    .thanks-section p {
+        font-size: 1rem;
+        color: var(--text-light);
+        margin-bottom: 0.75rem;
+    }
+
+    .thanks-section a {
+        color: var(--uwc-green);
+        text-decoration: none;
+        font-weight: 500;
+        transition: opacity 0.2s;
+    }
+
+    .thanks-section a:hover {
+        opacity: 0.8;
+        text-decoration: underline;
     }
 
     @media (max-width: 768px) {
@@ -247,31 +274,28 @@
 
     <!-- Logos Grid -->
     <div class="logos-grid">
-        <!-- CSC Olympics Logo -->
         <div class="logo-card">
             <div class="logo-wrapper">
                 <img src="/static/logo2.jpg" alt="CSC Olympics Logo">
             </div>
             <h3>CSC Olympics Core Team 2026</h3>
-            <p><!-- 可以添加简短描述，或者留空 --></p>
+            <p></p>
         </div>
 
-        <!-- Computing Society Logo -->
         <div class="logo-card">
             <div class="logo-wrapper">
                 <img src="/static/cs_logo.jpg" alt="Computing Society Logo">
             </div>
             <h3>Computing Society Zhixing</h3>
-            <p><!-- 可以添加简短描述，或者留空 --></p>
+            <p></p>
         </div>
 
-        <!-- UWC Logo -->
         <div class="logo-card">
             <div class="logo-wrapper">
                 <img src="/static/UWC_LOGO.png" alt="UWC Changshu China Logo">
             </div>
             <h3>UWC Changshu China</h3>
-            <p><!-- 可以添加简短描述，或者留空 --></p>
+            <p></p>
         </div>
     </div>
 
@@ -300,6 +324,44 @@
                 <div class="developer-email">szbai25@uwcchina.org</div>
                 <div class="developer-desc">Front-end (UI) Developer. A member from Computing Society Zhixing.</div>
             </div>
+
+            <!-- 去年的开发者 Richard -->
+            <div class="developer-card">
+                <div class="developer-avatar placeholder">
+                    👥
+                </div>
+                <div class="developer-name">Yiheng (Richard) Xu</div>
+                <div class="developer-role">From DP1 Cohort, 2025 Website Developer</div>
+                <div class="developer-email">yhxu24@uwcchina.org</div>
+                <div class="developer-desc">Developed the 2025 Olympics website. Guided the development of this year's platform.</div>
+            </div>
+
+            <!-- 去年的开发者 Harry -->
+            <div class="developer-card">
+                <div class="developer-avatar placeholder">
+                    👥
+                </div>
+                <div class="developer-name">Chengxi (Harry) Cao</div>
+                <div class="developer-role">From DP1 Cohort, 2025 Website Developer</div>
+                <div class="developer-email">cxcao24@uwcchina.org</div>
+                <div class="developer-desc">Developed the 2025 Olympics website. Guided the development of this year's platform. Helped with the final deploy process and the HTTP URL registration.</div>
+            </div>
+        </div>
+
+        <!-- 感谢去年开发者的区块 -->
+        <div class="thanks-section">
+            <p>
+                🙏 Special thanks to <strong>Richard Xu</strong> and <strong>Harry Cao</strong> for their outstanding work on the last year (2025, 2.0 version) CSC Olympics website, 
+                which laid the foundation for this year's platform. Their dedication and technical contributions made this project possible. We'd also like to thank <Strong>Richard Gu</Strong>
+                for fuiding us through the project, and giving us advice on all aspects of the website development. If the firsst version of the CSC Olympics Website (2024, 1.0 version) wasn't built,
+                we don't know if we can handle the website project.
+            </p>
+            <p>
+                📁 Based on the 2025 project: 
+                <a href="https://github.com/Computing-Society-CSC/Olympics-Website" target="_blank" rel="noopener noreferrer">
+                    Computing-Society-CSC/Olympics-Website
+                </a>
+            </p>
         </div>
     </div>
 
