@@ -277,7 +277,7 @@
             <div class="house-header">
                 <div class="house-rank">#{{ house.rank }}</div>
                 <div class="house-name">
-                    <img class="house-logo" src="/static/house_logos/{{ house.name }}.png" alt="{{ house.name }} logo" onerror="this.style.display='none'">
+                    <img class="house-logo" src="/static/house_logos/{{ house.logo_file }}" alt="{{ house.name }} logo" onerror="this.style.display='none'">
                     {{ house.name }}
                 </div>
                 {% set tp = house.total_points %}

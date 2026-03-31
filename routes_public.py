@@ -172,11 +172,18 @@ def houses_status():
     for house in houses:
         competition_points = points_map.get(house['_id'], 0)
         total_points = competition_points + (house.get('participation_points', 0) if show_participation else 0)
+        logo_file = f"{house['name']}.png"
+        house_name_lower = house.get('name', '').lower()
+        if house_name_lower == 'bari':
+            logo_file = "BARI_LOGO.jpg"
+        elif house_name_lower == 'meraki':
+            logo_file = "MERAKI_LOGO.jpg"
         rankings_raw.append({
             'name': house['name'],
             'points': competition_points,
             'participation_points': house.get('participation_points', 0),
-            'total_points': total_points
+            'total_points': total_points,
+            'logo_file': logo_file
         })
         color_map[house['name']] = house['color']
 
@@ -187,7 +194,8 @@ def houses_status():
             'name': row['name'],
             'points': row['points'],
             'participation_points': row['participation_points'],
-            'total_points': row['total_points']
+            'total_points': row['total_points'],
+            'logo_file': row.get('logo_file')
         })
 
     return render_template('houses_status.html',
