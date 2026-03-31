@@ -294,7 +294,7 @@ def _compute_general_standings(round3_matches, general_type):
     if general_type == 'dodgeball':
         ranked.sort(key=lambda x: (x['wins'], x['survivors'], x['house_name']), reverse=True)
     elif general_type == 'tennis':
-        ranked.sort(key=lambda x: (x['wins'], x['house_name']), reverse=True)
+        ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     else:
         ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     return ranked

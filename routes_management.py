@@ -1905,7 +1905,7 @@ def _compute_general_standings(round3_matches, general_type):
     if general_type == 'dodgeball':
         ranked.sort(key=lambda x: (x['wins'], x['survivors'], x['house_name']), reverse=True)
     elif general_type == 'tennis':
-        ranked.sort(key=lambda x: (x['wins'], x['house_name']), reverse=True)
+        ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     else:
         ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     return ranked
@@ -2197,10 +2197,16 @@ def management_general_round3(key, event_id):
 
                 if event.get('general_type') == 'tennis':
                     game_scores = []
-                    wins1 = 0
-                    wins2 = 0
                     has_error = False
-                    for i in range(1, 5):
+                    winner_id = None
+                    points1 = None
+                    points2 = None
+                    finished_at = None
+                    score_order = ['0', '15', '30', '40', 'Win']
+                    score_index = {v: i for i, v in enumerate(score_order)}
+                    prev1 = None
+                    prev2 = None
+                    for i in range(1, 8):
                         g1 = request.form.get(f'game{i}_1_{match_id}', '')
                         g2 = request.form.get(f'game{i}_2_{match_id}', '')
                         if g1 == '' and g2 == '':
@@ -2209,22 +2215,53 @@ def management_general_round3(key, event_id):
                             form_errors[f'game{i}_{match_id}'] = 'Both sides are required.'
                             has_error = True
                             continue
-                        def _tennis_points(val):
-                            if val in ['AD', 'Win']:
-                                return 50
-                            return int(val)
-                        p1 = _tennis_points(g1)
-                        p2 = _tennis_points(g2)
-                        game_scores.append((g1, g2))
-                        if p1 == p2:
-                            if i == 4:
-                                form_errors[f'game{i}_{match_id}'] = 'Final game cannot be tied.'
-                                has_error = True
+                        if g1 not in score_index or g2 not in score_index:
+                            form_errors[f'game{i}_{match_id}'] = 'Invalid score value.'
+                            has_error = True
                             continue
-                        if p1 > p2:
-                            wins1 += 1
+                        if g1 == 'Win' and g2 == 'Win':
+                            form_errors[f'game{i}_{match_id}'] = 'Only one side can be Win.'
+                            has_error = True
+                            continue
+
+                        # Validate progression: exactly one side advances by 1 step, other stays the same.
+                        cur1 = score_index[g1]
+                        cur2 = score_index[g2]
+                        if prev1 is None and prev2 is None:
+                            # First row must be a valid single-step from 0-0.
+                            if not ((cur1 == 1 and cur2 == 0) or (cur1 == 0 and cur2 == 1)):
+                                form_errors[f'game{i}_{match_id}'] = 'First point must be 15-0 or 0-15.'
+                                has_error = True
+                                continue
                         else:
-                            wins2 += 1
+                            d1 = cur1 - prev1
+                            d2 = cur2 - prev2
+                            if (d1, d2) not in [(1, 0), (0, 1)]:
+                                form_errors[f'game{i}_{match_id}'] = 'Scores must progress by one point for one side only.'
+                                has_error = True
+                                continue
+
+                        game_scores.append((g1, g2))
+                        prev1, prev2 = cur1, cur2
+
+                        if g1 == 'Win' or g2 == 'Win':
+                            if finished_at is None:
+                                finished_at = i
+                                if g1 == 'Win':
+                                    winner_id = match['house1_id']
+                                    points1 = 4
+                                    points2 = cur2
+                                else:
+                                    winner_id = match['house2_id']
+                                    points1 = cur1
+                                    points2 = 4
+                            else:
+                                form_errors[f'game{i}_{match_id}'] = 'Match already decided. Leave remaining rows blank.'
+                                has_error = True
+                                continue
+                        if finished_at is not None and i > finished_at:
+                            form_errors[f'game{i}_{match_id}'] = 'Match already decided. Leave remaining rows blank.'
+                            has_error = True
 
                     if has_error:
                         continue
@@ -2233,16 +2270,14 @@ def management_general_round3(key, event_id):
                         core.db['general_matches'].update_one(
                             {'_id': ObjectId(match_id)},
                             {'$set': {
-                                'score1': wins1,
-                                'score2': wins2,
+                                'score1': points1 if points1 is not None else 0,
+                                'score2': points2 if points2 is not None else 0,
                                 'set_scores': game_scores
                             }}
                         )
 
-                    if len(game_scores) < 4 or wins1 == wins2:
+                    if winner_id is None:
                         continue
-
-                    winner_id = match['house1_id'] if wins1 > wins2 else match['house2_id']
                     core.db['general_matches'].update_one(
                         {'_id': ObjectId(match_id)},
                         {'$set': {
