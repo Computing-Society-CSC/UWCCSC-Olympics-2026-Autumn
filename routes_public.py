@@ -2,6 +2,7 @@
 from flask import render_template, request, redirect, url_for, jsonify, flash
 from bson import ObjectId
 from datetime import datetime
+import os
 import core
 from helpers import calculate_total_points, is_third_day_released, calculate_points
 
@@ -152,6 +153,16 @@ def houses_status():
     day2 = core.EVENT_DATES['day2']
     day3 = core.EVENT_DATES['day3']
 
+    def _normalize_house_name(name):
+        return ''.join(ch.lower() for ch in name if ch.isalnum())
+
+    logo_dir = os.path.join(core.app.static_folder, 'house_logos')
+    logo_lookup = {}
+    if os.path.isdir(logo_dir):
+        for filename in os.listdir(logo_dir):
+            stem, _ = os.path.splitext(filename)
+            logo_lookup[_normalize_house_name(stem)] = filename
+
     if third_day_released:
         dates = [day1, day2, day3]
         points_map = _sum_points_for_dates(dates)
@@ -172,14 +183,10 @@ def houses_status():
     for house in houses:
         competition_points = points_map.get(house['_id'], 0)
         total_points = competition_points + (house.get('participation_points', 0) if show_participation else 0)
-        logo_file = f"{house['name']}.png"
-        house_name_lower = house.get('name', '').lower()
-        if house_name_lower == 'bari':
-            logo_file = "BARI_LOGO.jpg"
-        elif house_name_lower == 'meraki':
-            logo_file = "MERAKI_LOGO.jpg"
+        house_name = house.get('name', '')
+        logo_file = logo_lookup.get(_normalize_house_name(house_name))
         rankings_raw.append({
-            'name': house['name'],
+            'name': house_name,
             'points': competition_points,
             'participation_points': house.get('participation_points', 0),
             'total_points': total_points,
