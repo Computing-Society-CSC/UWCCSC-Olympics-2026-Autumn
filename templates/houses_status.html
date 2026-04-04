@@ -151,6 +151,7 @@
         align-items: end;
         gap: 1rem;
         margin-bottom: 1.25rem;
+        flex-wrap: wrap;
     }
 
     .board-title h2 {
@@ -163,6 +164,24 @@
     .board-meta {
         color: var(--text-light);
         font-size: 0.96rem;
+    }
+
+    .board-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .board-link {
+        text-decoration: none;
+        background: white;
+        color: var(--uwc-blue);
+        border: 1px solid rgba(19, 58, 85, 0.12);
+        border-radius: 999px;
+        padding: 0.6rem 1rem;
+        font-weight: 600;
+        box-shadow: var(--shadow-subtle);
     }
 
     .house-list {
@@ -484,8 +503,11 @@
             <div class="board-title">
                 <h2>Standings Board</h2>
             </div>
-            <div class="board-meta">
-                {{ house_rankings|length }} houses ranked
+            <div class="board-actions">
+                <div class="board-meta">
+                    {{ house_rankings|length }} houses ranked
+                </div>
+                <a href="/house-points-breakdown/" class="board-link">Points Breakdown</a>
             </div>
         </div>
 

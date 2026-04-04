@@ -93,7 +93,7 @@ def _build_house_points_breakdown():
         )
         ranked_houses.append(row)
 
-    ranked_houses.sort(key=lambda x: (x['total_points'], x['competition_points'], x['name']), reverse=True)
+    ranked_houses.sort(key=lambda x: (-x['total_points'], x['_id']))
     return ranked_houses
 
 # ============= 赛事列表页面 =============
@@ -1465,7 +1465,7 @@ def house_rankings(key):
         h['points'] = row['competition_points']
         h['total_points'] = row['total_points']
         h['participation_points'] = row['participation_points']
-    houses.sort(key=lambda x: (x['total_points'], x['points'], x['name']), reverse=True)
+    houses.sort(key=lambda x: (-x['total_points'], x['_id']))
 
     return render_template('management_house_rankings.html', key=key, houses=houses, public_status=public_status)
 
