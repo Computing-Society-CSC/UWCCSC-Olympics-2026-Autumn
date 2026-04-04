@@ -31,8 +31,8 @@ events_collection = db['events']
 # ============= 第三天成绩发布时间配置 =============
 EVENT_DATES = {
     'day1': '2026-04-10',
-    'day2': '2026-03-11',
-    'day3': '2026-03-12'
+    'day2': '2026-04-11',
+    'day3': '2026-04-12'
 }
 
 THIRD_DAY_RELEASE_TIME = os.getenv('THIRD_DAY_RELEASE_TIME', "2026-04-12 20:00:00")
