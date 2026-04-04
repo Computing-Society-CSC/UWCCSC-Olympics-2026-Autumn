@@ -44,24 +44,24 @@
                     <div style="text-align: center;">{{ m.house2_name }}</div>
                 </div>
                 {% set ss = m.set_scores if m.set_scores else [] %}
-                {% set s1 = ss[0] if ss|length > 0 else [None, None] %}
-                {% set s2 = ss[1] if ss|length > 1 else [None, None] %}
-                {% set s3 = ss[2] if ss|length > 2 else [None, None] %}
+                {% for i in range(1, 4) %}
+                {% set set_values = ss[i-1] if ss|length > (i-1) else [None, None] %}
+                {% set key_1 = 'set' ~ i ~ '_1_' ~ m._id %}
+                {% set key_2 = 'set' ~ i ~ '_2_' ~ m._id %}
+                {% set err = form_errors.get('set' ~ i ~ '_' ~ m._id) %}
+                {% set val_1 = form_data.get(key_1) %}
+                {% set val_2 = form_data.get(key_2) %}
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
-                    <div style="text-align: right; color: var(--text-light);">Set 1</div>
-                    <input type="number" name="set1_1_{{ m._id }}" min="0" value="{{ s1[0] if s1[0] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set1_2_{{ m._id }}" min="0" value="{{ s1[1] if s1[1] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
+                    <div style="text-align: right; color: var(--text-light);">Set {{ i }}</div>
+                    <input type="text" name="set{{ i }}_1_{{ m._id }}" value="{{ val_1 if val_1 is not none else (set_values[0] if set_values[0] is not none else 'N/A') }}"
+                           style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
+                    <input type="text" name="set{{ i }}_2_{{ m._id }}" value="{{ val_2 if val_2 is not none else (set_values[1] if set_values[1] is not none else 'N/A') }}"
+                           style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                 </div>
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
-                    <div style="text-align: right; color: var(--text-light);">Set 2</div>
-                    <input type="number" name="set2_1_{{ m._id }}" min="0" value="{{ s2[0] if s2[0] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set2_2_{{ m._id }}" min="0" value="{{ s2[1] if s2[1] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                </div>
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; align-items: center;">
-                    <div style="text-align: right; color: var(--text-light);">Set 3</div>
-                    <input type="number" name="set3_1_{{ m._id }}" min="0" value="{{ s3[0] if s3[0] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                    <input type="number" name="set3_2_{{ m._id }}" min="0" value="{{ s3[1] if s3[1] is not none else 0 }}" style="padding: 0.4rem; border: 1px solid #ddd; border-radius: 6px; text-align: center;">
-                </div>
+                {% if err %}
+                <div style="margin: -0.25rem 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ err }}</div>
+                {% endif %}
+                {% endfor %}
                 {% if m.set_scores %}
                 <div style="margin-top: 0.5rem; color: var(--text-light); font-size: 0.9rem;">
                     Set wins: {{ m.score1 }} - {{ m.score2 }} |
@@ -70,6 +70,10 @@
                         {{ s[0] }}-{{ s[1] }}{% if not loop.last %}, {% endif %}
                     {% endfor %}
                 </div>
+                {% endif %}
+                {% set match_err = form_errors.get('match_' ~ m._id) %}
+                {% if match_err %}
+                <div style="margin-top: 0.5rem; color: #dc3545; font-size: 0.85rem;">{{ match_err }}</div>
                 {% endif %}
             </div>
             {% elif event.general_type == 'tennis' %}

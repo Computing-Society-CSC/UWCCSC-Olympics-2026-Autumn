@@ -41,6 +41,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Ranking</h3>
     {% if rankings_all %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -66,6 +67,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">No results yet.</div>
         {% endif %}

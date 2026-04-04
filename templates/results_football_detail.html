@@ -127,6 +127,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Final Standings</h3>
         {% if standings %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -149,6 +150,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">Standings not available yet.</div>
         {% endif %}

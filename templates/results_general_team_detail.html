@@ -41,6 +41,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 1</h3>
         {% if round1_matches %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -55,9 +56,6 @@
                     <th style="width: 200px;">Winner</th>
                     {% elif is_badminton %}
                     <th style="width: 220px;">Sets</th>
-                    <th style="width: 140px;">Match</th>
-                    {% elif is_tennis %}
-                    <th style="width: 240px;">Sets</th>
                     <th style="width: 140px;">Match</th>
                     {% else %}
                     <th style="width: 140px;">Score</th>
@@ -91,21 +89,6 @@
                         {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
                         {% endif %}
                     </td>
-                    {% elif is_tennis %}
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {% if m.set_scores %}
-                            {{ m.set_scores|map('join', '-')|join(', ') }}
-                        {% else %}
-                            -
-                        {% endif %}
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }} sets
-                        {% endif %}
-                    </td>
                     {% else %}
                     <td>
                         {% if locked %}TBD{% else %}
@@ -117,6 +100,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">Round 1 has not been generated yet.</div>
         {% endif %}
@@ -125,6 +109,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 2</h3>
         {% if round2_matches %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -135,9 +120,6 @@
                     <th style="width: 200px;">Winner</th>
                     {% elif is_badminton %}
                     <th style="width: 220px;">Sets</th>
-                    <th style="width: 140px;">Match</th>
-                    {% elif is_tennis %}
-                    <th style="width: 240px;">Sets</th>
                     <th style="width: 140px;">Match</th>
                     {% else %}
                     <th style="width: 140px;">Score</th>
@@ -167,21 +149,6 @@
                         {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }} sets
                         {% endif %}
                     </td>
-                    {% elif is_tennis %}
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {% if m.set_scores %}
-                            {{ m.set_scores|map('join', '-')|join(', ') }}
-                        {% else %}
-                            -
-                        {% endif %}
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
-                        {% endif %}
-                    </td>
                     {% else %}
                     <td>
                         {% if locked %}TBD{% else %}
@@ -193,6 +160,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">Round 2 has not been generated yet.</div>
         {% endif %}
@@ -201,6 +169,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 3 (Round Robin)</h3>
         {% if round3_matches %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -269,6 +238,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">Round 3 has not been generated yet.</div>
         {% endif %}
@@ -277,6 +247,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Standings</h3>
         {% if standings %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -309,6 +280,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">Standings not available yet.</div>
         {% endif %}

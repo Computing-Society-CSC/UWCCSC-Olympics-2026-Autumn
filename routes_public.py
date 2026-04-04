@@ -37,7 +37,7 @@ def _get_public_points_context():
     elif today >= day3:
         dates = [day1, day2]
         show_participation = False
-        flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!(Below is the score for first 2 days)"
+        flash_message = "Results currently shown are based on Day 1 and Day 2 only. Day 3 totals will be released at the closing ceremony."
     else:
         dates = [day1, day2]
         show_participation = False
@@ -715,6 +715,11 @@ def results_track_field_detail(event_id):
         else:
             lane['time_display'] = _format_track_time(lane.get('time_total'))
         heats_by[lane['heat_number']].append(lane)
+    race_entries = []
+    if event.get('track_field_type') == '800m':
+        for index, lane in enumerate(heats, start=1):
+            lane['display_lane_number'] = index
+            race_entries.append(lane)
 
     heat_winners, fastest_next, qualifiers = _compute_track_field_qualifiers(heats)
 
@@ -745,6 +750,7 @@ def results_track_field_detail(event_id):
         finals=finals,
         finals_ranked=finals_ranked,
         heats_ranked=heats_ranked,
+        race_entries=race_entries,
         color_map=color_map
     )
 

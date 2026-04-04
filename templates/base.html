@@ -394,6 +394,12 @@
             border-bottom: 1px solid #eee;
         }
 
+        .table-scroll {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
         /* 响应式 */
         @media (max-width: 900px) {
             .hamburger {
@@ -442,6 +448,17 @@
 
             .main-content {
                 padding: 0 1rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            table {
+                display: block;
+                width: max-content;
+                min-width: 100%;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                white-space: nowrap;
             }
         }
 

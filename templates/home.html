@@ -208,6 +208,16 @@
         border-left: 4px solid var(--accent-ice);
     }
 
+    .flash-banner {
+        margin: -0.75rem 0 2rem;
+        background: rgba(255, 243, 205, 0.92);
+        border: 1px solid rgba(133, 100, 4, 0.12);
+        border-radius: 16px;
+        padding: 0.95rem 1.15rem;
+        color: #6f5408;
+        box-shadow: var(--shadow-subtle);
+    }
+
     .schedule-header {
         display: flex;
         justify-content: space-between;
@@ -409,6 +419,10 @@
             <img src="/static/UWC_LOGO.png" alt="UWC Changshu China Logo" class="welcome-logo" onerror="this.style.display='none'">
         </div>
     </div>
+
+    {% if flash_message %}
+    <div class="flash-banner fade-up">{{ flash_message }}</div>
+    {% endif %}
 
     <!-- 鍦?home.html 涓壘鍒板墠涓夊悕瀛﹂櫌鏄剧ず鐨勯儴鍒嗭紝淇敼涓猴細 -->
 
