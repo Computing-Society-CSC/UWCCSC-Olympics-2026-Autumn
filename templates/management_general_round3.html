@@ -32,7 +32,7 @@
             <div style="margin-bottom: 1rem; color: var(--text-light);">Round 3: best of 3 sets (first to 2 sets)</div>
             {% elif event.general_type == 'tennis' %}
             <div style="margin-bottom: 1rem; color: var(--text-light);">
-                Round 3: 7-point progression (each row is the next point). Winner reaches Win. Example: 15-0, 15-15, 30-15, 30-30, 40-30, Win-30.
+                Round 3: first to 4 sets wins the match. For each set, enter the final tennis score using 0, 15, 30, 40, or Win. Exactly one side must be Win for each completed set.
             </div>
             {% endif %}
             {% for m in matches %}
@@ -83,20 +83,20 @@
                 {% set opts = ['0','15','30','40','Win'] %}
                 {% for i in range(1, 8) %}
                 {% set g = ss[i-1] if ss|length > (i-1) else [None, None] %}
-                {% set key_1 = 'game' ~ i ~ '_1_' ~ m._id %}
-                {% set key_2 = 'game' ~ i ~ '_2_' ~ m._id %}
-                {% set err = form_errors.get('game' ~ i ~ '_' ~ m._id) %}
+                {% set key_1 = 'set' ~ i ~ '_1_' ~ m._id %}
+                {% set key_2 = 'set' ~ i ~ '_2_' ~ m._id %}
+                {% set err = form_errors.get('set' ~ i ~ '_' ~ m._id) %}
                 {% set val_1 = form_data.get(key_1) %}
                 {% set val_2 = form_data.get(key_2) %}
                 <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
-                    <div style="text-align: right; color: var(--text-light);">Game {{ i }}</div>
-                    <select name="game{{ i }}_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
+                    <div style="text-align: right; color: var(--text-light);">Set {{ i }}</div>
+                    <select name="set{{ i }}_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
                         <option value="{{ o }}" {% if (val_1 is not none and val_1 == o) or (val_1 is none and g[0] == o) %}selected{% endif %}>{{ o }}</option>
                         {% endfor %}
                     </select>
-                    <select name="game{{ i }}_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
+                    <select name="set{{ i }}_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
                         {% for o in opts %}
                         <option value="{{ o }}" {% if (val_2 is not none and val_2 == o) or (val_2 is none and g[1] == o) %}selected{% endif %}>{{ o }}</option>
@@ -107,10 +107,14 @@
                 <div style="margin: -0.25rem 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ err }}</div>
                 {% endif %}
                 {% endfor %}
+                {% set match_err = form_errors.get('match_' ~ m._id) %}
+                {% if match_err %}
+                <div style="margin: 0 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ match_err }}</div>
+                {% endif %}
                 {% if m.set_scores %}
                 <div style="margin-top: 0.5rem; color: var(--text-light); font-size: 0.9rem;">
-                    Points: {{ m.score1 }} - {{ m.score2 }} |
-                    Games:
+                    Sets won: {{ m.score1 }} - {{ m.score2 }} |
+                    Sets:
                     {% for s in m.set_scores %}
                         {{ s[0] }}-{{ s[1] }}{% if not loop.last %}, {% endif %}
                     {% endfor %}

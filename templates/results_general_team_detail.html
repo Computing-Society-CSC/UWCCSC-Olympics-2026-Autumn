@@ -57,7 +57,7 @@
                     <th style="width: 220px;">Sets</th>
                     <th style="width: 140px;">Match</th>
                     {% elif is_tennis %}
-                    <th style="width: 240px;">Points</th>
+                    <th style="width: 240px;">Sets</th>
                     <th style="width: 140px;">Match</th>
                     {% else %}
                     <th style="width: 140px;">Score</th>
@@ -103,7 +103,7 @@
                     </td>
                     <td>
                         {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
+                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }} sets
                         {% endif %}
                     </td>
                     {% else %}
@@ -137,7 +137,7 @@
                     <th style="width: 220px;">Sets</th>
                     <th style="width: 140px;">Match</th>
                     {% elif is_tennis %}
-                    <th style="width: 240px;">Points</th>
+                    <th style="width: 240px;">Sets</th>
                     <th style="width: 140px;">Match</th>
                     {% else %}
                     <th style="width: 140px;">Score</th>
@@ -164,7 +164,7 @@
                     </td>
                     <td>
                         {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
+                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }} sets
                         {% endif %}
                     </td>
                     {% elif is_tennis %}
@@ -213,7 +213,7 @@
                     <th style="width: 220px;">Sets</th>
                     <th style="width: 140px;">Match</th>
                     {% elif is_tennis %}
-                    <th style="width: 240px;">Points</th>
+                    <th style="width: 240px;">Sets</th>
                     <th style="width: 140px;">Match</th>
                     {% else %}
                     <th style="width: 140px;">Score</th>
@@ -240,7 +240,7 @@
                     </td>
                     <td>
                         {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
+                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }} sets
                         {% endif %}
                     </td>
                     {% elif is_tennis %}

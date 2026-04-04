@@ -15,6 +15,16 @@ def home():
     is_third_day = today == core.EVENT_DATES['day3']
     third_day_released = is_third_day_released()
 
+    def _normalize_house_name(name):
+        return ''.join(ch.lower() for ch in name if ch.isalnum())
+
+    logo_dir = os.path.join(core.app.static_folder, 'house_logos')
+    logo_lookup = {}
+    if os.path.isdir(logo_dir):
+        for filename in os.listdir(logo_dir):
+            stem, _ = os.path.splitext(filename)
+            logo_lookup[_normalize_house_name(stem)] = filename
+
     def _sum_points_for_dates(dates):
         totals = {}
         if not dates:
@@ -74,7 +84,9 @@ def home():
             'points': house['total_points'],
             'competition_points': house.get('competition_points', 0),
             'participation_points': house.get('participation_points', 0) if show_participation else 0,
-            'color_name': house.get('color_name', 'House')
+            'color_name': house.get('color_name', 'House'),
+            'color': house.get('color', '#133a55'),
+            'logo_file': logo_lookup.get(_normalize_house_name(house.get('name', '')))
         })
 
     today_display = datetime.now().strftime('%A, %B %d')

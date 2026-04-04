@@ -11,6 +11,91 @@ from helpers import login_required, calculate_points, get_release_time, is_third
 def management_home(key):
     return render_template('management_home.html', key=key)
 
+
+def _build_house_points_breakdown():
+    houses = list(core.houses_collection.find().sort('_id', 1))
+    house_lookup = {
+        house['_id']: {
+            **house,
+            'competition_points': 0,
+            'participation_points': house.get('participation_points', 0),
+            'total_points': house.get('participation_points', 0),
+            'entries': []
+        }
+        for house in houses
+    }
+
+    player_cache = {}
+    events = list(core.events_collection.find({
+        '$or': [
+            {'manual_1st_player_id': {'$ne': None}},
+            {'manual_2nd_player_id': {'$ne': None}},
+            {'manual_3rd_player_id': {'$ne': None}}
+        ]
+    }).sort('start_time', 1))
+
+    for event in events:
+        category = event.get('category', 'Individual')
+        for pos_key, pos in [('manual_1st_player_id', '1st'),
+                             ('manual_2nd_player_id', '2nd'),
+                             ('manual_3rd_player_id', '3rd')]:
+            player_id = event.get(pos_key)
+            if not player_id:
+                continue
+            if player_id in player_cache:
+                player = player_cache[player_id]
+            else:
+                player = core.players_collection.find_one({'_id': player_id})
+                player_cache[player_id] = player
+            if not player:
+                continue
+
+            house_id = player.get('house_id1')
+            if not house_id or house_id not in house_lookup:
+                continue
+
+            points = calculate_points(category, pos, house_id, event.get('name'))
+            house_lookup[house_id]['competition_points'] += points
+            house_lookup[house_id]['entries'].append({
+                'type': 'event',
+                'event_id': event['_id'],
+                'event_name': event.get('name', 'Unnamed Event'),
+                'event_type': event.get('event_type', 'general'),
+                'category': category,
+                'position': pos,
+                'player_name': player.get('name', 'Unknown Player'),
+                'points': points,
+                'start_time': event.get('start_time'),
+                'location': event.get('location', 'TBD')
+            })
+
+    ranked_houses = []
+    for house in houses:
+        row = house_lookup[house['_id']]
+        participation_points = row.get('participation_points', 0)
+        if participation_points:
+            row['entries'].append({
+                'type': 'participation',
+                'event_name': 'Participation Points',
+                'position': 'Manual',
+                'player_name': '',
+                'points': participation_points,
+                'start_time': None,
+                'location': 'Management'
+            })
+        row['total_points'] = row['competition_points'] + participation_points
+        row['entries'].sort(
+            key=lambda entry: (
+                entry['type'] != 'event',
+                entry.get('start_time') or '',
+                entry.get('event_name') or ''
+            )
+        )
+        ranked_houses.append(row)
+
+    ranked_houses.sort(key=lambda x: (x['total_points'], x['competition_points'], x['name']), reverse=True)
+    return ranked_houses
+
 # ============= 赛事列表页面 =============
 @core.app.route('/<key>/management/events/', methods=['GET', 'POST'])
 @login_required
@@ -1370,39 +1455,37 @@ def house_rankings(key):
         public_status = "Public view: Day 1–2 competition points only (participation hidden)."
     else:
         public_status = "Public view: Day 1–2 competition points only (participation hidden)."
-    events = list(core.events_collection.find({
-        'manual_1st_player_id': {'$ne': None}
-    }))
-    player_cache = {}
-    points_map = {}
-    for event in events:
-        category = event.get('category', 'Individual')
-        for pos_key, pos in [('manual_1st_player_id', '1st'),
-                             ('manual_2nd_player_id', '2nd'),
-                             ('manual_3rd_player_id', '3rd')]:
-            player_id = event.get(pos_key)
-            if not player_id:
-                continue
-            if player_id in player_cache:
-                player = player_cache[player_id]
-            else:
-                player = core.players_collection.find_one({'_id': player_id})
-                player_cache[player_id] = player
-            if not player:
-                continue
-            house_id = player.get('house_id1')
-            if not house_id:
-                continue
-            points = calculate_points(category, pos, house_id, event.get('name'))
-            points_map[house_id] = points_map.get(house_id, 0) + points
 
+    ranked_houses = _build_house_points_breakdown()
+    breakdown_map = {row['_id']: row for row in ranked_houses}
     for h in houses:
-        comp_points = points_map.get(h['_id'], 0)
-        h['points'] = comp_points
-        h['total_points'] = comp_points + h.get('participation_points', 0)
-    houses.sort(key=lambda x: x['total_points'], reverse=True)
+        row = breakdown_map.get(h['_id'])
+        if not row:
+            continue
+        h['points'] = row['competition_points']
+        h['total_points'] = row['total_points']
+        h['participation_points'] = row['participation_points']
+    houses.sort(key=lambda x: (x['total_points'], x['points'], x['name']), reverse=True)
 
     return render_template('management_house_rankings.html', key=key, houses=houses, public_status=public_status)
+
+
+@core.app.route('/<key>/management/house-points-breakdown/')
+@login_required
+def management_house_points_breakdown(key):
+    houses = _build_house_points_breakdown()
+    grand_total = sum(h['total_points'] for h in houses)
+    competition_total = sum(h['competition_points'] for h in houses)
+    participation_total = sum(h['participation_points'] for h in houses)
+
+    return render_template(
+        'management_house_points_breakdown.html',
+        key=key,
+        houses=houses,
+        grand_total=grand_total,
+        competition_total=competition_total,
+        participation_total=participation_total
+    )
 
 # ============= 发布时间设置 =============
 @core.app.route('/<key>/management/release-time/', methods=['GET', 'POST'])
@@ -2196,83 +2279,63 @@ def management_general_round3(key, event_id):
                     continue
 
                 if event.get('general_type') == 'tennis':
-                    game_scores = []
+                    set_scores = []
                     has_error = False
                     winner_id = None
-                    points1 = None
-                    points2 = None
+                    wins1 = 0
+                    wins2 = 0
                     finished_at = None
-                    score_order = ['0', '15', '30', '40', 'Win']
-                    score_index = {v: i for i, v in enumerate(score_order)}
-                    prev1 = None
-                    prev2 = None
+                    valid_scores = {'0', '15', '30', '40', 'Win'}
                     for i in range(1, 8):
-                        g1 = request.form.get(f'game{i}_1_{match_id}', '')
-                        g2 = request.form.get(f'game{i}_2_{match_id}', '')
-                        if g1 == '' and g2 == '':
+                        s1 = request.form.get(f'set{i}_1_{match_id}', '')
+                        s2 = request.form.get(f'set{i}_2_{match_id}', '')
+                        if s1 == '' and s2 == '':
                             continue
-                        if g1 == '' or g2 == '':
-                            form_errors[f'game{i}_{match_id}'] = 'Both sides are required.'
+                        if s1 == '' or s2 == '':
+                            form_errors[f'set{i}_{match_id}'] = 'Both sides are required.'
                             has_error = True
                             continue
-                        if g1 not in score_index or g2 not in score_index:
-                            form_errors[f'game{i}_{match_id}'] = 'Invalid score value.'
+                        if s1 not in valid_scores or s2 not in valid_scores:
+                            form_errors[f'set{i}_{match_id}'] = 'Invalid score value.'
                             has_error = True
                             continue
-                        if g1 == 'Win' and g2 == 'Win':
-                            form_errors[f'game{i}_{match_id}'] = 'Only one side can be Win.'
+                        if s1 == 'Win' and s2 == 'Win':
+                            form_errors[f'set{i}_{match_id}'] = 'Only one side can be Win.'
+                            has_error = True
+                            continue
+                        if s1 != 'Win' and s2 != 'Win':
+                            form_errors[f'set{i}_{match_id}'] = 'Each completed set must include one winner.'
+                            has_error = True
+                            continue
+                        if finished_at is not None:
+                            form_errors[f'set{i}_{match_id}'] = 'Match already decided. Leave remaining sets blank.'
                             has_error = True
                             continue
 
-                        # Validate progression: exactly one side advances by 1 step, other stays the same.
-                        cur1 = score_index[g1]
-                        cur2 = score_index[g2]
-                        if prev1 is None and prev2 is None:
-                            # First row must be a valid single-step from 0-0.
-                            if not ((cur1 == 1 and cur2 == 0) or (cur1 == 0 and cur2 == 1)):
-                                form_errors[f'game{i}_{match_id}'] = 'First point must be 15-0 or 0-15.'
-                                has_error = True
-                                continue
+                        set_scores.append((s1, s2))
+                        if s1 == 'Win':
+                            wins1 += 1
                         else:
-                            d1 = cur1 - prev1
-                            d2 = cur2 - prev2
-                            if (d1, d2) not in [(1, 0), (0, 1)]:
-                                form_errors[f'game{i}_{match_id}'] = 'Scores must progress by one point for one side only.'
-                                has_error = True
-                                continue
+                            wins2 += 1
 
-                        game_scores.append((g1, g2))
-                        prev1, prev2 = cur1, cur2
+                        if wins1 == 4 or wins2 == 4:
+                            finished_at = i
+                            winner_id = match['house1_id'] if wins1 > wins2 else match['house2_id']
 
-                        if g1 == 'Win' or g2 == 'Win':
-                            if finished_at is None:
-                                finished_at = i
-                                if g1 == 'Win':
-                                    winner_id = match['house1_id']
-                                    points1 = 4
-                                    points2 = cur2
-                                else:
-                                    winner_id = match['house2_id']
-                                    points1 = cur1
-                                    points2 = 4
-                            else:
-                                form_errors[f'game{i}_{match_id}'] = 'Match already decided. Leave remaining rows blank.'
-                                has_error = True
-                                continue
-                        if finished_at is not None and i > finished_at:
-                            form_errors[f'game{i}_{match_id}'] = 'Match already decided. Leave remaining rows blank.'
-                            has_error = True
+                    if (wins1 > 4 or wins2 > 4) or (winner_id and wins1 == wins2):
+                        form_errors[f'match_{match_id}'] = 'Tennis finals must be won by the first side to 4 sets.'
+                        has_error = True
 
                     if has_error:
                         continue
 
-                    if game_scores:
+                    if set_scores:
                         core.db['general_matches'].update_one(
                             {'_id': ObjectId(match_id)},
                             {'$set': {
-                                'score1': points1 if points1 is not None else 0,
-                                'score2': points2 if points2 is not None else 0,
-                                'set_scores': game_scores
+                                'score1': wins1,
+                                'score2': wins2,
+                                'set_scores': set_scores
                             }}
                         )
 
