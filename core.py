@@ -18,7 +18,7 @@ app.secret_key = os.getenv('SECRET_KEY', '0de2e6db39d9337f')
 # MongoDB 连接
 MONGODB_URI = os.getenv(
     'MONGODB_URI',
-    'mongodb+srv://Olympics:0de2e6db39d9337f@cluster0.oxulaan.mongodb.net/olympics2026?retryWrites=true&w=majority'
+    'mongodb+srv://Olympics:your-secret-key@cluster0.oxulaan.mongodb.net/olympics2026?retryWrites=true&w=majority'
 )
 client = MongoClient(MONGODB_URI, tlsCAFile=certifi.where())
 db = client['olympics2026']
