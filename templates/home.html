@@ -113,6 +113,42 @@
         overflow: hidden;
     }
 
+    .podium-mark {
+        width: 110px;
+        height: 110px;
+        margin: 0 auto 1.15rem;
+        border-radius: 24px;
+        background:
+            radial-gradient(circle at 50% 35%, rgba(255,255,255,0.95), rgba(255,255,255,0.52) 62%, rgba(255,255,255,0) 100%),
+            color-mix(in srgb, var(--podium-color, #133a55) 16%, white);
+        border: 1px solid rgba(19, 58, 85, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.65);
+    }
+
+    .podium-mark img {
+        width: 78px;
+        height: 78px;
+        object-fit: contain;
+        filter: drop-shadow(0 8px 16px rgba(19, 58, 85, 0.12));
+    }
+
+    .podium-fallback {
+        width: 78px;
+        height: 78px;
+        border-radius: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 1.9rem;
+        font-weight: 700;
+        background: linear-gradient(145deg, var(--podium-color, #133a55), color-mix(in srgb, var(--podium-color, #133a55) 70%, #0f2236));
+    }
+
 
     .podium-item.rank-1 {
         border-top-color: var(--accent-gold);
@@ -156,6 +192,12 @@
         display: inline-block;
     }
 
+    .podium-accent {
+        margin-top: 0.9rem;
+        color: var(--text-light);
+        font-size: 0.88rem;
+    }
+
     /* 褰撳ぉ璧涚▼ */
     .today-schedule {
         background: white;
@@ -164,6 +206,16 @@
         margin-bottom: 3rem;
         box-shadow: var(--shadow-subtle);
         border-left: 4px solid var(--accent-ice);
+    }
+
+    .flash-banner {
+        margin: -0.75rem 0 2rem;
+        background: rgba(255, 243, 205, 0.92);
+        border: 1px solid rgba(133, 100, 4, 0.12);
+        border-radius: 16px;
+        padding: 0.95rem 1.15rem;
+        color: #6f5408;
+        box-shadow: var(--shadow-subtle);
     }
 
     .schedule-header {
@@ -327,6 +379,17 @@
             margin-right: auto;
         }
 
+        .podium-mark {
+            width: 92px;
+            height: 92px;
+        }
+
+        .podium-mark img,
+        .podium-fallback {
+            width: 64px;
+            height: 64px;
+        }
+
         .schedule-grid {
             grid-template-columns: 1fr;
         }
@@ -357,13 +420,24 @@
         </div>
     </div>
 
+    {% if flash_message %}
+    <div class="flash-banner fade-up">{{ flash_message }}</div>
+    {% endif %}
+
     <!-- 鍦?home.html 涓壘鍒板墠涓夊悕瀛﹂櫌鏄剧ず鐨勯儴鍒嗭紝淇敼涓猴細 -->
 
     <!-- 鍓嶄笁鍚嶅闄?-->
     <div class="section-title">🏆 House Standings · Top 3</div>
     <div class="podium fade-up">
         {% for house in top_3_houses %}
-        <div class="podium-item rank-{{ loop.index }}">
+        <div class="podium-item rank-{{ loop.index }}" style="--podium-color: {{ house.color }};">
+            <div class="podium-mark">
+                {% if house.logo_file %}
+                <img src="/static/house_logos/{{ house.logo_file }}" alt="{{ house.name }} logo">
+                {% else %}
+                <div class="podium-fallback">{{ house.name[:1] }}</div>
+                {% endif %}
+            </div>
             <div class="podium-rank">
                 {% if loop.index == 1 %}🥇 1st place
                 {% elif loop.index == 2 %}🥈 2nd place
@@ -374,8 +448,6 @@
             {% set hp = house.points %}
             <div class="podium-points">{{ hp|int if hp == hp|int else hp }}</div>
             <div class="podium-label">Total Points</div>
-            {% if house.competition_points is defined and house.participation_points is defined %}
-            {% endif %}
         </div>
         {% endfor %}
     </div>

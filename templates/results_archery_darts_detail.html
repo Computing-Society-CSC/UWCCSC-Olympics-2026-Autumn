@@ -44,6 +44,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Qualifying Round</h3>
         {% if qualifiers %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -79,6 +80,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <p style="color: var(--text-light);">Qualifying scores have not been entered yet.</p>
         {% endif %}

@@ -42,6 +42,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round {{ round.round }}</h3>
         {% if round.results %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -60,6 +61,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">No results for this round yet.</div>
         {% endif %}
@@ -69,6 +71,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Overall Points</h3>
         {% if rankings %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -87,6 +90,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">No overall rankings yet.</div>
         {% endif %}

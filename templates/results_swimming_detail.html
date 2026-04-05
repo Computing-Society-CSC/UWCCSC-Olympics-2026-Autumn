@@ -40,6 +40,7 @@
 
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 1 Heats</h3>
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -63,11 +64,13 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
 
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Qualifiers (Top 6)</h3>
         {% if qualifiers %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -86,6 +89,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">No qualifiers yet.</div>
         {% endif %}
@@ -94,6 +98,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Finals</h3>
         {% if finals_ranked %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -112,6 +117,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">Finals have not been generated yet.</div>
         {% endif %}

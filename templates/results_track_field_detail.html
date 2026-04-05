@@ -8,7 +8,13 @@
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }}</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">Track & Field advancement overview</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if event.track_field_type == '800m' %}
+                800m single-race results
+                {% else %}
+                Track & Field advancement overview
+                {% endif %}
+            </p>
         </div>
         <div>
             <a href="/results/" class="btn btn-secondary">Back to Results</a>
@@ -44,11 +50,39 @@
     {% endif %}
 
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Heats</h3>
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">{% if event.track_field_type == '800m' %}800m Race{% else %}Heats{% endif %}</h3>
 
+        {% if event.track_field_type == '800m' %}
+        <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Lane</th>
+                    <th>House</th>
+                    <th style="width: 140px;">Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lane in race_entries %}
+                <tr>
+                    <td>{{ lane.display_lane_number }}</td>
+                    <td>
+                        <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                            <span style="width: 10px; height: 10px; border-radius: 50%; background: {{ color_map.get(lane.house_id, '#ccc') }};"></span>
+                            {{ lane.house_name }}
+                        </span>
+                    </td>
+                    <td>{% if locked %}TBD{% else %}{{ lane.time_display if lane.time_display else '-' }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
         {% for heat_num in [1, 2, 3] %}
         <div style="margin-bottom: 1.5rem;">
             <div style="font-weight: 700; margin-bottom: 0.75rem;">Heat {{ heat_num }}</div>
+            <div class="table-scroll">
             <table>
                 <thead>
                     <tr>
@@ -72,10 +106,13 @@
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
         {% endfor %}
+        {% endif %}
     </div>
 
+    {% if event.track_field_type != '800m' %}
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
         <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.25rem; box-shadow: var(--shadow-subtle);">
             <h3 style="margin-bottom: 0.75rem; color: var(--uwc-blue);">Heat Winners</h3>
@@ -105,11 +142,13 @@
             {% endif %}
         </div>
     </div>
+    {% endif %}
 
     {% if event.track_field_type == '800m' %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Final Rankings (from Heats)</h3>
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Final Rankings (Single Race)</h3>
         {% if heats_ranked %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -128,6 +167,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">No results yet.</div>
         {% endif %}
@@ -136,6 +176,7 @@
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Finals</h3>
         {% if finals_ranked %}
+        <div class="table-scroll">
         <table>
             <thead>
                 <tr>
@@ -154,6 +195,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <div style="color: var(--text-light);">Finals have not been generated yet.</div>
         {% endif %}

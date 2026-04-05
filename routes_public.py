@@ -2,17 +2,153 @@
 from flask import render_template, request, redirect, url_for, jsonify, flash
 from bson import ObjectId
 from datetime import datetime
+import os
 import core
 from helpers import calculate_total_points, is_third_day_released, calculate_points
+
+
+def _normalize_house_name(name):
+    return ''.join(ch.lower() for ch in name if ch.isalnum())
+
+
+def _get_house_logo_lookup():
+    logo_dir = os.path.join(core.app.static_folder, 'house_logos')
+    logo_lookup = {}
+    if os.path.isdir(logo_dir):
+        for filename in os.listdir(logo_dir):
+            stem, _ = os.path.splitext(filename)
+            logo_lookup[_normalize_house_name(stem)] = filename
+    return logo_lookup
+
+
+def _get_public_points_context():
+    today = datetime.now().strftime('%Y-%m-%d')
+    is_third_day = today == core.EVENT_DATES['day3']
+    third_day_released = is_third_day_released()
+
+    day1 = core.EVENT_DATES['day1']
+    day2 = core.EVENT_DATES['day2']
+    day3 = core.EVENT_DATES['day3']
+
+    if third_day_released:
+        dates = [day1, day2, day3]
+        show_participation = True
+        flash_message = None
+    elif today >= day3:
+        dates = [day1, day2]
+        show_participation = False
+        flash_message = "Results currently shown are based on Day 1 and Day 2 only. Day 3 totals will be released at the closing ceremony."
+    else:
+        dates = [day1, day2]
+        show_participation = False
+        flash_message = None
+
+    return {
+        'today': today,
+        'dates': dates,
+        'is_third_day': is_third_day,
+        'third_day_released': third_day_released,
+        'show_participation': show_participation,
+        'flash_message': flash_message
+    }
+
+
+def _build_public_house_points_breakdown():
+    houses = list(core.houses_collection.find().sort('_id', 1))
+    context = _get_public_points_context()
+    logo_lookup = _get_house_logo_lookup()
+
+    house_rows = {
+        house['_id']: {
+            'house_id': house['_id'],
+            'name': house.get('name', ''),
+            'color': house.get('color', '#133a55'),
+            'color_name': house.get('color_name', 'House'),
+            'logo_file': logo_lookup.get(_normalize_house_name(house.get('name', ''))),
+            'points': 0,
+            'participation_points': house.get('participation_points', 0) if context['show_participation'] else 0,
+            'total_points': 0,
+            'entries': []
+        }
+        for house in houses
+    }
+
+    events = list(core.events_collection.find({
+        'start_time': {'$regex': f'^({"|".join(context["dates"])})'}
+    }).sort('start_time', 1))
+
+    player_cache = {}
+    for event in events:
+        category = event.get('category', 'Individual')
+        for pos_key, pos in [('manual_1st_player_id', '1st'),
+                             ('manual_2nd_player_id', '2nd'),
+                             ('manual_3rd_player_id', '3rd')]:
+            player_id = event.get(pos_key)
+            if not player_id:
+                continue
+            if player_id in player_cache:
+                player = player_cache[player_id]
+            else:
+                player = core.players_collection.find_one({'_id': player_id})
+                player_cache[player_id] = player
+            if not player:
+                continue
+
+            house_id = player.get('house_id1')
+            if not house_id or house_id not in house_rows:
+                continue
+
+            points = calculate_points(category, pos, house_id, event.get('name'))
+            house_rows[house_id]['points'] += points
+            house_rows[house_id]['entries'].append({
+                'type': 'event',
+                'event_name': event.get('name', 'Unnamed Event'),
+                'event_type': event.get('event_type', 'general'),
+                'category': category,
+                'position': pos,
+                'player_name': player.get('name', 'Unknown Player'),
+                'points': points,
+                'start_time': event.get('start_time'),
+                'location': event.get('location', 'TBD')
+            })
+
+    ranked = []
+    for house in houses:
+        row = house_rows[house['_id']]
+        if context['show_participation'] and row['participation_points']:
+            row['entries'].append({
+                'type': 'participation',
+                'event_name': 'Participation Points',
+                'event_type': 'management',
+                'category': 'Manual',
+                'position': 'Added',
+                'player_name': '',
+                'points': row['participation_points'],
+                'start_time': None,
+                'location': 'Management'
+            })
+        row['entries'].sort(key=lambda entry: (
+            entry['type'] != 'event',
+            entry.get('start_time') or '',
+            entry.get('event_name') or ''
+        ))
+        row['total_points'] = row['points'] + row['participation_points']
+        ranked.append(row)
+
+    ranked.sort(key=lambda x: (-x['total_points'], x['house_id']))
+    return ranked, context
+
 
 # ============= 公开路由 =============
 @core.app.route('/')
 @core.app.route('/home')
 def home():
     houses = list(core.houses_collection.find().sort('points', -1))
-    today = datetime.now().strftime('%Y-%m-%d')
-    is_third_day = today == core.EVENT_DATES['day3']
-    third_day_released = is_third_day_released()
+    public_context = _get_public_points_context()
+    today = public_context['today']
+    is_third_day = public_context['is_third_day']
+    third_day_released = public_context['third_day_released']
+    logo_lookup = _get_house_logo_lookup()
 
     def _sum_points_for_dates(dates):
         totals = {}
@@ -39,31 +175,15 @@ def home():
                 totals[house_id] = totals.get(house_id, 0) + points
         return totals
 
-    day1 = core.EVENT_DATES['day1']
-    day2 = core.EVENT_DATES['day2']
-    day3 = core.EVENT_DATES['day3']
-
-    if third_day_released:
-        dates = [day1, day2, day3]
-        points_map = _sum_points_for_dates(dates)
-        show_participation = True
-        flash_message = None
-    elif today >= day3:
-        dates = [day1, day2]
-        points_map = _sum_points_for_dates(dates)
-        show_participation = False
-        flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!(Below is the score for first 2 days)"
-    else:
-        dates = [day1, day2]
-        points_map = _sum_points_for_dates(dates)
-        show_participation = False
-        flash_message = None
+    points_map = _sum_points_for_dates(public_context['dates'])
+    show_participation = public_context['show_participation']
+    flash_message = public_context['flash_message']
 
     for house in houses:
         competition_points = points_map.get(house['_id'], 0)
         house['competition_points'] = competition_points
         house['total_points'] = competition_points + (house.get('participation_points', 0) if show_participation else 0)
-    houses.sort(key=lambda x: x['total_points'], reverse=True)
+    houses.sort(key=lambda x: (-x['total_points'], x['_id']))
 
     top_3_houses = []
     for idx, house in enumerate(houses[:3]):
@@ -73,7 +193,9 @@ def home():
             'points': house['total_points'],
             'competition_points': house.get('competition_points', 0),
             'participation_points': house.get('participation_points', 0) if show_participation else 0,
-            'color_name': house.get('color_name', 'House')
+            'color_name': house.get('color_name', 'House'),
+            'color': house.get('color', '#133a55'),
+            'logo_file': logo_lookup.get(_normalize_house_name(house.get('name', '')))
         })
 
     today_display = datetime.now().strftime('%A, %B %d')
@@ -115,96 +237,48 @@ def timetable():
 
 @core.app.route('/houses_status/')
 def houses_status():
-    houses = list(core.houses_collection.find().sort('points', -1))
-    today = datetime.now().strftime('%Y-%m-%d')
-    is_third_day = today == core.EVENT_DATES['day3']
-    third_day_released = is_third_day_released()
-
+    ranked_rows, context = _build_public_house_points_breakdown()
     house_rankings = []
     color_map = {}
-
-    def _sum_points_for_dates(dates):
-        totals = {}
-        if not dates:
-            return totals
-        events = list(core.events_collection.find({
-            'start_time': {'$regex': f'^({"|".join(dates)})'}
-        }))
-        for event in events:
-            category = event.get('category', 'Individual')
-            for pos_key, pos in [('manual_1st_player_id', '1st'),
-                                 ('manual_2nd_player_id', '2nd'),
-                                 ('manual_3rd_player_id', '3rd')]:
-                player_id = event.get(pos_key)
-                if not player_id:
-                    continue
-                player = core.players_collection.find_one({'_id': player_id})
-                if not player:
-                    continue
-                house_id = player.get('house_id1')
-                if not house_id:
-                    continue
-                points = calculate_points(category, pos, house_id, event.get('name'))
-                totals[house_id] = totals.get(house_id, 0) + points
-        return totals
-
-    day1 = core.EVENT_DATES['day1']
-    day2 = core.EVENT_DATES['day2']
-    day3 = core.EVENT_DATES['day3']
-
-    if third_day_released:
-        dates = [day1, day2, day3]
-        points_map = _sum_points_for_dates(dates)
-        show_participation = True
-        flash_message = None
-    elif today >= day3:
-        dates = [day1, day2]
-        points_map = _sum_points_for_dates(dates)
-        show_participation = False
-        flash_message = "🏆 Results shown are for Days 1–2 only. Final totals will be released at the closing ceremony!(Below is the score for first 2 days)"
-    else:
-        dates = [day1, day2]
-        points_map = _sum_points_for_dates(dates)
-        show_participation = False
-        flash_message = None
-
-    rankings_raw = []
-    for house in houses:
-        competition_points = points_map.get(house['_id'], 0)
-        total_points = competition_points + (house.get('participation_points', 0) if show_participation else 0)
-        logo_file = f"{house['name']}.png"
-        house_name_lower = house.get('name', '').lower()
-        if house_name_lower == 'bari':
-            logo_file = "BARI_LOGO.jpg"
-        elif house_name_lower == 'meraki':
-            logo_file = "MERAKI_LOGO.jpg"
-        rankings_raw.append({
-            'name': house['name'],
-            'points': competition_points,
-            'participation_points': house.get('participation_points', 0),
-            'total_points': total_points,
-            'logo_file': logo_file
-        })
-        color_map[house['name']] = house['color']
-
-    rankings_raw.sort(key=lambda x: (x['total_points'], x['name']), reverse=True)
-    for idx, row in enumerate(rankings_raw, start=1):
+    for idx, row in enumerate(ranked_rows, start=1):
         house_rankings.append({
             'rank': idx,
             'name': row['name'],
+            'house_id': row['house_id'],
             'points': row['points'],
             'participation_points': row['participation_points'],
             'total_points': row['total_points'],
             'logo_file': row.get('logo_file')
         })
+        color_map[row['name']] = row['color']
 
     return render_template('houses_status.html',
                          house_rankings=house_rankings,
                          color_map=color_map,
-                         flash_message=flash_message,
-                         show_participation=show_participation,
-                         is_third_day=is_third_day,
-                         third_day_released=third_day_released)
+                         flash_message=context['flash_message'],
+                         show_participation=context['show_participation'],
+                         is_third_day=context['is_third_day'],
+                         third_day_released=context['third_day_released'])
+
+
+@core.app.route('/house-points-breakdown/')
+def house_points_breakdown():
+    houses, context = _build_public_house_points_breakdown()
+    competition_total = sum(h['points'] for h in houses)
+    participation_total = sum(h['participation_points'] for h in houses)
+    grand_total = sum(h['total_points'] for h in houses)
+
+    return render_template(
+        'house_points_breakdown.html',
+        houses=houses,
+        competition_total=competition_total,
+        participation_total=participation_total,
+        grand_total=grand_total,
+        flash_message=context['flash_message'],
+        show_participation=context['show_participation'],
+        is_third_day=context['is_third_day'],
+        third_day_released=context['third_day_released']
+    )
 
 
 def _is_event_locked(event):
@@ -641,6 +715,11 @@ def results_track_field_detail(event_id):
         else:
             lane['time_display'] = _format_track_time(lane.get('time_total'))
         heats_by[lane['heat_number']].append(lane)
+    race_entries = []
+    if event.get('track_field_type') == '800m':
+        for index, lane in enumerate(heats, start=1):
+            lane['display_lane_number'] = index
+            race_entries.append(lane)
 
     heat_winners, fastest_next, qualifiers = _compute_track_field_qualifiers(heats)
 
@@ -671,6 +750,7 @@ def results_track_field_detail(event_id):
         finals=finals,
         finals_ranked=finals_ranked,
         heats_ranked=heats_ranked,
+        race_entries=race_entries,
         color_map=color_map
     )
 
@@ -1023,10 +1103,11 @@ def results_eating_detail(event_id):
         house = core.houses_collection.find_one({'_id': house_id})
         if house:
             rankings.append({
+                'house_id': house['_id'],
                 'house_name': house['name'],
                 'total_points': points
             })
-    rankings.sort(key=lambda x: x['total_points'], reverse=True)
+    rankings.sort(key=lambda x: (-x['total_points'], x['house_id']))
 
     return render_template(
         'results_eating_detail.html',

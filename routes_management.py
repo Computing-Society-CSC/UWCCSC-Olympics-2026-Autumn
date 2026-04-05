@@ -11,6 +11,91 @@ from helpers import login_required, calculate_points, get_release_time, is_third
 def management_home(key):
     return render_template('management_home.html', key=key)
 
+
+def _build_house_points_breakdown():
+    houses = list(core.houses_collection.find().sort('_id', 1))
+    house_lookup = {
+        house['_id']: {
+            **house,
+            'competition_points': 0,
+            'participation_points': house.get('participation_points', 0),
+            'total_points': house.get('participation_points', 0),
+            'entries': []
+        }
+        for house in houses
+    }
+
+    player_cache = {}
+    events = list(core.events_collection.find({
+        '$or': [
+            {'manual_1st_player_id': {'$ne': None}},
+            {'manual_2nd_player_id': {'$ne': None}},
+            {'manual_3rd_player_id': {'$ne': None}}
+        ]
+    }).sort('start_time', 1))
+
+    for event in events:
+        category = event.get('category', 'Individual')
+        for pos_key, pos in [('manual_1st_player_id', '1st'),
+                             ('manual_2nd_player_id', '2nd'),
+                             ('manual_3rd_player_id', '3rd')]:
+            player_id = event.get(pos_key)
+            if not player_id:
+                continue
+            if player_id in player_cache:
+                player = player_cache[player_id]
+            else:
+                player = core.players_collection.find_one({'_id': player_id})
+                player_cache[player_id] = player
+            if not player:
+                continue
+
+            house_id = player.get('house_id1')
+            if not house_id or house_id not in house_lookup:
+                continue
+
+            points = calculate_points(category, pos, house_id, event.get('name'))
+            house_lookup[house_id]['competition_points'] += points
+            house_lookup[house_id]['entries'].append({
+                'type': 'event',
+                'event_id': event['_id'],
+                'event_name': event.get('name', 'Unnamed Event'),
+                'event_type': event.get('event_type', 'general'),
+                'category': category,
+                'position': pos,
+                'player_name': player.get('name', 'Unknown Player'),
+                'points': points,
+                'start_time': event.get('start_time'),
+                'location': event.get('location', 'TBD')
+            })
+
+    ranked_houses = []
+    for house in houses:
+        row = house_lookup[house['_id']]
+        participation_points = row.get('participation_points', 0)
+        if participation_points:
+            row['entries'].append({
+                'type': 'participation',
+                'event_name': 'Participation Points',
+                'position': 'Manual',
+                'player_name': '',
+                'points': participation_points,
+                'start_time': None,
+                'location': 'Management'
+            })
+        row['total_points'] = row['competition_points'] + participation_points
+        row['entries'].sort(
+            key=lambda entry: (
+                entry['type'] != 'event',
+                entry.get('start_time') or '',
+                entry.get('event_name') or ''
+            )
+        )
+        ranked_houses.append(row)
+
+    ranked_houses.sort(key=lambda x: (-x['total_points'], x['_id']))
+    return ranked_houses
+
 # ============= 赛事列表页面 =============
 @core.app.route('/<key>/management/events/', methods=['GET', 'POST'])
 @login_required
@@ -178,6 +263,79 @@ def _parse_time_with_status(minutes_raw, seconds_raw):
     return minutes, seconds, total, 'completed'
 
 
+def _parse_badminton_set_value(raw_value):
+    raw_value = (raw_value or '').strip()
+    if raw_value == '' or _is_na(raw_value):
+        return None
+    return int(raw_value)
+
+
+def _process_badminton_match_submission(match_id, request_form, form_errors):
+    set_scores = []
+    wins1 = 0
+    wins2 = 0
+    match_finished = False
+
+    for set_index in range(1, 4):
+        raw1 = request_form.get(f'set{set_index}_1_{match_id}', '')
+        raw2 = request_form.get(f'set{set_index}_2_{match_id}', '')
+        error_key = f'set{set_index}_{match_id}'
+
+        try:
+            score1 = _parse_badminton_set_value(raw1)
+            score2 = _parse_badminton_set_value(raw2)
+        except ValueError:
+            form_errors[error_key] = 'Use a number or N/A.'
+            continue
+
+        if score1 is None and score2 is None:
+            continue
+        if score1 is None or score2 is None:
+            form_errors[error_key] = 'Both sides are required, or set both to N/A.'
+            continue
+        if match_finished:
+            form_errors[error_key] = 'Match already decided. Leave remaining sets as N/A.'
+            continue
+        if score1 == score2:
+            form_errors[error_key] = 'Badminton sets cannot be tied.'
+            continue
+
+        set_scores.append((score1, score2))
+        if score1 > score2:
+            wins1 += 1
+        else:
+            wins2 += 1
+
+        if wins1 == 2 or wins2 == 2:
+            match_finished = True
+
+    if any(key.endswith(f'_{match_id}') for key in form_errors):
+        return None
+
+    if not set_scores:
+        return {
+            'winner_id': None,
+            'status': 'pending',
+            'score1': None,
+            'score2': None,
+            'set_scores': []
+        }
+
+    winner_id = None
+    status = 'pending'
+    if wins1 == 2 or wins2 == 2:
+        winner_id = 1 if wins1 > wins2 else 2
+        status = 'completed'
+
+    return {
+        'winner_id': winner_id,
+        'status': status,
+        'score1': wins1,
+        'score2': wins2,
+        'set_scores': set_scores
+    }
+
+
 def _format_track_time(total_seconds):
     if total_seconds is None:
         return ''
@@ -186,13 +344,16 @@ def _format_track_time(total_seconds):
     return f"{minutes}:{seconds:05.2f}"
 
 
-def _ensure_track_field_heats(event_obj_id):
+def _ensure_track_field_heats(event_obj_id, track_field_type=None):
     existing = core.db['track_field_heats'].count_documents({'event_id': event_obj_id})
     if existing > 0:
         return
     docs = []
-    for heat_num in range(1, 4):
-        for lane_num in range(1, 5):
+    if track_field_type == '800m':
+        heat_lane_pairs = [(1, lane_num) for lane_num in range(1, 13)]
+    else:
+        heat_lane_pairs = [(heat_num, lane_num) for heat_num in range(1, 4) for lane_num in range(1, 5)]
+    for heat_num, lane_num in heat_lane_pairs:
             docs.append({
                 'event_id': event_obj_id,
                 'heat_number': heat_num,
@@ -285,7 +446,7 @@ def management_track_field_heats(key, event_id):
         return redirect(url_for('management_track_field_long_jump', key=key, event_id=event_id))
 
     houses = list(core.houses_collection.find().sort('_id', 1))
-    _ensure_track_field_heats(event_obj_id)
+    _ensure_track_field_heats(event_obj_id, event.get('track_field_type'))
     # Backfill missing status for older records
     for lane in core.db['track_field_heats'].find({'event_id': event_obj_id, 'status': {'$exists': False}}):
         status = 'completed' if lane.get('time_total') is not None else 'pending'
@@ -295,26 +456,26 @@ def management_track_field_heats(key, event_id):
         )
 
     if request.method == 'POST':
-        used_houses = []
-        for heat_num in range(1, 4):
-            for lane_num in range(1, 5):
-                house_id = request.form.get(f'heat{heat_num}_lane{lane_num}_house', '')
+        if event.get('track_field_type') == '800m':
+            heats = list(core.db['track_field_heats'].find({'event_id': event_obj_id}).sort([('heat_number', 1), ('lane_number', 1)]))
+            used_houses = []
+            for index, lane in enumerate(heats, start=1):
+                house_id = request.form.get(f'race_lane{index}_house', '')
                 if house_id and house_id != 'NA':
                     used_houses.append(house_id)
 
-        if len(set(used_houses)) != len(used_houses):
-            flash('Each house can only be used once in the heats.', 'error')
-            return redirect(request.url)
+            if len(set(used_houses)) != len(used_houses):
+                flash('Each house can only be used once in the 800m race.', 'error')
+                return redirect(request.url)
 
-        for heat_num in range(1, 4):
-            for lane_num in range(1, 5):
-                house_id = request.form.get(f'heat{heat_num}_lane{lane_num}_house', '')
-                minutes_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_min', '')
-                seconds_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_sec', '')
+            for index, lane in enumerate(heats, start=1):
+                house_id = request.form.get(f'race_lane{index}_house', '')
+                minutes_raw = request.form.get(f'race_lane{index}_min', '')
+                seconds_raw = request.form.get(f'race_lane{index}_sec', '')
 
                 if house_id == 'NA' or house_id == '':
                     core.db['track_field_heats'].update_one(
-                        {'event_id': event_obj_id, 'heat_number': heat_num, 'lane_number': lane_num},
+                        {'_id': lane['_id']},
                         {'$set': {'house_id': None, 'minutes': None, 'seconds': None, 'time_total': None, 'status': 'pending'}}
                     )
                     continue
@@ -326,7 +487,7 @@ def management_track_field_heats(key, event_id):
                     return redirect(request.url)
 
                 core.db['track_field_heats'].update_one(
-                    {'event_id': event_obj_id, 'heat_number': heat_num, 'lane_number': lane_num},
+                    {'_id': lane['_id']},
                     {'$set': {
                         'house_id': house_id,
                         'minutes': minutes,
@@ -335,8 +496,48 @@ def management_track_field_heats(key, event_id):
                         'status': status
                     }}
                 )
+        else:
+            used_houses = []
+            for heat_num in range(1, 4):
+                for lane_num in range(1, 5):
+                    house_id = request.form.get(f'heat{heat_num}_lane{lane_num}_house', '')
+                    if house_id and house_id != 'NA':
+                        used_houses.append(house_id)
 
-        flash('Heats updated!', 'success')
+            if len(set(used_houses)) != len(used_houses):
+                flash('Each house can only be used once in the heats.', 'error')
+                return redirect(request.url)
+
+            for heat_num in range(1, 4):
+                for lane_num in range(1, 5):
+                    house_id = request.form.get(f'heat{heat_num}_lane{lane_num}_house', '')
+                    minutes_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_min', '')
+                    seconds_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_sec', '')
+
+                    if house_id == 'NA' or house_id == '':
+                        core.db['track_field_heats'].update_one(
+                            {'event_id': event_obj_id, 'heat_number': heat_num, 'lane_number': lane_num},
+                            {'$set': {'house_id': None, 'minutes': None, 'seconds': None, 'time_total': None, 'status': 'pending'}}
+                        )
+                        continue
+
+                    try:
+                        minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
+                    except ValueError as e:
+                        flash(str(e), 'error')
+                        return redirect(request.url)
+
+                    core.db['track_field_heats'].update_one(
+                        {'event_id': event_obj_id, 'heat_number': heat_num, 'lane_number': lane_num},
+                        {'$set': {
+                            'house_id': house_id,
+                            'minutes': minutes,
+                            'seconds': seconds,
+                            'time_total': total,
+                            'status': status
+                        }}
+                    )
+        flash('Results updated!', 'success')
 
     heats = list(core.db['track_field_heats'].find({'event_id': event_obj_id}).sort([('heat_number', 1), ('lane_number', 1)]))
     heats_by = {1: [], 2: [], 3: []}
@@ -348,6 +549,13 @@ def management_track_field_heats(key, event_id):
         else:
             lane['time_display'] = _format_track_time(lane.get('time_total'))
         heats_by[lane['heat_number']].append(lane)
+    race_entries = []
+    if event.get('track_field_type') == '800m':
+        for index, lane in enumerate(heats, start=1):
+            race_entries.append({
+                **lane,
+                'display_lane_number': index
+            })
 
     heat_winners, fastest_next, qualifiers = _compute_track_field_qualifiers(heats)
     rankings = []
@@ -373,6 +581,7 @@ def management_track_field_heats(key, event_id):
                          event=event,
                          houses=houses,
                          heats_by=heats_by,
+                         race_entries=race_entries,
                          heat_winners=heat_winners,
                          fastest_next=fastest_next,
                          qualifiers=qualifiers,
@@ -1282,6 +1491,10 @@ def management_save_winner(key, event_id):
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
 
+    if event.get('event_type') == 'eating':
+        flash('Food eating winners are calculated automatically from round rankings.', 'info')
+        return redirect(url_for('management_eating_rankings', key=key, event_id=event_id))
+
     if request.method == 'POST':
         first = request.form.get('first_place', '')
         second = request.form.get('second_place', '')
@@ -1370,39 +1583,37 @@ def house_rankings(key):
         public_status = "Public view: Day 1–2 competition points only (participation hidden)."
     else:
         public_status = "Public view: Day 1–2 competition points only (participation hidden)."
-    events = list(core.events_collection.find({
-        'manual_1st_player_id': {'$ne': None}
-    }))
-    player_cache = {}
-    points_map = {}
-    for event in events:
-        category = event.get('category', 'Individual')
-        for pos_key, pos in [('manual_1st_player_id', '1st'),
-                             ('manual_2nd_player_id', '2nd'),
-                             ('manual_3rd_player_id', '3rd')]:
-            player_id = event.get(pos_key)
-            if not player_id:
-                continue
-            if player_id in player_cache:
-                player = player_cache[player_id]
-            else:
-                player = core.players_collection.find_one({'_id': player_id})
-                player_cache[player_id] = player
-            if not player:
-                continue
-            house_id = player.get('house_id1')
-            if not house_id:
-                continue
-            points = calculate_points(category, pos, house_id, event.get('name'))
-            points_map[house_id] = points_map.get(house_id, 0) + points
 
+    ranked_houses = _build_house_points_breakdown()
+    breakdown_map = {row['_id']: row for row in ranked_houses}
     for h in houses:
-        comp_points = points_map.get(h['_id'], 0)
-        h['points'] = comp_points
-        h['total_points'] = comp_points + h.get('participation_points', 0)
-    houses.sort(key=lambda x: x['total_points'], reverse=True)
+        row = breakdown_map.get(h['_id'])
+        if not row:
+            continue
+        h['points'] = row['competition_points']
+        h['total_points'] = row['total_points']
+        h['participation_points'] = row['participation_points']
+    houses.sort(key=lambda x: (-x['total_points'], x['_id']))
 
     return render_template('management_house_rankings.html', key=key, houses=houses, public_status=public_status)
+
+
+@core.app.route('/<key>/management/house-points-breakdown/')
+@login_required
+def management_house_points_breakdown(key):
+    houses = _build_house_points_breakdown()
+    grand_total = sum(h['total_points'] for h in houses)
+    competition_total = sum(h['competition_points'] for h in houses)
+    participation_total = sum(h['participation_points'] for h in houses)
+
+    return render_template(
+        'management_house_points_breakdown.html',
+        key=key,
+        houses=houses,
+        grand_total=grand_total,
+        competition_total=competition_total,
+        participation_total=participation_total
+    )
 
 # ============= 发布时间设置 =============
 @core.app.route('/<key>/management/release-time/', methods=['GET', 'POST'])
@@ -2053,20 +2264,74 @@ def management_general_round2(key, event_id):
     matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 2}).sort('match_number', 1))
 
     if request.method == 'POST':
+        form_errors = {}
+        winner_only = event.get('general_type') in ['armwrestling', 'dodgeball', 'tug_of_war']
         for match in matches:
             match_id = str(match['_id'])
-            winner_id = request.form.get(f'winner_{match_id}')
-            if not winner_id:
+            if winner_only:
+                winner_id = request.form.get(f'winner_{match_id}')
+                if not winner_id:
+                    continue
+                core.db['general_matches'].update_one(
+                    {'_id': ObjectId(match_id)},
+                    {'$set': {
+                        'winner_id': winner_id,
+                        'status': 'completed'
+                    }}
+                )
                 continue
+
+            if event.get('general_type') == 'badminton':
+                badminton_result = _process_badminton_match_submission(match_id, request.form, form_errors)
+                if badminton_result is None:
+                    continue
+                winner_id = None
+                if badminton_result['winner_id'] == 1:
+                    winner_id = match['house1_id']
+                elif badminton_result['winner_id'] == 2:
+                    winner_id = match['house2_id']
+                core.db['general_matches'].update_one(
+                    {'_id': ObjectId(match_id)},
+                    {'$set': {
+                        'winner_id': winner_id,
+                        'status': badminton_result['status'],
+                        'score1': badminton_result['score1'],
+                        'score2': badminton_result['score2'],
+                        'set_scores': badminton_result['set_scores']
+                    }}
+                )
+                continue
+
+            score1_raw = request.form.get(f'score1_{match_id}', '')
+            score2_raw = request.form.get(f'score2_{match_id}', '')
+            if score1_raw == '' or score2_raw == '':
+                continue
+            score1 = int(score1_raw)
+            score2 = int(score2_raw)
+            if score1 == score2:
+                flash('Scores cannot be tied!', 'error')
+                return redirect(request.url)
+
+            winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
             core.db['general_matches'].update_one(
                 {'_id': ObjectId(match_id)},
                 {'$set': {
+                    'score1': score1,
+                    'score2': score2,
                     'winner_id': winner_id,
                     'status': 'completed'
                 }}
             )
 
         matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 2}))
+        if form_errors:
+            flash('Some badminton matches have errors. Please fix the highlighted fields.', 'error')
+            return render_template('management_general_round2.html',
+                                 key=key,
+                                 event=event,
+                                 matches=matches,
+                                 form_data=request.form,
+                                 form_errors=form_errors)
         all_completed = all(m.get('status') == 'completed' for m in matches)
         if all_completed:
             if not _generate_general_round3(event_obj_id):
@@ -2081,7 +2346,9 @@ def management_general_round2(key, event_id):
     return render_template('management_general_round2.html',
                          key=key,
                          event=event,
-                         matches=matches)
+                         matches=matches,
+                         form_data={},
+                         form_errors={})
 
 
 @core.app.route('/<key>/management/general/<string:event_id>/round3/', methods=['GET', 'POST'])
@@ -2143,136 +2410,84 @@ def management_general_round3(key, event_id):
                     )
             else:
                 if event.get('general_type') == 'badminton':
-                    set1_1 = request.form.get(f'set1_1_{match_id}', '')
-                    set1_2 = request.form.get(f'set1_2_{match_id}', '')
-                    set2_1 = request.form.get(f'set2_1_{match_id}', '')
-                    set2_2 = request.form.get(f'set2_2_{match_id}', '')
-                    set3_1 = request.form.get(f'set3_1_{match_id}', '')
-                    set3_2 = request.form.get(f'set3_2_{match_id}', '')
-
-                    if '' in [set1_1, set1_2, set2_1, set2_2]:
+                    badminton_result = _process_badminton_match_submission(match_id, request.form, form_errors)
+                    if badminton_result is None:
                         continue
-
-                    s1 = (int(set1_1), int(set1_2))
-                    s2 = (int(set2_1), int(set2_2))
-                    s3 = None
-                    if set3_1 != '' and set3_2 != '':
-                        s3 = (int(set3_1), int(set3_2))
-
-                    def _set_winner(a, b):
-                        if a == b:
-                            return None
-                        return 1 if a > b else 2
-
-                    wins1 = 0
-                    wins2 = 0
-                    for s in [s1, s2, s3]:
-                        if not s:
-                            continue
-                        w = _set_winner(s[0], s[1])
-                        if w is None:
-                            flash('Badminton sets cannot be tied.', 'error')
-                            return redirect(request.url)
-                        if w == 1:
-                            wins1 += 1
-                        else:
-                            wins2 += 1
-
-                    if wins1 == wins2 or (wins1 < 2 and wins2 < 2):
-                        flash('Badminton requires a winner (first to 2 sets).', 'error')
-                        return redirect(request.url)
-
-                    winner_id = match['house1_id'] if wins1 > wins2 else match['house2_id']
+                    winner_id = None
+                    if badminton_result['winner_id'] == 1:
+                        winner_id = match['house1_id']
+                    elif badminton_result['winner_id'] == 2:
+                        winner_id = match['house2_id']
                     core.db['general_matches'].update_one(
                         {'_id': ObjectId(match_id)},
                         {'$set': {
                             'winner_id': winner_id,
-                            'status': 'completed',
-                            'score1': wins1,
-                            'score2': wins2,
-                            'set_scores': [s1, s2] + ([s3] if s3 else [])
+                            'status': badminton_result['status'],
+                            'score1': badminton_result['score1'],
+                            'score2': badminton_result['score2'],
+                            'set_scores': badminton_result['set_scores']
                         }}
                     )
                     continue
 
                 if event.get('general_type') == 'tennis':
-                    game_scores = []
+                    set_scores = []
                     has_error = False
                     winner_id = None
-                    points1 = None
-                    points2 = None
+                    wins1 = 0
+                    wins2 = 0
                     finished_at = None
-                    score_order = ['0', '15', '30', '40', 'Win']
-                    score_index = {v: i for i, v in enumerate(score_order)}
-                    prev1 = None
-                    prev2 = None
+                    valid_scores = {'0', '15', '30', '40', 'Win'}
                     for i in range(1, 8):
-                        g1 = request.form.get(f'game{i}_1_{match_id}', '')
-                        g2 = request.form.get(f'game{i}_2_{match_id}', '')
-                        if g1 == '' and g2 == '':
+                        s1 = request.form.get(f'set{i}_1_{match_id}', '')
+                        s2 = request.form.get(f'set{i}_2_{match_id}', '')
+                        if s1 == '' and s2 == '':
                             continue
-                        if g1 == '' or g2 == '':
-                            form_errors[f'game{i}_{match_id}'] = 'Both sides are required.'
+                        if s1 == '' or s2 == '':
+                            form_errors[f'set{i}_{match_id}'] = 'Both sides are required.'
                             has_error = True
                             continue
-                        if g1 not in score_index or g2 not in score_index:
-                            form_errors[f'game{i}_{match_id}'] = 'Invalid score value.'
+                        if s1 not in valid_scores or s2 not in valid_scores:
+                            form_errors[f'set{i}_{match_id}'] = 'Invalid score value.'
                             has_error = True
                             continue
-                        if g1 == 'Win' and g2 == 'Win':
-                            form_errors[f'game{i}_{match_id}'] = 'Only one side can be Win.'
+                        if s1 == 'Win' and s2 == 'Win':
+                            form_errors[f'set{i}_{match_id}'] = 'Only one side can be Win.'
+                            has_error = True
+                            continue
+                        if s1 != 'Win' and s2 != 'Win':
+                            form_errors[f'set{i}_{match_id}'] = 'Each completed set must include one winner.'
+                            has_error = True
+                            continue
+                        if finished_at is not None:
+                            form_errors[f'set{i}_{match_id}'] = 'Match already decided. Leave remaining sets blank.'
                             has_error = True
                             continue
 
-                        # Validate progression: exactly one side advances by 1 step, other stays the same.
-                        cur1 = score_index[g1]
-                        cur2 = score_index[g2]
-                        if prev1 is None and prev2 is None:
-                            # First row must be a valid single-step from 0-0.
-                            if not ((cur1 == 1 and cur2 == 0) or (cur1 == 0 and cur2 == 1)):
-                                form_errors[f'game{i}_{match_id}'] = 'First point must be 15-0 or 0-15.'
-                                has_error = True
-                                continue
+                        set_scores.append((s1, s2))
+                        if s1 == 'Win':
+                            wins1 += 1
                         else:
-                            d1 = cur1 - prev1
-                            d2 = cur2 - prev2
-                            if (d1, d2) not in [(1, 0), (0, 1)]:
-                                form_errors[f'game{i}_{match_id}'] = 'Scores must progress by one point for one side only.'
-                                has_error = True
-                                continue
+                            wins2 += 1
 
-                        game_scores.append((g1, g2))
-                        prev1, prev2 = cur1, cur2
+                        if wins1 == 4 or wins2 == 4:
+                            finished_at = i
+                            winner_id = match['house1_id'] if wins1 > wins2 else match['house2_id']
 
-                        if g1 == 'Win' or g2 == 'Win':
-                            if finished_at is None:
-                                finished_at = i
-                                if g1 == 'Win':
-                                    winner_id = match['house1_id']
-                                    points1 = 4
-                                    points2 = cur2
-                                else:
-                                    winner_id = match['house2_id']
-                                    points1 = cur1
-                                    points2 = 4
-                            else:
-                                form_errors[f'game{i}_{match_id}'] = 'Match already decided. Leave remaining rows blank.'
-                                has_error = True
-                                continue
-                        if finished_at is not None and i > finished_at:
-                            form_errors[f'game{i}_{match_id}'] = 'Match already decided. Leave remaining rows blank.'
-                            has_error = True
+                    if (wins1 > 4 or wins2 > 4) or (winner_id and wins1 == wins2):
+                        form_errors[f'match_{match_id}'] = 'Tennis finals must be won by the first side to 4 sets.'
+                        has_error = True
 
                     if has_error:
                         continue
 
-                    if game_scores:
+                    if set_scores:
                         core.db['general_matches'].update_one(
                             {'_id': ObjectId(match_id)},
                             {'$set': {
-                                'score1': points1 if points1 is not None else 0,
-                                'score2': points2 if points2 is not None else 0,
-                                'set_scores': game_scores
+                                'score1': wins1,
+                                'score2': wins2,
+                                'set_scores': set_scores
                             }}
                         )
 
@@ -2311,7 +2526,10 @@ def management_general_round3(key, event_id):
         if form_errors:
             matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 3}))
             standings = _compute_general_standings(matches, event.get('general_type'))
-            flash('Some tennis games have errors. Please fix the highlighted fields.', 'error')
+            if event.get('general_type') == 'badminton':
+                flash('Some badminton matches have errors. Please fix the highlighted fields.', 'error')
+            else:
+                flash('Some tennis games have errors. Please fix the highlighted fields.', 'error')
             return render_template('management_general_round3.html',
                                  key=key,
                                  event=event,

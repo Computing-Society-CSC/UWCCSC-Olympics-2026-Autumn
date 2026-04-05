@@ -60,7 +60,7 @@
                         {% elif event.event_type == 'football' %}⚽ Football
                         {% elif event.event_type == 'track_field' %}
                             {% if event.track_field_type == '60m' %}🏃 60m Sprint
-                            {% elif event.track_field_type == '125m' %}🏃 125m Sprint
+                            {% elif event.track_field_type == '200m' %}🏃 200m Sprint
                             {% elif event.track_field_type == '400m' %}🏃 400m Sprint
                             {% elif event.track_field_type == '800m' %}🏃 800m Sprint
                             {% elif event.track_field_type == '4x100m' %}🏃 4×100m Relay
@@ -116,7 +116,7 @@
                     <a href="/{{ key }}/management/matches/edit/{{ event._id }}/" style="background: var(--uwc-blue); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Edit</a>
                     
                     <!-- Winners按钮 - 除 Archery & Darts 外 -->
-                    {% if event.event_type not in ['archery_darts', 'general', 'track_field', 'swimming', 'kayaking', 'football'] %}
+                    {% if event.event_type not in ['archery_darts', 'general', 'track_field', 'swimming', 'kayaking', 'football', 'eating'] %}
                     <a href="/{{ key }}/management/matches/all/{{ event._id }}/win/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">🏆 Winners</a>
                     {% endif %}
                     

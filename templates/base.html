@@ -47,18 +47,6 @@
             position: relative;
         }
 
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='220' viewBox='0 0 320 220'><g transform='rotate(-25 160 110)'><text x='-10' y='80' fill='%23f3b41b' font-family='Sora, Arial, sans-serif' font-size='28' font-weight='700' letter-spacing='6'>BETA</text><text x='110' y='140' fill='%23f3b41b' font-family='Sora, Arial, sans-serif' font-size='28' font-weight='700' letter-spacing='6'>BETA</text><text x='200' y='40' fill='%23f3b41b' font-family='Sora, Arial, sans-serif' font-size='28' font-weight='700' letter-spacing='6'>BETA</text></g></svg>");
-            background-repeat: repeat;
-            background-size: 320px 220px;
-            opacity: 0.6;
-            pointer-events: none;
-            z-index: 0;
-        }
-
         h1, h2, h3, .hero-title {
             font-family: 'Fraunces', 'Sora', serif;
             letter-spacing: -0.01em;
@@ -102,21 +90,7 @@
         .logo-text {
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
             line-height: 1.2;
-        }
-
-        .beta-badge {
-            font-size: 0.78rem;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            padding: 0.28rem 0.72rem;
-            border-radius: 999px;
-            color: #3a2b00;
-            background: #f3b41b;
-            border: 1px solid rgba(255, 255, 255, 0.35);
-            box-shadow: 0 3px 10px rgba(19, 58, 85, 0.25);
         }
 
         .hamburger {
@@ -420,6 +394,12 @@
             border-bottom: 1px solid #eee;
         }
 
+        .table-scroll {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
         /* 响应式 */
         @media (max-width: 900px) {
             .hamburger {
@@ -471,6 +451,17 @@
             }
         }
 
+        @media (max-width: 768px) {
+            table {
+                display: block;
+                width: max-content;
+                min-width: 100%;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                white-space: nowrap;
+            }
+        }
+
         {% block css_style %}{% endblock %}
     </style>
 </head>
@@ -481,7 +472,6 @@
                 <img src="/static/logo2.png" alt="CSC Olympics Logo" onerror="this.style.display='none'">
                 <span class="logo-text">
                     <span class="logo-title">UWC CSC Olympics 2026</span>
-                    <span class="beta-badge">Beta</span>
                 </span>
             </a>
             <button class="hamburger" aria-label="Toggle navigation menu" aria-expanded="false">
@@ -529,10 +519,10 @@
     <footer class="footer">
         <div class="footer-content">
             <div class="footer-section">
-                <h3>UWC CSC Olympics 2026 (CSC Olympics Website 3.0 version)</h3>
+                <h3>UWC CSC Olympics 2026</h3>
                 <p>United by competition, inspired by each other</p>
                 <p>The website is developed and maintained by Computing Society</p>
-                <p>The logo of Olympics 2026 was designed by Lea Cheng</p>
+                <p>The logo of Olympics 2026 is designed by Lea Cheng</p>
             </div>
             <div class="footer-section">
                 <h3>Quick Links</h3>

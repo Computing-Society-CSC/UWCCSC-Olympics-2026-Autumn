@@ -1,6 +1,7 @@
 # helpers.py - shared helpers and decorators
 from functools import wraps
 from datetime import datetime
+import re
 from flask import redirect, url_for
 import core
 
@@ -27,7 +28,7 @@ def calculate_points(category, position, house_id, event_name=None):
     if house_id in ['B3', 'C5']:
         if category in ['Team', 'House']:
             multiplier = 1.5
-        elif category == 'Individual' and event_name and 'male' in event_name.lower():
+        elif category == 'Individual' and event_name and re.search(r'\bmale\b', event_name.lower()):
             multiplier = 1.5
     return base_points * multiplier
 
