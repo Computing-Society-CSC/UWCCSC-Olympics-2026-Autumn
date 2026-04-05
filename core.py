@@ -13,12 +13,12 @@ import atexit
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.getenv('SECRET_KEY', 'your-secret-key')
+app.secret_key = os.getenv('SECRET_KEY', '0de2e6db39d9337f')
 
 # MongoDB 连接
 MONGODB_URI = os.getenv(
     'MONGODB_URI',
-    'mongodb+srv://Olympics:your-secret-key@cluster0.oxulaan.mongodb.net/olympics2026?retryWrites=true&w=majority'
+    'mongodb+srv://Olympics:0de2e6db39d9337f@cluster0.oxulaan.mongodb.net/olympics2026?retryWrites=true&w=majority'
 )
 client = MongoClient(MONGODB_URI, tlsCAFile=certifi.where())
 db = client['olympics2026']
@@ -30,9 +30,9 @@ events_collection = db['events']
 
 # ============= 第三天成绩发布时间配置 =============
 EVENT_DATES = {
-    'day1': '2026-04-02',
-    'day2': '2026-04-03',
-    'day3': '2026-04-04'
+    'day1': '2026-04-10',
+    'day2': '2026-04-11',
+    'day3': '2026-04-12'
 }
 
 THIRD_DAY_RELEASE_TIME = os.getenv('THIRD_DAY_RELEASE_TIME', "2026-04-12 20:00:00")
