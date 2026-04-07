@@ -324,6 +324,10 @@ def _compute_track_field_qualifiers(heats):
     return heat_winners, fastest_next, qualifiers
 
 
+def _track_field_has_finals(track_field_type):
+    return track_field_type not in ['400m', '800m', 'long_jump']
+
+
 def _compute_general_standings(round3_matches, general_type):
     standings = {}
     for match in round3_matches:
@@ -723,18 +727,20 @@ def results_track_field_detail(event_id):
 
     heat_winners, fastest_next, qualifiers = _compute_track_field_qualifiers(heats)
 
-    finals = list(core.db['track_field_finals'].find({'event_id': event_obj_id}).sort('lane_number', 1))
+    finals = []
     finals_ranked = []
-    for lane in finals:
-        house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
-        lane['house_name'] = house['name'] if house else 'N/A'
-        if lane.get('status') == 'dnf':
-            lane['time_display'] = 'N/A'
-        else:
-            lane['time_display'] = _format_track_time(lane.get('time_total'))
-        if lane.get('time_total') is not None:
-            finals_ranked.append(lane)
-    finals_ranked.sort(key=lambda x: x.get('time_total') or 999999)
+    if _track_field_has_finals(event.get('track_field_type')):
+        finals = list(core.db['track_field_finals'].find({'event_id': event_obj_id}).sort('lane_number', 1))
+        for lane in finals:
+            house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
+            lane['house_name'] = house['name'] if house else 'N/A'
+            if lane.get('status') == 'dnf':
+                lane['time_display'] = 'N/A'
+            else:
+                lane['time_display'] = _format_track_time(lane.get('time_total'))
+            if lane.get('time_total') is not None:
+                finals_ranked.append(lane)
+        finals_ranked.sort(key=lambda x: x.get('time_total') or 999999)
 
     heats_ranked = [l for l in heats if l.get('time_total') is not None]
     heats_ranked.sort(key=lambda x: x.get('time_total'))

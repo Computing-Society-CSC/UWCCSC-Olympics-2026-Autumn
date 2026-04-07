@@ -134,7 +134,7 @@
                     <!-- ========== TRACK & FIELD 类型 ========== -->
                     {% elif event.event_type == 'track_field' %}
                         <a href="/{{ key }}/management/track-field/{{ event._id }}/heats/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Heats</a>
-                        {% if event.track_field_type not in ['800m', 'long_jump'] %}
+                        {% if event.track_field_type not in ['400m', '800m', 'long_jump'] %}
                         <a href="/{{ key }}/management/track-field/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
                         {% elif event.track_field_type == 'long_jump' %}
                         <a href="/{{ key }}/management/track-field/{{ event._id }}/long-jump/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Long Jump</a>
@@ -176,7 +176,7 @@
                 </div>
                 {% elif event.event_type == 'track_field' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
-                    🏃 Heats → Finals (except 800m/Long Jump)
+                    🏃 400m/800m rank by heats only · other sprints use finals
                 </div>
                 {% elif event.event_type == 'swimming' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">

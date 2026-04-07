@@ -424,6 +424,10 @@ def _generate_track_field_finals(event_obj_id, qualifiers):
         )
 
 
+def _track_field_has_finals(track_field_type):
+    return track_field_type not in ['400m', '800m', 'long_jump']
+
+
 @core.app.route('/<key>/management/track-field/<string:event_id>/heats/', methods=['GET', 'POST'])
 @login_required
 def management_track_field_heats(key, event_id):
@@ -566,7 +570,7 @@ def management_track_field_heats(key, event_id):
         })
 
     if _track_field_all_times_complete(heats):
-        if event.get('track_field_type') == '800m':
+        if event.get('track_field_type') in ['400m', '800m']:
             if len(rankings) >= 3:
                 top3 = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])[:3]
                 _apply_house_winners(event_obj_id, top3[0]['house_id'], top3[1]['house_id'], top3[2]['house_id'])
@@ -606,7 +610,7 @@ def management_track_field_finals(key, event_id):
         flash('This page is only for Track & Field events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    if event.get('track_field_type') in ['800m', 'long_jump']:
+    if not _track_field_has_finals(event.get('track_field_type')):
         flash('This event does not have a finals round.', 'info')
         return redirect(url_for('management_track_field_heats', key=key, event_id=event_id))
 
