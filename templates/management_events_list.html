@@ -157,11 +157,7 @@
 
                     <!-- ========== EATING 类型 ========== -->
                     {% elif event.event_type == 'eating' %}
-                        <!-- 吃东西比赛 -->
-                        <a href="/{{ key }}/management/eating/{{ event._id }}/round1/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
-                        <a href="/{{ key }}/management/eating/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
-                        <a href="/{{ key }}/management/eating/{{ event._id }}/round3/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
-                        <a href="/{{ key }}/management/eating/{{ event._id }}/rankings/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Rankings</a>
+                        <a href="/{{ key }}/management/eating/{{ event._id }}/rankings/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Final Rankings</a>
                     {% endif %}
                 </div>
                 
@@ -172,7 +168,7 @@
                 </div>
                 {% elif event.event_type == 'eating' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
-                    🍽️ 3 rounds · 12 points for 1st, 1 point for last
+                    🍽️ Direct final ranking upload
                 </div>
                 {% elif event.event_type == 'track_field' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">

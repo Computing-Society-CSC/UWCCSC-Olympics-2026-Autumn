@@ -1,110 +1,136 @@
-<!-- templates/management_eating_rankings.html -->
 {% extends "base.html" %}
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    {% set house_order = ['A3', 'A4', 'A5', 'A6', 'B3', 'B4', 'B5', 'C3', 'C4', 'C5', 'C6', 'F0'] %}
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; gap: 1rem; flex-wrap: wrap;">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Final Rankings</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
-                🍽️ Total points after 3 rounds
+                Managers can now submit the final house ranking directly.
             </p>
         </div>
-        <div>
-            <a href="/{{ key }}/management/eating/{{ event._id }}/round1/" style="background: #F2A900; color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 0.5rem;">Round 1</a>
-            <a href="/{{ key }}/management/eating/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 0.5rem;">Round 2</a>
-            <a href="/{{ key }}/management/eating/{{ event._id }}/round3/" style="background: #F2A900; color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Round 3</a>
-            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-left: 1rem;">Events</a>
-        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
     </div>
 
-    {% if not rankings %}
-    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 3rem; text-align: center;">
-        <p style="color: #856404; margin-bottom: 1rem;">No rankings yet. Please complete all rounds first.</p>
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem;">
+        <p style="color: #856404; margin: 0;">
+            <strong>Note:</strong> Upload the final standings directly. Round-by-round ties do not need to be entered.
+        </p>
     </div>
-    {% else %}
 
-    <!-- Podium -->
-    <div style="display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 1.5rem; margin-bottom: 3rem; align-items: flex-end;">
-        {% for rank in rankings[:3] %}
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; text-align: center; box-shadow: var(--shadow-subtle); border-top: 4px solid 
-            {% if loop.index == 1 %}#FFD700
-            {% elif loop.index == 2 %}#C0C0C0
-            {% else %}#CD7F32{% endif %};">
-            <div style="font-size: 3rem; margin-bottom: 1rem;">
-                {% if loop.index == 1 %}🥇
-                {% elif loop.index == 2 %}🥈
-                {% else %}🥉{% endif %}
+    <form method="POST">
+        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--uwc-green);">
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Rank</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">Award</th>
+                        <th style="padding: 1rem 0.5rem; text-align: left;">House</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for i in range(1, 13) %}
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 1rem 0.5rem; font-weight: 600;">#{{ i }}</td>
+                        <td style="padding: 1rem 0.5rem;">
+                            {% if i == 1 %}Gold medal
+                            {% elif i == 2 %}Silver medal
+                            {% elif i == 3 %}Bronze medal
+                            {% else %}Placement only{% endif %}
+                        </td>
+                        <td style="padding: 1rem 0.5rem;">
+                            <select name="rank_{{ i }}" class="house-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                                <option value="">Select House</option>
+                                {% for house_id in house_order %}
+                                    {% for house in houses %}
+                                        {% if house._id == house_id %}
+                                        <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
+                                            {{ house._id }} - {{ house.name }}
+                                        </option>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% endfor %}
+                                {% for house in houses %}
+                                    {% if house._id not in house_order %}
+                                    <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
+                                        {{ house._id }} - {{ house.name }}
+                                    </option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <div style="margin-top: 2rem;">
+                <button type="submit" style="width: 100%; background: #dc3545; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                    ✅ Save Final Rankings
+                </button>
             </div>
-            <div style="font-size: 1.5rem; font-weight: 700; color: var(--uwc-blue);">{{ rank.house_name }}</div>
-            <div style="font-size: 2rem; font-weight: 700; color: var(--uwc-green); margin: 0.5rem 0;">{{ rank.total_points }}</div>
-            <div style="color: var(--text-light);">points</div>
         </div>
-        {% endfor %}
-    </div>
+    </form>
 
-    <!-- Full Rankings Table -->
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
-        <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📊 Full Rankings</h3>
-        
-        <table style="width: 100%; border-collapse: collapse;">
-            <thead>
-                <tr style="border-bottom: 2px solid var(--uwc-green);">
-                    <th style="padding: 1rem 0.5rem; text-align: left;">Rank</th>
-                    <th style="padding: 1rem 0.5rem; text-align: left;">House</th>
-                    <th style="padding: 1rem 0.5rem; text-align: center;">Total Points</th>
-                    <th style="padding: 1rem 0.5rem; text-align: center;">Medal</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for rank in rankings %}
-                <tr style="border-bottom: 1px solid #eee;">
-                    <td style="padding: 1rem 0.5rem; font-weight: 600;">#{{ loop.index }}</td>
-                    <td style="padding: 1rem 0.5rem;">
-                        <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <div style="width: 20px; height: 20px; background: {{ rank.house_color }}; border-radius: 4px;"></div>
-                            {{ rank.house_name }}
-                        </div>
-                    </td>
-                    <td style="padding: 1rem 0.5rem; text-align: center; font-weight: 600;">{{ rank.total_points }}</td>
-                    <td style="padding: 1rem 0.5rem; text-align: center;">
-                        {% if loop.index == 1 %}
-                        <span style="background: #FFD700; color: #000; padding: 0.25rem 1rem; border-radius: 20px;">🥇 Gold</span>
-                        {% elif loop.index == 2 %}
-                        <span style="background: #C0C0C0; color: #000; padding: 0.25rem 1rem; border-radius: 20px;">🥈 Silver</span>
-                        {% elif loop.index == 3 %}
-                        <span style="background: #CD7F32; color: #000; padding: 0.25rem 1rem; border-radius: 20px;">🥉 Bronze</span>
-                        {% else %}
-                        <span style="color: var(--text-light);">—</span>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-    <!-- Points Distribution -->
-    <div style="margin-top: 2rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
-        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">📋 Scoring System</h4>
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; text-align: center;">
-            <div><strong>1st place</strong><br>12 points</div>
-            <div><strong>2nd place</strong><br>11 points</div>
-            <div><strong>3rd place</strong><br>10 points</div>
-            <div>...</div>
-            <div><strong>12th place</strong><br>1 point</div>
+    {% if rankings %}
+    <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
+        <h3 style="margin-bottom: 1.5rem;">📋 Current Final Standings</h3>
+        <div style="display: grid; gap: 1rem;">
+            {% for row in rankings %}
+            <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.1); border-radius: 8px;">
+                <div style="width: 40px; height: 40px; background: {% if row.rank == 1 %}#FFD700{% elif row.rank == 2 %}#C0C0C0{% elif row.rank == 3 %}#CD7F32{% else %}rgba(255,255,255,0.2){% endif %}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: {% if row.rank <= 3 %}#000{% else %}#fff{% endif %};">
+                    {{ row.rank }}
+                </div>
+                <div style="flex: 1;">
+                    <div style="font-weight: 600;">{{ row.house_name }}</div>
+                    <div style="font-size: 0.9rem;">
+                        {% if row.rank == 1 %}1st place
+                        {% elif row.rank == 2 %}2nd place
+                        {% elif row.rank == 3 %}3rd place
+                        {% else %}Final placement{% endif %}
+                    </div>
+                </div>
+                <div style="font-size: 1rem; font-weight: 600;">
+                    {% if row.rank <= 3 %}Medal winner{% else %}Placed{% endif %}
+                </div>
+            </div>
+            {% endfor %}
         </div>
     </div>
-
     {% endif %}
+
+    <div style="margin-top: 1.5rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">💡 Tips</h4>
+        <ul style="color: var(--text-light); margin-left: 1.5rem;">
+            <li>Each house should appear exactly once in the final standings.</li>
+            <li>The top 3 houses will receive the event's 1st/2nd/3rd competition points automatically.</li>
+            <li>If you update the order later, the house totals will be recalculated automatically.</li>
+        </ul>
+    </div>
 </div>
 
-<style>
-    
-    @media (max-width: 768px) {
-        [style*="grid-template-columns: 1fr 1.2fr 1fr"] {
-            grid-template-columns: 1fr !important;
-        }
-    }
-</style>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selects = Array.from(document.querySelectorAll('.house-select'));
+        if (!selects.length) return;
+
+        const updateOptions = () => {
+            const chosen = new Set(selects.map(select => select.value).filter(Boolean));
+            selects.forEach(select => {
+                const current = select.value;
+                Array.from(select.options).forEach(option => {
+                    if (!option.value) {
+                        option.disabled = false;
+                        return;
+                    }
+                    option.disabled = option.value !== current && chosen.has(option.value);
+                });
+            });
+        };
+
+        selects.forEach(select => select.addEventListener('change', updateOptions));
+        updateOptions();
+    });
+</script>
 {% endblock %}

@@ -3,7 +3,7 @@ from flask import render_template, request, redirect, url_for, jsonify, flash
 from bson import ObjectId
 from datetime import datetime
 import core
-from helpers import login_required, calculate_points, get_release_time, is_third_day_released
+from helpers import login_required, calculate_event_points, get_release_time, is_third_day_released
 
 # ============= 管理路由 =============
 @core.app.route('/<key>/management/')
@@ -54,7 +54,7 @@ def _build_house_points_breakdown():
             if not house_id or house_id not in house_lookup:
                 continue
 
-            points = calculate_points(category, pos, house_id, event.get('name'))
+            points = calculate_event_points(event, pos, house_id)
             house_lookup[house_id]['competition_points'] += points
             house_lookup[house_id]['entries'].append({
                 'type': 'event',
@@ -1407,7 +1407,7 @@ def edit_match(key, event_id):
                     if pid:
                         player = core.players_collection.find_one({'_id': pid})
                         if player:
-                            points = calculate_points(category, pos, player['house_id1'], event.get('name'))
+                            points = calculate_event_points(event, pos, player['house_id1'])
                             core.houses_collection.update_one(
                                 {'_id': player['house_id1']},
                                 {'$inc': {'points': -points}}
@@ -1496,7 +1496,7 @@ def management_save_winner(key, event_id):
         return redirect(url_for('management_events_list', key=key))
 
     if event.get('event_type') == 'eating':
-        flash('Food eating winners are calculated automatically from round rankings.', 'info')
+        flash('Food eating winners are calculated automatically from the final rankings upload.', 'info')
         return redirect(url_for('management_eating_rankings', key=key, event_id=event_id))
 
     if request.method == 'POST':
@@ -1522,7 +1522,7 @@ def management_save_winner(key, event_id):
                 if old_id:
                     old = core.players_collection.find_one({'_id': old_id})
                     if old:
-                        points = calculate_points(category, pos, old['house_id1'], event.get('name'))
+                        points = calculate_event_points(event, pos, old['house_id1'])
                         core.houses_collection.update_one(
                             {'_id': old['house_id1']},
                             {'$inc': {'points': -points}}
@@ -1539,7 +1539,7 @@ def management_save_winner(key, event_id):
             )
 
             for player, pos in [(p1, '1st'), (p2, '2nd'), (p3, '3rd')]:
-                points = calculate_points(category, pos, player['house_id1'], event.get('name'))
+                points = calculate_event_points(event, pos, player['house_id1'])
                 core.houses_collection.update_one(
                     {'_id': player['house_id1']},
                     {'$inc': {'points': points}}
@@ -1673,7 +1673,7 @@ def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_ho
         if old_id:
             old = core.players_collection.find_one({'_id': old_id})
             if old:
-                points = calculate_points(category, pos, old['house_id1'], event.get('name'))
+                points = calculate_event_points(event, pos, old['house_id1'])
                 core.houses_collection.update_one(
                     {'_id': old['house_id1']},
                     {'$inc': {'points': -points}}
@@ -1690,7 +1690,7 @@ def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_ho
     )
 
     for player, pos in [(p1, '1st'), (p2, '2nd'), (p3, '3rd')]:
-        points = calculate_points(category, pos, player['house_id1'], event.get('name'))
+        points = calculate_event_points(event, pos, player['house_id1'])
         core.houses_collection.update_one(
             {'_id': player['house_id1']},
             {'$inc': {'points': points}}

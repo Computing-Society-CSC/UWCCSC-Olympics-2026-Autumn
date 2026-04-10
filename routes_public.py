@@ -4,7 +4,7 @@ from bson import ObjectId
 from datetime import datetime
 import os
 import core
-from helpers import calculate_total_points, is_third_day_released, calculate_points
+from helpers import calculate_total_points, is_third_day_released, calculate_event_points
 
 
 def _normalize_house_name(name):
@@ -98,7 +98,7 @@ def _build_public_house_points_breakdown():
             if not house_id or house_id not in house_rows:
                 continue
 
-            points = calculate_points(category, pos, house_id, event.get('name'))
+            points = calculate_event_points(event, pos, house_id)
             house_rows[house_id]['points'] += points
             house_rows[house_id]['entries'].append({
                 'type': 'event',
@@ -171,7 +171,7 @@ def home():
                 house_id = player.get('house_id1')
                 if not house_id:
                     continue
-                points = calculate_points(category, pos, house_id, event.get('name'))
+                points = calculate_event_points(event, pos, house_id)
                 totals[house_id] = totals.get(house_id, 0) + points
         return totals
 
@@ -1073,53 +1073,51 @@ def results_eating_detail(event_id):
 
     locked = _is_event_locked(event)
 
-    rounds = []
-    for round_num in [1, 2, 3]:
-        results = list(core.db['eating_rounds'].find({
-            'event_id': event_obj_id,
-            'round': round_num
-        }))
-        results.sort(key=lambda x: x.get('rank', 999))
-
-        enriched = []
-        for row in results:
-            house = core.houses_collection.find_one({'_id': row.get('house_id')})
-            enriched.append({
-                'rank': row.get('rank'),
-                'house_name': house['name'] if house else row.get('house_id'),
-                'points': row.get('points', 0)
-            })
-        rounds.append({
-            'round': round_num,
-            'results': enriched
-        })
-
-    house_points = {}
-    all_results = list(core.db['eating_rounds'].find({'event_id': event_obj_id}))
-    for result in all_results:
-        house_id = result.get('house_id')
-        if not house_id:
-            continue
-        if house_id not in house_points:
-            house_points[house_id] = 0
-        house_points[house_id] += result.get('points', 0)
+    final_results = list(core.db['eating_rounds'].find({
+        'event_id': event_obj_id,
+        'result_type': 'final_ranking'
+    }).sort('rank', 1))
 
     rankings = []
-    for house_id, points in house_points.items():
-        house = core.houses_collection.find_one({'_id': house_id})
-        if house:
+
+    if final_results:
+        for row in final_results:
+            house = core.houses_collection.find_one({'_id': row.get('house_id')})
             rankings.append({
-                'house_id': house['_id'],
-                'house_name': house['name'],
-                'total_points': points
+                'house_id': row.get('house_id'),
+                'house_name': house['name'] if house else row.get('house_id'),
+                'rank': row.get('rank')
             })
-    rankings.sort(key=lambda x: (-x['total_points'], x['house_id']))
+    else:
+        house_points = {}
+        all_results = list(core.db['eating_rounds'].find({
+            'event_id': event_obj_id,
+            'round': {'$in': [1, 2, 3]}
+        }))
+        for result in all_results:
+            house_id = result.get('house_id')
+            if not house_id:
+                continue
+            if house_id not in house_points:
+                house_points[house_id] = 0
+            house_points[house_id] += result.get('points', 0)
+
+        for house_id, points in house_points.items():
+            house = core.houses_collection.find_one({'_id': house_id})
+            if house:
+                rankings.append({
+                    'house_id': house['_id'],
+                    'house_name': house['name'],
+                    'total_points': points
+                })
+        rankings.sort(key=lambda x: (-x['total_points'], x['house_id']))
+        for index, row in enumerate(rankings, start=1):
+            row['rank'] = index
 
     return render_template(
         'results_eating_detail.html',
         event=event,
         locked=locked,
-        rounds=rounds,
         rankings=rankings
     )
 

@@ -8,7 +8,7 @@
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }}</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">Food eating results (3 rounds, points per rank)</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">Food eating final standings</p>
         </div>
         <div>
             <a href="/results/" class="btn btn-secondary">Back to Results</a>
@@ -26,11 +26,15 @@
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Top 3 Podium</h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
             {% for row in rankings[:3] %}
-            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if loop.index == 1 %}#FFD700{% elif loop.index == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
-                <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
+            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if row.rank == 1 %}#FFD700{% elif row.rank == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
+                <div style="font-weight: 700; color: var(--uwc-blue);">#{{ row.rank }}</div>
                 <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
                 <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
-                    {% if locked %}TBD{% else %}{{ row.total_points }} pts{% endif %}
+                    {% if locked %}TBD{% else %}
+                        {% if row.rank == 1 %}Gold
+                        {% elif row.rank == 2 %}Silver
+                        {% else %}Bronze{% endif %}
+                    {% endif %}
                 </div>
             </div>
             {% endfor %}
@@ -38,38 +42,8 @@
     </div>
     {% endif %}
 
-    {% for round in rounds %}
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round {{ round.round }}</h3>
-        {% if round.results %}
-        <div class="table-scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 80px;">Rank</th>
-                    <th>House</th>
-                    <th style="width: 120px;">Points</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for row in round.results %}
-                <tr>
-                    <td>#{{ row.rank }}</td>
-                    <td>{{ row.house_name }}</td>
-                    <td>{% if locked %}TBD{% else %}{{ row.points }}{% endif %}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        </div>
-        {% else %}
-        <div style="color: var(--text-light);">No results for this round yet.</div>
-        {% endif %}
-    </div>
-    {% endfor %}
-
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Overall Points</h3>
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Final Rankings</h3>
         {% if rankings %}
         <div class="table-scroll">
         <table>
@@ -77,22 +51,29 @@
                 <tr>
                     <th style="width: 80px;">Rank</th>
                     <th>House</th>
-                    <th style="width: 140px;">Total Points</th>
+                    <th style="width: 140px;">Award</th>
                 </tr>
             </thead>
             <tbody>
                 {% for row in rankings %}
                 <tr>
-                    <td>#{{ loop.index }}</td>
+                    <td>#{{ row.rank }}</td>
                     <td>{{ row.house_name }}</td>
-                    <td>{% if locked %}TBD{% else %}{{ row.total_points }}{% endif %}</td>
+                    <td>
+                        {% if locked %}TBD{% else %}
+                            {% if row.rank == 1 %}Gold
+                            {% elif row.rank == 2 %}Silver
+                            {% elif row.rank == 3 %}Bronze
+                            {% else %}Placed{% endif %}
+                        {% endif %}
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
         </div>
         {% else %}
-        <div style="color: var(--text-light);">No overall rankings yet.</div>
+        <div style="color: var(--text-light);">No final rankings yet.</div>
         {% endif %}
     </div>
 </div>

@@ -33,6 +33,29 @@ def calculate_points(category, position, house_id, event_name=None):
     return base_points * multiplier
 
 
+def calculate_event_points(event, position, house_id):
+    """Calculate points with event-specific exceptions."""
+    if not event:
+        return calculate_points('Individual', position, house_id)
+
+    category = event.get('category', 'Individual')
+    event_name = event.get('name')
+    points = calculate_points(category, position, house_id, event_name)
+
+    is_baile_tug_exception = (
+        house_id == 'B3'
+        and position == '2nd'
+        and category == 'House'
+        and event.get('event_type') == 'general'
+        and event.get('general_type') == 'tug_of_war'
+        and str(event.get('start_time', '')).startswith(core.EVENT_DATES['day1'])
+    )
+    if is_baile_tug_exception:
+        return points / 1.5
+
+    return points
+
+
 def calculate_total_points(house):
     return house.get('points', 0) + house.get('participation_points', 0)
 
