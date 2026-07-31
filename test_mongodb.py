@@ -2,8 +2,8 @@
 from pymongo import MongoClient
 import datetime
 
-# 连接字符串（记得把 your-secret-key 换成真实密码）
-uri = "mongodb+srv://Olympics:your-secret-key@cluster0.oxulaan.mongodb.net/olympics2026?retryWrites=true&w=majority"
+# 连接字符串：请在本地环境变量中提供真实的 MongoDB URI
+uri = "please enter key"
 
 try:
     # 连接

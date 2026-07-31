@@ -13,12 +13,12 @@ import atexit
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.getenv('SECRET_KEY', '0de2e6db39d9337f')
+app.secret_key = os.getenv('SECRET_KEY', 'please enter key')
 
 # MongoDB 连接
 MONGODB_URI = os.getenv(
     'MONGODB_URI',
-    'mongodb+srv://Olympics:your-secret-key@cluster0.oxulaan.mongodb.net/olympics2026?retryWrites=true&w=majority'
+    'please enter key'
 )
 client = MongoClient(MONGODB_URI, tlsCAFile=certifi.where())
 db = client['olympics2026']
