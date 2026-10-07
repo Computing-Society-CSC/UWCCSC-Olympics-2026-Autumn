@@ -1,8 +1,137 @@
 # routes_management.py - management and admin routes
 from flask import render_template, request, redirect, url_for, jsonify, flash
-from bson import ObjectId
 from datetime import datetime
 import core
+
+
+def _model_to_dict(row):
+    if row is None:
+        return None
+    data = {column.name: getattr(row, column.name) for column in row.__table__.columns}
+    data['_id'] = data.get('id')
+    extra = data.pop('extra', None)
+    if isinstance(extra, dict):
+        data.update(extra)
+    return data
+
+
+def _rows_to_dicts(rows):
+    return [_model_to_dict(row) for row in rows]
+
+
+def _parse_event_id(event_id):
+    try:
+        return int(event_id)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_form_datetime(value):
+    return datetime.strptime(value.replace('T', ' '), '%Y-%m-%d %H:%M')
+
+
+def _format_form_datetime(value):
+    if isinstance(value, datetime):
+        return value.strftime('%Y-%m-%dT%H:%M')
+    return str(value).replace(' ', 'T') if value else ''
+
+
+def _house_by_id(house_id):
+    return _model_to_dict(core.db.session.get(core.House, house_id))
+
+
+def _player_by_id(player_id):
+    return _model_to_dict(core.db.session.get(core.Player, player_id))
+
+
+def _player_by_name(name):
+    return _model_to_dict(core.Player.query.filter_by(name=name).first())
+
+
+def _player_by_house(house_id):
+    return _model_to_dict(core.Player.query.filter_by(house_id1=house_id).first())
+
+
+def _event_by_id(event_id):
+    parsed_id = _parse_event_id(event_id)
+    if parsed_id is None:
+        return None
+    return _model_to_dict(core.db.session.get(core.Event, parsed_id))
+
+
+def _event_model_by_id(event_id):
+    parsed_id = _parse_event_id(event_id)
+    if parsed_id is None:
+        return None
+    return core.db.session.get(core.Event, parsed_id)
+
+
+def _all_houses(order_by=None):
+    query = core.House.query
+    if order_by is not None:
+        query = query.order_by(order_by)
+    return _rows_to_dicts(query.all())
+
+
+def _event_extra_from(data):
+    model_fields = set(core.Event.__table__.columns.keys())
+    return {key: value for key, value in data.items() if key not in model_fields}
+
+
+def _create_event_from_data(data):
+    extra = _event_extra_from(data)
+    event = core.Event(
+        name=data['name'],
+        start_time=data['start_time'],
+        end_time=data['end_time'],
+        status=data['status'],
+        category=data.get('category', 'Individual'),
+        location=data.get('location', 'TBD'),
+        event_type=data.get('event_type', 'general'),
+        mixed_type=data.get('mixed_type'),
+        archery_darts_type=data.get('archery_darts_type'),
+        general_type=data.get('general_type'),
+        track_field_type=data.get('track_field_type'),
+        qualification=data.get('qualification'),
+        manual_1st_player_id=data.get('manual_1st_player_id'),
+        manual_2nd_player_id=data.get('manual_2nd_player_id'),
+        manual_3rd_player_id=data.get('manual_3rd_player_id'),
+        extra=extra or None,
+        created_at=data.get('created_at') or datetime.utcnow()
+    )
+    core.db.session.add(event)
+    core.db.session.commit()
+    return event
+
+
+def _add_house_points(house_id, points):
+    house = core.db.session.get(core.House, house_id)
+    if house:
+        house.points = (house.points or 0) + points
+
+
+def _apply_fields(row, data):
+    """Assign ``data`` onto an ORM row, storing keys without a matching column in the JSON ``extra`` column."""
+    columns = set(row.__table__.columns.keys())
+    extra = dict(row.extra) if ('extra' in columns and isinstance(row.extra, dict)) else {}
+    for key, value in data.items():
+        if key in columns and key != 'extra':
+            setattr(row, key, value)
+        else:
+            extra[key] = value
+    if 'extra' in columns:
+        row.extra = extra or None
+    return row
+
+
+def _get_or_create(model, filters):
+    row = model.query.filter_by(**filters).first()
+    if row is None:
+        row = model(**filters)
+        core.db.session.add(row)
+    return row
+
+
 from helpers import login_required, calculate_event_points, get_release_time, is_third_day_released
 
 # ============= 管理路由 =============
@@ -13,7 +142,7 @@ def management_home(key):
 
 
 def _build_house_points_breakdown():
-    houses = list(core.houses_collection.find().sort('_id', 1))
+    houses = _all_houses(core.House.id)
     house_lookup = {
         house['_id']: {
             **house,
@@ -26,13 +155,16 @@ def _build_house_points_breakdown():
     }
 
     player_cache = {}
-    events = list(core.events_collection.find({
-        '$or': [
-            {'manual_1st_player_id': {'$ne': None}},
-            {'manual_2nd_player_id': {'$ne': None}},
-            {'manual_3rd_player_id': {'$ne': None}}
-        ]
-    }).sort('start_time', 1))
+    events = _rows_to_dicts(
+        core.Event.query
+        .filter(
+            (core.Event.manual_1st_player_id.isnot(None)) |
+            (core.Event.manual_2nd_player_id.isnot(None)) |
+            (core.Event.manual_3rd_player_id.isnot(None))
+        )
+        .order_by(core.Event.start_time)
+        .all()
+    )
 
     for event in events:
         category = event.get('category', 'Individual')
@@ -45,7 +177,7 @@ def _build_house_points_breakdown():
             if player_id in player_cache:
                 player = player_cache[player_id]
             else:
-                player = core.players_collection.find_one({'_id': player_id})
+                player = _player_by_id(player_id)
                 player_cache[player_id] = player
             if not player:
                 continue
@@ -101,8 +233,8 @@ def _build_house_points_breakdown():
 @login_required
 def management_events_list(key):
     if request.method == 'POST':
-        start_time = request.form['start_time'].replace('T', ' ')
-        end_time = request.form['end_time'].replace('T', ' ')
+        start_time = _parse_form_datetime(request.form['start_time'])
+        end_time = _parse_form_datetime(request.form['end_time'])
 
         new_event = {
             'name': request.form['name'],
@@ -117,16 +249,16 @@ def management_events_list(key):
             'manual_3rd_player_id': None,
             'created_at': datetime.utcnow()
         }
-        core.events_collection.insert_one(new_event)
+        _create_event_from_data(new_event)
         flash('Match created successfully!', 'success')
         return redirect(url_for('management_events_list', key=key))
 
-    events = list(core.events_collection.find().sort('start_time', -1))
+    events = _rows_to_dicts(core.Event.query.order_by(core.Event.start_time.desc()).all())
     events_summary = []
     for event in events:
         winner_name = None
         if event.get('manual_1st_player_id'):
-            winner = core.players_collection.find_one({'_id': event['manual_1st_player_id']})
+            winner = _player_by_id(event['manual_1st_player_id'])
             if winner:
                 winner_name = winner['name']
 
@@ -154,8 +286,8 @@ def management_events_list(key):
 def management_create_event(key):
     if request.method == 'POST':
         name = request.form['name']
-        start_time = request.form['start_time'].replace('T', ' ')
-        end_time = request.form['end_time'].replace('T', ' ')
+        start_time = _parse_form_datetime(request.form['start_time'])
+        end_time = _parse_form_datetime(request.form['end_time'])
         status = int(request.form['status'])
         location = request.form.get('location', 'TBD')
         event_type = request.form['event_type']
@@ -223,7 +355,7 @@ def management_create_event(key):
                 }
             })
 
-        core.events_collection.insert_one(new_event)
+        _create_event_from_data(new_event)
         flash('Event created successfully!', 'success')
         return redirect(url_for('management_events_list', key=key))
 
@@ -345,26 +477,25 @@ def _format_track_time(total_seconds):
 
 
 def _ensure_track_field_heats(event_obj_id, track_field_type=None):
-    existing = core.db['track_field_heats'].count_documents({'event_id': event_obj_id})
+    existing = core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).count()
     if existing > 0:
         return
-    docs = []
     if track_field_type == '800m':
         heat_lane_pairs = [(1, lane_num) for lane_num in range(1, 13)]
     else:
         heat_lane_pairs = [(heat_num, lane_num) for heat_num in range(1, 4) for lane_num in range(1, 5)]
     for heat_num, lane_num in heat_lane_pairs:
-            docs.append({
-                'event_id': event_obj_id,
-                'heat_number': heat_num,
-                'lane_number': lane_num,
-                'house_id': None,
-                'minutes': None,
-                'seconds': None,
-                'time_total': None,
-                'status': 'pending'
-            })
-    core.db['track_field_heats'].insert_many(docs)
+        core.db.session.add(core.TrackFieldHeat(
+            event_id=event_obj_id,
+            heat_number=heat_num,
+            lane_number=lane_num,
+            house_id=None,
+            minutes=None,
+            seconds=None,
+            time_total=None,
+            status='pending'
+        ))
+    core.db.session.commit()
 
 
 def _track_field_all_times_complete(heats):
@@ -408,20 +539,16 @@ def _compute_track_field_qualifiers(heats):
 def _generate_track_field_finals(event_obj_id, qualifiers):
     for lane_num in range(1, 7):
         house_id = qualifiers[lane_num - 1]['house_id'] if lane_num <= len(qualifiers) else None
-        core.db['track_field_finals'].update_one(
-            {'event_id': event_obj_id, 'lane_number': lane_num},
-            {'$set': {
-                'event_id': event_obj_id,
-                'lane_number': lane_num,
-                'house_id': house_id,
-                'minutes': None,
-                'seconds': None,
-                'time_total': None,
-                'rank': None,
-                'status': 'pending'
-            }},
-            upsert=True
-        )
+        row = _get_or_create(core.TrackFieldFinal, {'event_id': event_obj_id, 'lane_number': lane_num})
+        _apply_fields(row, {
+            'house_id': house_id,
+            'minutes': None,
+            'seconds': None,
+            'time_total': None,
+            'rank': None,
+            'status': 'pending'
+        })
+    core.db.session.commit()
 
 
 def _track_field_has_finals(track_field_type):
@@ -431,13 +558,12 @@ def _track_field_has_finals(track_field_type):
 @core.app.route('/<key>/management/track-field/<string:event_id>/heats/', methods=['GET', 'POST'])
 @login_required
 def management_track_field_heats(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -449,19 +575,17 @@ def management_track_field_heats(key, event_id):
     if event.get('track_field_type') == 'long_jump':
         return redirect(url_for('management_track_field_long_jump', key=key, event_id=event_id))
 
-    houses = list(core.houses_collection.find().sort('_id', 1))
+    houses = _all_houses(core.House.id)
     _ensure_track_field_heats(event_obj_id, event.get('track_field_type'))
     # Backfill missing status for older records
-    for lane in core.db['track_field_heats'].find({'event_id': event_obj_id, 'status': {'$exists': False}}):
-        status = 'completed' if lane.get('time_total') is not None else 'pending'
-        core.db['track_field_heats'].update_one(
-            {'_id': lane['_id']},
-            {'$set': {'status': status}}
-        )
+    for lane in core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).filter(core.TrackFieldHeat.status.is_(None)).all():
+        lane.status = 'completed' if lane.time_total is not None else 'pending'
+    core.db.session.commit()
 
     if request.method == 'POST':
         if event.get('track_field_type') == '800m':
-            heats = list(core.db['track_field_heats'].find({'event_id': event_obj_id}).sort([('heat_number', 1), ('lane_number', 1)]))
+            heats = core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).order_by(
+                core.TrackFieldHeat.heat_number, core.TrackFieldHeat.lane_number).all()
             used_houses = []
             for index, lane in enumerate(heats, start=1):
                 house_id = request.form.get(f'race_lane{index}_house', '')
@@ -478,10 +602,11 @@ def management_track_field_heats(key, event_id):
                 seconds_raw = request.form.get(f'race_lane{index}_sec', '')
 
                 if house_id == 'NA' or house_id == '':
-                    core.db['track_field_heats'].update_one(
-                        {'_id': lane['_id']},
-                        {'$set': {'house_id': None, 'minutes': None, 'seconds': None, 'time_total': None, 'status': 'pending'}}
-                    )
+                    lane.house_id = None
+                    lane.minutes = None
+                    lane.seconds = None
+                    lane.time_total = None
+                    lane.status = 'pending'
                     continue
 
                 try:
@@ -490,16 +615,12 @@ def management_track_field_heats(key, event_id):
                     flash(str(e), 'error')
                     return redirect(request.url)
 
-                core.db['track_field_heats'].update_one(
-                    {'_id': lane['_id']},
-                    {'$set': {
-                        'house_id': house_id,
-                        'minutes': minutes,
-                        'seconds': seconds,
-                        'time_total': total,
-                        'status': status
-                    }}
-                )
+                lane.house_id = house_id
+                lane.minutes = minutes
+                lane.seconds = seconds
+                lane.time_total = total
+                lane.status = status
+            core.db.session.commit()
         else:
             used_houses = []
             for heat_num in range(1, 4):
@@ -517,12 +638,17 @@ def management_track_field_heats(key, event_id):
                     house_id = request.form.get(f'heat{heat_num}_lane{lane_num}_house', '')
                     minutes_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_min', '')
                     seconds_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_sec', '')
+                    lane = core.TrackFieldHeat.query.filter_by(
+                        event_id=event_obj_id, heat_number=heat_num, lane_number=lane_num).first()
+                    if lane is None:
+                        continue
 
                     if house_id == 'NA' or house_id == '':
-                        core.db['track_field_heats'].update_one(
-                            {'event_id': event_obj_id, 'heat_number': heat_num, 'lane_number': lane_num},
-                            {'$set': {'house_id': None, 'minutes': None, 'seconds': None, 'time_total': None, 'status': 'pending'}}
-                        )
+                        lane.house_id = None
+                        lane.minutes = None
+                        lane.seconds = None
+                        lane.time_total = None
+                        lane.status = 'pending'
                         continue
 
                     try:
@@ -531,22 +657,21 @@ def management_track_field_heats(key, event_id):
                         flash(str(e), 'error')
                         return redirect(request.url)
 
-                    core.db['track_field_heats'].update_one(
-                        {'event_id': event_obj_id, 'heat_number': heat_num, 'lane_number': lane_num},
-                        {'$set': {
-                            'house_id': house_id,
-                            'minutes': minutes,
-                            'seconds': seconds,
-                            'time_total': total,
-                            'status': status
-                        }}
-                    )
+                    lane.house_id = house_id
+                    lane.minutes = minutes
+                    lane.seconds = seconds
+                    lane.time_total = total
+                    lane.status = status
+            core.db.session.commit()
         flash('Results updated!', 'success')
 
-    heats = list(core.db['track_field_heats'].find({'event_id': event_obj_id}).sort([('heat_number', 1), ('lane_number', 1)]))
+    heats = _rows_to_dicts(
+        core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).order_by(
+            core.TrackFieldHeat.heat_number, core.TrackFieldHeat.lane_number).all()
+    )
     heats_by = {1: [], 2: [], 3: []}
     for lane in heats:
-        house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
+        house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
@@ -576,7 +701,7 @@ def management_track_field_heats(key, event_id):
                 _apply_house_winners(event_obj_id, top3[0]['house_id'], top3[1]['house_id'], top3[2]['house_id'])
         else:
             if qualifiers:
-                finals_count = core.db['track_field_finals'].count_documents({'event_id': event_obj_id})
+                finals_count = core.TrackFieldFinal.query.filter_by(event_id=event_obj_id).count()
                 if finals_count == 0:
                     _generate_track_field_finals(event_obj_id, qualifiers)
 
@@ -595,13 +720,12 @@ def management_track_field_heats(key, event_id):
 @core.app.route('/<key>/management/track-field/<string:event_id>/finals/', methods=['GET', 'POST'])
 @login_required
 def management_track_field_finals(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -615,17 +739,14 @@ def management_track_field_finals(key, event_id):
         return redirect(url_for('management_track_field_heats', key=key, event_id=event_id))
 
     # Backfill missing status for older records
-    for lane in core.db['track_field_finals'].find({'event_id': event_obj_id, 'status': {'$exists': False}}):
-        status = 'completed' if lane.get('time_total') is not None else 'pending'
-        core.db['track_field_finals'].update_one(
-            {'_id': lane['_id']},
-            {'$set': {'status': status}}
-        )
+    for lane in core.TrackFieldFinal.query.filter_by(event_id=event_obj_id).filter(core.TrackFieldFinal.status.is_(None)).all():
+        lane.status = 'completed' if lane.time_total is not None else 'pending'
+    core.db.session.commit()
 
     if request.method == 'POST':
         for lane_num in range(1, 7):
-            lane = core.db['track_field_finals'].find_one({'event_id': event_obj_id, 'lane_number': lane_num})
-            if not lane or not lane.get('house_id'):
+            lane = core.TrackFieldFinal.query.filter_by(event_id=event_obj_id, lane_number=lane_num).first()
+            if not lane or not lane.house_id:
                 continue
             minutes_raw = request.form.get(f'lane{lane_num}_min', '')
             seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
@@ -635,20 +756,23 @@ def management_track_field_finals(key, event_id):
                 flash(str(e), 'error')
                 return redirect(request.url)
 
-            core.db['track_field_finals'].update_one(
-                {'event_id': event_obj_id, 'lane_number': lane_num},
-                {'$set': {'minutes': minutes, 'seconds': seconds, 'time_total': total, 'status': status}}
-            )
+            lane.minutes = minutes
+            lane.seconds = seconds
+            lane.time_total = total
+            lane.status = status
+        core.db.session.commit()
 
         flash('Finals updated!', 'success')
 
-    finals = list(core.db['track_field_finals'].find({'event_id': event_obj_id}).sort('lane_number', 1))
+    finals = _rows_to_dicts(
+        core.TrackFieldFinal.query.filter_by(event_id=event_obj_id).order_by(core.TrackFieldFinal.lane_number).all()
+    )
     if not finals:
         flash('Finals have not been generated yet. Complete heats first.', 'info')
         return redirect(url_for('management_track_field_heats', key=key, event_id=event_id))
     rankings = []
     for lane in finals:
-        house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
+        house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
@@ -660,10 +784,10 @@ def management_track_field_finals(key, event_id):
     if finals and all((l.get('time_total') is not None or l.get('status') == 'dnf') for l in finals if l.get('house_id')):
         rankings.sort(key=lambda x: x['time_total'])
         for idx, lane in enumerate(rankings, start=1):
-            core.db['track_field_finals'].update_one(
-                {'_id': lane['_id']},
-                {'$set': {'rank': idx}}
-            )
+            row = core.db.session.get(core.TrackFieldFinal, lane['_id'])
+            if row:
+                row.rank = idx
+        core.db.session.commit()
         if len(rankings) >= 3:
             _apply_house_winners(event_obj_id, rankings[0]['house_id'], rankings[1]['house_id'], rankings[2]['house_id'])
 
@@ -677,13 +801,12 @@ def management_track_field_finals(key, event_id):
 @core.app.route('/<key>/management/track-field/<string:event_id>/long-jump/', methods=['GET', 'POST'])
 @login_required
 def management_track_field_long_jump(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -695,13 +818,10 @@ def management_track_field_long_jump(key, event_id):
     if event.get('track_field_type') != 'long_jump':
         return redirect(url_for('management_track_field_heats', key=key, event_id=event_id))
 
-    houses = list(core.houses_collection.find().sort('_id', 1))
+    houses = _all_houses(core.House.id)
     for house in houses:
-        core.db['track_field_long_jump'].update_one(
-            {'event_id': event_obj_id, 'house_id': house['_id']},
-            {'$setOnInsert': {'attempt1': None, 'attempt2': None, 'best': None}},
-            upsert=True
-        )
+        _get_or_create(core.TrackFieldLongJump, {'event_id': event_obj_id, 'house_id': house['_id']})
+    core.db.session.commit()
 
     if request.method == 'POST':
         for house in houses:
@@ -718,16 +838,20 @@ def management_track_field_long_jump(key, event_id):
             if attempt1 is not None or attempt2 is not None:
                 best = max([a for a in [attempt1, attempt2] if a is not None])
 
-            core.db['track_field_long_jump'].update_one(
-                {'event_id': event_obj_id, 'house_id': h_id},
-                {'$set': {'attempt1': attempt1, 'attempt2': attempt2, 'best': best}}
-            )
+            row = core.TrackFieldLongJump.query.filter_by(event_id=event_obj_id, house_id=h_id).first()
+            if row:
+                row.attempt1 = attempt1
+                row.attempt2 = attempt2
+                row.best = best
+        core.db.session.commit()
 
         flash('Long jump results updated!', 'success')
 
-    results = list(core.db['track_field_long_jump'].find({'event_id': event_obj_id}).sort('house_id', 1))
+    results = _rows_to_dicts(
+        core.TrackFieldLongJump.query.filter_by(event_id=event_obj_id).order_by(core.TrackFieldLongJump.house_id).all()
+    )
     for row in results:
-        house = core.houses_collection.find_one({'_id': row.get('house_id')})
+        house = _house_by_id(row.get('house_id'))
         row['house_name'] = house['name'] if house else row.get('house_id')
     ranked = [r for r in results if r.get('best') is not None]
     ranked.sort(key=lambda x: x['best'], reverse=True)
@@ -753,70 +877,57 @@ def management_track_field_long_jump(key, event_id):
 
 # ============= Swimming (House-Based) =============
 def _ensure_swimming_heats(event_obj_id):
-    houses = list(core.houses_collection.find().sort('_id', 1))
-    existing = list(core.db['swimming_heats'].find({'event_id': event_obj_id}).sort('lane_number', 1))
+    houses = _all_houses(core.House.id)
+    existing = core.SwimmingHeat.query.filter_by(event_id=event_obj_id).order_by(core.SwimmingHeat.lane_number).all()
     if not existing:
-        docs = []
         for lane_num in range(1, 13):
             house_id = houses[lane_num - 1]['_id'] if lane_num <= len(houses) else None
-            docs.append({
-                'event_id': event_obj_id,
-                'lane_number': lane_num,
-                'house_id': house_id,
-                'minutes': None,
-                'seconds': None,
-                'time_total': None,
-                'status': 'pending'
-            })
-        core.db['swimming_heats'].insert_many(docs)
+            core.db.session.add(core.SwimmingHeat(
+                event_id=event_obj_id,
+                lane_number=lane_num,
+                house_id=house_id,
+                minutes=None,
+                seconds=None,
+                time_total=None,
+                status='pending'
+            ))
+        core.db.session.commit()
         return
 
     # Backfill missing house_id with ordered houses
     for lane in existing:
-        if lane.get('house_id') is None:
-            lane_num = lane.get('lane_number')
-            house_id = houses[lane_num - 1]['_id'] if lane_num and lane_num <= len(houses) else None
-            core.db['swimming_heats'].update_one(
-                {'_id': lane['_id']},
-                {'$set': {'house_id': house_id}}
-            )
-        if lane.get('status') is None:
-            status = 'completed' if lane.get('time_total') is not None else 'pending'
-            core.db['swimming_heats'].update_one(
-                {'_id': lane['_id']},
-                {'$set': {'status': status}}
-            )
+        if lane.house_id is None:
+            lane_num = lane.lane_number
+            lane.house_id = houses[lane_num - 1]['_id'] if lane_num and lane_num <= len(houses) else None
+        if lane.status is None:
+            lane.status = 'completed' if lane.time_total is not None else 'pending'
+    core.db.session.commit()
 
 
 def _generate_swimming_finals(event_obj_id, qualifiers):
     for lane_num in range(1, 7):
         house_id = qualifiers[lane_num - 1]['house_id'] if lane_num <= len(qualifiers) else None
-        core.db['swimming_finals'].update_one(
-            {'event_id': event_obj_id, 'lane_number': lane_num},
-            {'$set': {
-                'event_id': event_obj_id,
-                'lane_number': lane_num,
-                'house_id': house_id,
-                'minutes': None,
-                'seconds': None,
-                'time_total': None,
-                'rank': None,
-                'status': 'pending'
-            }},
-            upsert=True
-        )
+        row = _get_or_create(core.SwimmingFinal, {'event_id': event_obj_id, 'lane_number': lane_num})
+        _apply_fields(row, {
+            'house_id': house_id,
+            'minutes': None,
+            'seconds': None,
+            'time_total': None,
+            'rank': None,
+            'status': 'pending'
+        })
+    core.db.session.commit()
 
 
 @core.app.route('/<key>/management/swimming/<string:event_id>/round1/', methods=['GET', 'POST'])
 @login_required
 def management_swimming_round1(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -825,7 +936,7 @@ def management_swimming_round1(key, event_id):
         flash('This page is only for Swimming events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    houses = list(core.houses_collection.find().sort('_id', 1))
+    houses = _all_houses(core.House.id)
     _ensure_swimming_heats(event_obj_id)
 
     if request.method == 'POST':
@@ -840,22 +951,23 @@ def management_swimming_round1(key, event_id):
                 flash(str(e), 'error')
                 return redirect(request.url)
 
-            core.db['swimming_heats'].update_one(
-                {'event_id': event_obj_id, 'lane_number': lane_num},
-                {'$set': {
-                    'house_id': house_id,
-                    'minutes': minutes,
-                    'seconds': seconds,
-                    'time_total': total,
-                    'status': status
-                }}
-            )
+            lane = core.SwimmingHeat.query.filter_by(event_id=event_obj_id, lane_number=lane_num).first()
+            if lane is None:
+                continue
+            lane.house_id = house_id
+            lane.minutes = minutes
+            lane.seconds = seconds
+            lane.time_total = total
+            lane.status = status
+        core.db.session.commit()
 
         flash('Round 1 updated!', 'success')
 
-    heats = list(core.db['swimming_heats'].find({'event_id': event_obj_id}).sort('lane_number', 1))
+    heats = _rows_to_dicts(
+        core.SwimmingHeat.query.filter_by(event_id=event_obj_id).order_by(core.SwimmingHeat.lane_number).all()
+    )
     for lane in heats:
-        house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
+        house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
@@ -865,7 +977,7 @@ def management_swimming_round1(key, event_id):
     qualifiers = []
     ranked = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])
     qualifiers = ranked[:6]
-    finals_count = core.db['swimming_finals'].count_documents({'event_id': event_obj_id})
+    finals_count = core.SwimmingFinal.query.filter_by(event_id=event_obj_id).count()
     if finals_count == 0 and len(qualifiers) >= 6:
         _generate_swimming_finals(event_obj_id, qualifiers)
 
@@ -880,13 +992,12 @@ def management_swimming_round1(key, event_id):
 @core.app.route('/<key>/management/swimming/<string:event_id>/finals/', methods=['GET', 'POST'])
 @login_required
 def management_swimming_finals(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -895,17 +1006,14 @@ def management_swimming_finals(key, event_id):
         flash('This page is only for Swimming events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    for lane in core.db['swimming_finals'].find({'event_id': event_obj_id, 'status': {'$exists': False}}):
-        status = 'completed' if lane.get('time_total') is not None else 'pending'
-        core.db['swimming_finals'].update_one(
-            {'_id': lane['_id']},
-            {'$set': {'status': status}}
-        )
+    for lane in core.SwimmingFinal.query.filter_by(event_id=event_obj_id).filter(core.SwimmingFinal.status.is_(None)).all():
+        lane.status = 'completed' if lane.time_total is not None else 'pending'
+    core.db.session.commit()
 
     if request.method == 'POST':
         for lane_num in range(1, 7):
-            lane = core.db['swimming_finals'].find_one({'event_id': event_obj_id, 'lane_number': lane_num})
-            if not lane or not lane.get('house_id'):
+            lane = core.SwimmingFinal.query.filter_by(event_id=event_obj_id, lane_number=lane_num).first()
+            if not lane or not lane.house_id:
                 continue
             minutes_raw = request.form.get(f'lane{lane_num}_min', '')
             seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
@@ -915,21 +1023,24 @@ def management_swimming_finals(key, event_id):
                 flash(str(e), 'error')
                 return redirect(request.url)
 
-            core.db['swimming_finals'].update_one(
-                {'event_id': event_obj_id, 'lane_number': lane_num},
-                {'$set': {'minutes': minutes, 'seconds': seconds, 'time_total': total, 'status': status}}
-            )
+            lane.minutes = minutes
+            lane.seconds = seconds
+            lane.time_total = total
+            lane.status = status
+        core.db.session.commit()
 
         flash('Finals updated!', 'success')
 
-    finals = list(core.db['swimming_finals'].find({'event_id': event_obj_id}).sort('lane_number', 1))
+    finals = _rows_to_dicts(
+        core.SwimmingFinal.query.filter_by(event_id=event_obj_id).order_by(core.SwimmingFinal.lane_number).all()
+    )
     if not finals:
         flash('Finals have not been generated yet. Complete round 1 first.', 'info')
         return redirect(url_for('management_swimming_round1', key=key, event_id=event_id))
 
     rankings = []
     for lane in finals:
-        house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
+        house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
@@ -941,10 +1052,10 @@ def management_swimming_finals(key, event_id):
     if finals and all((l.get('time_total') is not None or l.get('status') == 'dnf') for l in finals if l.get('house_id')):
         rankings.sort(key=lambda x: x['time_total'])
         for idx, lane in enumerate(rankings, start=1):
-            core.db['swimming_finals'].update_one(
-                {'_id': lane['_id']},
-                {'$set': {'rank': idx}}
-            )
+            row = core.db.session.get(core.SwimmingFinal, lane['_id'])
+            if row:
+                row.rank = idx
+        core.db.session.commit()
         if len(rankings) >= 3:
             _apply_house_winners(event_obj_id, rankings[0]['house_id'], rankings[1]['house_id'], rankings[2]['house_id'])
 
@@ -956,51 +1067,42 @@ def management_swimming_finals(key, event_id):
 
 # ============= Kayaking (House-Based) =============
 def _ensure_kayaking_results(event_obj_id):
-    houses = list(core.houses_collection.find().sort('_id', 1))
-    existing = list(core.db['kayaking_results'].find({'event_id': event_obj_id}).sort('lane_number', 1))
+    houses = _all_houses(core.House.id)
+    existing = core.KayakingResult.query.filter_by(event_id=event_obj_id).order_by(core.KayakingResult.lane_number).all()
     if not existing:
-        docs = []
         for lane_num in range(1, 13):
             house_id = houses[lane_num - 1]['_id'] if lane_num <= len(houses) else None
-            docs.append({
-                'event_id': event_obj_id,
-                'lane_number': lane_num,
-                'house_id': house_id,
-                'minutes': None,
-                'seconds': None,
-                'time_total': None,
-                'rank': None,
-                'status': 'pending'
-            })
-        core.db['kayaking_results'].insert_many(docs)
+            core.db.session.add(core.KayakingResult(
+                event_id=event_obj_id,
+                lane_number=lane_num,
+                house_id=house_id,
+                minutes=None,
+                seconds=None,
+                time_total=None,
+                rank=None,
+                status='pending'
+            ))
+        core.db.session.commit()
         return
 
     for lane in existing:
-        if lane.get('house_id') is None:
-            lane_num = lane.get('lane_number')
-            house_id = houses[lane_num - 1]['_id'] if lane_num and lane_num <= len(houses) else None
-            core.db['kayaking_results'].update_one(
-                {'_id': lane['_id']},
-                {'$set': {'house_id': house_id}}
-            )
-        if lane.get('status') is None:
-            status = 'completed' if lane.get('time_total') is not None else 'pending'
-            core.db['kayaking_results'].update_one(
-                {'_id': lane['_id']},
-                {'$set': {'status': status}}
-            )
+        if lane.house_id is None:
+            lane_num = lane.lane_number
+            lane.house_id = houses[lane_num - 1]['_id'] if lane_num and lane_num <= len(houses) else None
+        if lane.status is None:
+            lane.status = 'completed' if lane.time_total is not None else 'pending'
+    core.db.session.commit()
 
 
 @core.app.route('/<key>/management/kayaking/<string:event_id>/results/', methods=['GET', 'POST'])
 @login_required
 def management_kayaking_results(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -1009,7 +1111,7 @@ def management_kayaking_results(key, event_id):
         flash('This page is only for Kayaking events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    houses = list(core.houses_collection.find().sort('_id', 1))
+    houses = _all_houses(core.House.id)
     _ensure_kayaking_results(event_obj_id)
 
     if request.method == 'POST':
@@ -1034,23 +1136,24 @@ def management_kayaking_results(key, event_id):
                     return redirect(request.url)
                 status = 'completed'
 
-            core.db['kayaking_results'].update_one(
-                {'event_id': event_obj_id, 'lane_number': lane_num},
-                {'$set': {
-                    'house_id': house_id,
-                    'minutes': minutes,
-                    'seconds': seconds,
-                    'time_total': total,
-                    'status': status
-                }}
-            )
+            lane = core.KayakingResult.query.filter_by(event_id=event_obj_id, lane_number=lane_num).first()
+            if lane is None:
+                continue
+            lane.house_id = house_id
+            lane.minutes = minutes
+            lane.seconds = seconds
+            lane.time_total = total
+            lane.status = status
+        core.db.session.commit()
 
         flash('Kayaking results updated!', 'success')
 
-    results = list(core.db['kayaking_results'].find({'event_id': event_obj_id}).sort('lane_number', 1))
+    results = _rows_to_dicts(
+        core.KayakingResult.query.filter_by(event_id=event_obj_id).order_by(core.KayakingResult.lane_number).all()
+    )
     rankings = []
     for lane in results:
-        house = core.houses_collection.find_one({'_id': lane.get('house_id')}) if lane.get('house_id') else None
+        house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
@@ -1061,15 +1164,13 @@ def management_kayaking_results(key, event_id):
 
     if rankings:
         rankings.sort(key=lambda x: x['time_total'])
-        core.db['kayaking_results'].update_many(
-            {'event_id': event_obj_id},
-            {'$set': {'rank': None}}
-        )
+        for row in core.KayakingResult.query.filter_by(event_id=event_obj_id).all():
+            row.rank = None
         for idx, lane in enumerate(rankings, start=1):
-            core.db['kayaking_results'].update_one(
-                {'_id': lane['_id']},
-                {'$set': {'rank': idx}}
-            )
+            row = core.db.session.get(core.KayakingResult, lane['_id'])
+            if row:
+                row.rank = idx
+        core.db.session.commit()
         if len(rankings) >= 3:
             _apply_house_winners(event_obj_id, rankings[0]['house_id'], rankings[1]['house_id'], rankings[2]['house_id'])
 
@@ -1081,7 +1182,9 @@ def management_kayaking_results(key, event_id):
 
 # ============= Football (House-Based) =============
 def _generate_football_round2(event_obj_id):
-    round1 = list(core.db['football_round1_matches'].find({'event_id': event_obj_id}).sort('match_number', 1))
+    round1 = _rows_to_dicts(
+        core.FootballRound1Match.query.filter_by(event_id=event_obj_id).order_by(core.FootballRound1Match.match_number).all()
+    )
     matches = []
     for m in round1:
         winner_team = m.get('winner_team')
@@ -1104,8 +1207,12 @@ def _generate_football_round2(event_obj_id):
             'winner_id': None,
             'status': 'scheduled'
         })
-    if matches and core.db['football_round2_matches'].count_documents({'event_id': event_obj_id}) == 0:
-        core.db['football_round2_matches'].insert_many(matches)
+    if matches and core.FootballRound2Match.query.filter_by(event_id=event_obj_id).count() == 0:
+        for data in matches:
+            row = core.FootballRound2Match()
+            _apply_fields(row, data)
+            core.db.session.add(row)
+        core.db.session.commit()
         return True
     return False
 
@@ -1113,10 +1220,12 @@ def _generate_football_round2(event_obj_id):
 def _generate_football_round3(event_obj_id, winners):
     if len(winners) != 3:
         return False
+    if core.FootballRound3Match.query.filter_by(event_id=event_obj_id).count() != 0:
+        return False
     pairs = [(0, 1), (0, 2), (1, 2)]
-    matches = []
     for idx, (a, b) in enumerate(pairs, start=1):
-        matches.append({
+        row = core.FootballRound3Match()
+        _apply_fields(row, {
             'event_id': event_obj_id,
             'round': 3,
             'match_number': idx,
@@ -1127,10 +1236,9 @@ def _generate_football_round3(event_obj_id, winners):
             'winner_id': None,
             'status': 'scheduled'
         })
-    if core.db['football_round3_matches'].count_documents({'event_id': event_obj_id}) == 0:
-        core.db['football_round3_matches'].insert_many(matches)
-        return True
-    return False
+        core.db.session.add(row)
+    core.db.session.commit()
+    return True
 
 
 def _football_standings(round3_matches):
@@ -1159,7 +1267,7 @@ def _football_standings(round3_matches):
 
     ranked = list(standings.values())
     for row in ranked:
-        house = core.houses_collection.find_one({'_id': row['house_id']})
+        house = _house_by_id(row['house_id'])
         row['house_name'] = house['name'] if house else row['house_id']
     ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     return ranked
@@ -1168,13 +1276,12 @@ def _football_standings(round3_matches):
 @core.app.route('/<key>/management/football/<string:event_id>/round1/', methods=['GET', 'POST'])
 @login_required
 def management_football_round1(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -1183,8 +1290,10 @@ def management_football_round1(key, event_id):
         flash('This page is only for Football events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    houses = list(core.houses_collection.find().sort('_id', 1))
-    matches = list(core.db['football_round1_matches'].find({'event_id': event_obj_id}).sort('match_number', 1))
+    houses = _all_houses(core.House.id)
+    matches = _rows_to_dicts(
+        core.FootballRound1Match.query.filter_by(event_id=event_obj_id).order_by(core.FootballRound1Match.match_number).all()
+    )
 
     if request.method == 'POST':
         if not matches:
@@ -1214,7 +1323,11 @@ def management_football_round1(key, event_id):
             if len(set(used)) != len(used):
                 flash('Each house can only be used once in Round 1 combinations.', 'error')
                 return redirect(request.url)
-            core.db['football_round1_matches'].insert_many(created)
+            for data in created:
+                row = core.FootballRound1Match()
+                _apply_fields(row, data)
+                core.db.session.add(row)
+            core.db.session.commit()
             flash('Round 1 combinations saved!', 'success')
             return redirect(url_for('management_football_round1', key=key, event_id=event_id))
 
@@ -1230,12 +1343,15 @@ def management_football_round1(key, event_id):
                 flash('Scores cannot be tied.', 'error')
                 return redirect(request.url)
             winner_team = 1 if s1 > s2 else 2
-            core.db['football_round1_matches'].update_one(
-                {'_id': ObjectId(match_id)},
-                {'$set': {'score1': s1, 'score2': s2, 'winner_team': winner_team, 'status': 'completed'}}
-            )
+            row = core.db.session.get(core.FootballRound1Match, int(match_id))
+            if row is None:
+                continue
+            row.score1 = s1
+            row.score2 = s2
+            _apply_fields(row, {'winner_team': winner_team, 'status': 'completed'})
+        core.db.session.commit()
 
-        matches = list(core.db['football_round1_matches'].find({'event_id': event_obj_id}))
+        matches = _rows_to_dicts(core.FootballRound1Match.query.filter_by(event_id=event_obj_id).all())
         if all(m.get('winner_team') in [1, 2] for m in matches):
             _generate_football_round2(event_obj_id)
             flash('Round 1 completed! Round 2 generated.', 'success')
@@ -1248,10 +1364,10 @@ def management_football_round1(key, event_id):
         m['team1_names'] = []
         m['team2_names'] = []
         for hid in m.get('team1_houses', []):
-            house = core.houses_collection.find_one({'_id': hid}) if hid else None
+            house = _house_by_id(hid) if hid else None
             m['team1_names'].append(house['name'] if house else 'N/A')
         for hid in m.get('team2_houses', []):
-            house = core.houses_collection.find_one({'_id': hid}) if hid else None
+            house = _house_by_id(hid) if hid else None
             m['team2_names'].append(house['name'] if house else 'N/A')
 
     return render_template('management_football_round1.html',
@@ -1264,13 +1380,12 @@ def management_football_round1(key, event_id):
 @core.app.route('/<key>/management/football/<string:event_id>/round2/', methods=['GET', 'POST'])
 @login_required
 def management_football_round2(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -1279,7 +1394,9 @@ def management_football_round2(key, event_id):
         flash('This page is only for Football events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    matches = list(core.db['football_round2_matches'].find({'event_id': event_obj_id}).sort('match_number', 1))
+    matches = _rows_to_dicts(
+        core.FootballRound2Match.query.filter_by(event_id=event_obj_id).order_by(core.FootballRound2Match.match_number).all()
+    )
 
     if request.method == 'POST':
         for m in matches:
@@ -1294,12 +1411,16 @@ def management_football_round2(key, event_id):
                 flash('Scores cannot be tied.', 'error')
                 return redirect(request.url)
             winner_id = m['house1_id'] if s1 > s2 else m['house2_id']
-            core.db['football_round2_matches'].update_one(
-                {'_id': ObjectId(match_id)},
-                {'$set': {'score1': s1, 'score2': s2, 'winner_id': winner_id, 'status': 'completed'}}
-            )
+            row = core.db.session.get(core.FootballRound2Match, int(match_id))
+            if row is None:
+                continue
+            row.score1 = s1
+            row.score2 = s2
+            row.winner_id = winner_id
+            row.status = 'completed'
+        core.db.session.commit()
 
-        matches = list(core.db['football_round2_matches'].find({'event_id': event_obj_id}))
+        matches = _rows_to_dicts(core.FootballRound2Match.query.filter_by(event_id=event_obj_id).all())
         winners = [m.get('winner_id') for m in matches if m.get('winner_id')]
         if len(winners) == 3 and _generate_football_round3(event_obj_id, winners):
             flash('Round 2 completed! Round 3 generated.', 'success')
@@ -1309,8 +1430,8 @@ def management_football_round2(key, event_id):
         return redirect(url_for('management_football_round2', key=key, event_id=event_id))
 
     for m in matches:
-        h1 = core.houses_collection.find_one({'_id': m.get('house1_id')}) if m.get('house1_id') else None
-        h2 = core.houses_collection.find_one({'_id': m.get('house2_id')}) if m.get('house2_id') else None
+        h1 = _house_by_id(m.get('house1_id')) if m.get('house1_id') else None
+        h2 = _house_by_id(m.get('house2_id')) if m.get('house2_id') else None
         m['house1_name'] = h1['name'] if h1 else 'N/A'
         m['house2_name'] = h2['name'] if h2 else 'N/A'
 
@@ -1323,13 +1444,12 @@ def management_football_round2(key, event_id):
 @core.app.route('/<key>/management/football/<string:event_id>/round3/', methods=['GET', 'POST'])
 @login_required
 def management_football_round3(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -1338,7 +1458,9 @@ def management_football_round3(key, event_id):
         flash('This page is only for Football events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    matches = list(core.db['football_round3_matches'].find({'event_id': event_obj_id}).sort('match_number', 1))
+    matches = _rows_to_dicts(
+        core.FootballRound3Match.query.filter_by(event_id=event_obj_id).order_by(core.FootballRound3Match.match_number).all()
+    )
 
     if request.method == 'POST':
         for m in matches:
@@ -1354,12 +1476,16 @@ def management_football_round3(key, event_id):
                 winner_id = m['house1_id']
             elif s2 > s1:
                 winner_id = m['house2_id']
-            core.db['football_round3_matches'].update_one(
-                {'_id': ObjectId(match_id)},
-                {'$set': {'score1': s1, 'score2': s2, 'winner_id': winner_id, 'status': 'completed'}}
-            )
+            row = core.db.session.get(core.FootballRound3Match, int(match_id))
+            if row is None:
+                continue
+            row.score1 = s1
+            row.score2 = s2
+            row.winner_id = winner_id
+            row.status = 'completed'
+        core.db.session.commit()
 
-        matches = list(core.db['football_round3_matches'].find({'event_id': event_obj_id}))
+        matches = _rows_to_dicts(core.FootballRound3Match.query.filter_by(event_id=event_obj_id).all())
         standings = _football_standings(matches)
         if len(standings) >= 3 and all(m.get('score1') is not None for m in matches):
             _apply_house_winners(event_obj_id, standings[0]['house_id'], standings[1]['house_id'], standings[2]['house_id'])
@@ -1369,8 +1495,8 @@ def management_football_round3(key, event_id):
         return redirect(url_for('management_football_round3', key=key, event_id=event_id))
 
     for m in matches:
-        h1 = core.houses_collection.find_one({'_id': m.get('house1_id')}) if m.get('house1_id') else None
-        h2 = core.houses_collection.find_one({'_id': m.get('house2_id')}) if m.get('house2_id') else None
+        h1 = _house_by_id(m.get('house1_id')) if m.get('house1_id') else None
+        h2 = _house_by_id(m.get('house2_id')) if m.get('house2_id') else None
         m['house1_name'] = h1['name'] if h1 else 'N/A'
         m['house2_name'] = h2['name'] if h2 else 'N/A'
 
@@ -1386,10 +1512,8 @@ def management_football_round3(key, event_id):
 @core.app.route('/<key>/management/matches/edit/<string:event_id>/', methods=['GET', 'POST'])
 @login_required
 def edit_match(key, event_id):
-    try:
-        event = core.events_collection.find_one({'_id': ObjectId(event_id)})
-    except:
-        event = None
+    event_obj_id = _parse_event_id(event_id)
+    event = _event_by_id(event_id) if event_obj_id is not None else None
 
     if not event:
         flash('Match not found!', 'error')
@@ -1402,57 +1526,58 @@ def edit_match(key, event_id):
             third_id = event.get('manual_3rd_player_id')
 
             if first_id or second_id or third_id:
-                category = event.get('category', 'Individual')
                 for pid, pos in [(first_id, '1st'), (second_id, '2nd'), (third_id, '3rd')]:
                     if pid:
-                        player = core.players_collection.find_one({'_id': pid})
+                        player = _player_by_id(pid)
                         if player:
                             points = calculate_event_points(event, pos, player['house_id1'])
-                            core.houses_collection.update_one(
-                                {'_id': player['house_id1']},
-                                {'$inc': {'points': -points}}
-                            )
+                            _add_house_points(player['house_id1'], -points)
 
-            event_obj_id = ObjectId(event_id)
-            core.events_collection.delete_one({'_id': event_obj_id})
+            event_model = core.db.session.get(core.Event, event_obj_id)
+            related_models = [
+                core.MixedTeam, core.MixedFinal, core.GeneralMatch,
+                core.ArcheryDartsQualifying, core.ArcheryDartsFinal,
+                core.TrackFieldHeat, core.TrackFieldFinal, core.TrackFieldLongJump,
+                core.SwimmingHeat, core.SwimmingFinal, core.KayakingResult,
+                core.EatingRound, core.FootballRound1Match, core.FootballRound2Match,
+                core.FootballRound3Match
+            ]
+            for model in related_models:
+                model.query.filter_by(event_id=event_obj_id).delete()
 
-            for col in ['mixed_teams', 'mixed_finals', 'general_matches', 'archery_darts_qualifying', 'archery_darts_finals', 'track_field_heats', 'track_field_finals', 'track_field_long_jump', 'swimming_heats', 'swimming_finals', 'kayaking_results', 'eating_rounds', 'football_round1_matches', 'football_round2_matches', 'football_round3_matches']:
-                core.db[col].delete_many({'event_id': event_obj_id})
+            if event_model:
+                core.db.session.delete(event_model)
+            core.db.session.commit()
 
             flash('Event deleted successfully!', 'success')
             return redirect(url_for('management_events_list', key=key))
 
         name = request.form.get('name', '').strip()
-        start_time = request.form.get('start_time', '').strip().replace('T', ' ')
-        end_time = request.form.get('end_time', '').strip().replace('T', ' ')
+        start_time_raw = request.form.get('start_time', '').strip()
+        end_time_raw = request.form.get('end_time', '').strip()
         status = request.form.get('status')
         category = request.form.get('category')
         location = request.form.get('location', 'TBD').strip()
 
-        if not all([name, start_time, end_time, status, category]):
+        if not all([name, start_time_raw, end_time_raw, status, category]):
             flash('Please fill in all required fields', 'error')
             return redirect(request.url)
 
-        update_data = {
-            'name': name,
-            'start_time': start_time,
-            'end_time': end_time,
-            'status': int(status),
-            'category': category,
-            'location': location
-        }
-
-        core.events_collection.update_one(
-            {'_id': ObjectId(event_id)},
-            {'$set': update_data}
-        )
+        event_model = core.db.session.get(core.Event, event_obj_id)
+        event_model.name = name
+        event_model.start_time = _parse_form_datetime(start_time_raw)
+        event_model.end_time = _parse_form_datetime(end_time_raw)
+        event_model.status = int(status)
+        event_model.category = category
+        event_model.location = location
+        core.db.session.commit()
         flash('Match updated successfully!', 'success')
         return redirect(url_for('management_events_list', key=key))
 
     if event.get('start_time'):
-        event['start_time_display'] = event['start_time'].replace(' ', 'T')
+        event['start_time_display'] = _format_form_datetime(event['start_time'])
     if event.get('end_time'):
-        event['end_time_display'] = event['end_time'].replace(' ', 'T')
+        event['end_time_display'] = _format_form_datetime(event['end_time'])
 
     return render_template('edit_match.html', event=event, key=key)
 
@@ -1461,22 +1586,29 @@ def edit_match(key, event_id):
 @core.app.route('/<key>/management/fix-event-type/<string:event_id>/')
 @login_required
 def fix_event_type(key, event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        flash('Error: invalid event ID', 'error')
+        return redirect(url_for('management_events_list', key=key))
     try:
-        event_obj_id = ObjectId(event_id)
-        result = core.events_collection.update_one(
-            {'_id': event_obj_id},
-            {
-                '$set': {
-                    'event_type': 'archery_darts',
-                    'archery_darts_type': 'archery',
-                    'name': 'Archery & Darts (Archery)'
-                }
-            }
+        event = core.db.session.get(core.Event, event_obj_id)
+        if event is None:
+            flash('Event not found', 'error')
+            return redirect(url_for('management_events_list', key=key))
+        changed = (
+            event.event_type != 'archery_darts'
+            or event.archery_darts_type != 'archery'
+            or event.name != 'Archery & Darts (Archery)'
         )
-        flash('✅ Event fixed to Archery & Darts (Archery)!' if result.modified_count > 0 else 'No changes needed',
-              'success' if result.modified_count > 0 else 'info')
+        event.event_type = 'archery_darts'
+        event.archery_darts_type = 'archery'
+        event.name = 'Archery & Darts (Archery)'
+        core.db.session.commit()
+        flash('✅ Event fixed to Archery & Darts (Archery)!' if changed else 'No changes needed',
+              'success' if changed else 'info')
         return redirect(url_for('management_events_list', key=key))
     except Exception as e:
+        core.db.session.rollback()
         flash(f'Error: {str(e)}', 'error')
         return redirect(url_for('management_events_list', key=key))
 
@@ -1484,13 +1616,12 @@ def fix_event_type(key, event_id):
 @core.app.route('/<key>/management/matches/all/<string:event_id>/win/', methods=['GET', 'POST'])
 @login_required
 def management_save_winner(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid match ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -1508,43 +1639,33 @@ def management_save_winner(key, event_id):
             flash('Please fill in all three places', 'error')
             return redirect(request.url)
 
-        p1 = core.players_collection.find_one({'name': first})
-        p2 = core.players_collection.find_one({'name': second})
-        p3 = core.players_collection.find_one({'name': third})
+        p1 = _player_by_name(first)
+        p2 = _player_by_name(second)
+        p3 = _player_by_name(third)
 
         if p1 and p2 and p3:
             old_ids = [event.get('manual_1st_player_id'),
                       event.get('manual_2nd_player_id'),
                       event.get('manual_3rd_player_id')]
-            category = event.get('category', 'Individual')
 
             for old_id, pos in zip(old_ids, ['1st', '2nd', '3rd']):
                 if old_id:
-                    old = core.players_collection.find_one({'_id': old_id})
+                    old = _player_by_id(old_id)
                     if old:
                         points = calculate_event_points(event, pos, old['house_id1'])
-                        core.houses_collection.update_one(
-                            {'_id': old['house_id1']},
-                            {'$inc': {'points': -points}}
-                        )
+                        _add_house_points(old['house_id1'], -points)
 
-            core.events_collection.update_one(
-                {'_id': event_obj_id},
-                {'$set': {
-                    'manual_1st_player_id': p1['_id'],
-                    'manual_2nd_player_id': p2['_id'],
-                    'manual_3rd_player_id': p3['_id'],
-                    'status': 2
-                }}
-            )
+            event_model = core.db.session.get(core.Event, event_obj_id)
+            event_model.manual_1st_player_id = p1['_id']
+            event_model.manual_2nd_player_id = p2['_id']
+            event_model.manual_3rd_player_id = p3['_id']
+            event_model.status = 2
 
             for player, pos in [(p1, '1st'), (p2, '2nd'), (p3, '3rd')]:
                 points = calculate_event_points(event, pos, player['house_id1'])
-                core.houses_collection.update_one(
-                    {'_id': player['house_id1']},
-                    {'$inc': {'points': points}}
-                )
+                _add_house_points(player['house_id1'], points)
 
+            core.db.session.commit()
             flash('Winners updated!', 'success')
         else:
             missing = []
@@ -1569,14 +1690,14 @@ def house_rankings(key):
         except:
             points = 0
 
-        core.houses_collection.update_one(
-            {'_id': house_id},
-            {'$set': {'participation_points': points}}
-        )
+        house = core.db.session.get(core.House, house_id)
+        if house:
+            house.participation_points = points
+            core.db.session.commit()
         flash('Participation points updated!', 'success')
         return redirect(url_for('house_rankings', key=key))
 
-    houses = list(core.houses_collection.find().sort('_id', 1))
+    houses = _all_houses(core.House.id)
     today = datetime.now().strftime('%Y-%m-%d')
     day3 = core.EVENT_DATES['day3']
     third_day_released = is_third_day_released()
@@ -1626,11 +1747,13 @@ def management_release_time(key):
     if request.method == 'POST':
         new_time = request.form['release_time'].replace('T', ' ') + ':00'
         core.RELEASE_TIME = datetime.strptime(new_time, '%Y-%m-%d %H:%M:%S')
-        core.db['settings'].update_one(
-            {'_id': 'release_time'},
-            {'$set': {'value': new_time}},
-            upsert=True
-        )
+        setting = core.db.session.get(core.Setting, 'release_time')
+        if setting is None:
+            setting = core.Setting(key='release_time', value=new_time)
+            core.db.session.add(setting)
+        else:
+            setting.value = new_time
+        core.db.session.commit()
         flash(f'Release time updated!', 'success')
         return redirect(url_for('management_release_time', key=key))
 
@@ -1643,17 +1766,17 @@ def management_release_time(key):
 
 # ============= House-Based Winners Helper =============
 def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_house_id):
-    event = core.events_collection.find_one({'_id': event_obj_id})
-    if not event:
+    event_model = core.db.session.get(core.Event, event_obj_id)
+    if not event_model:
         return False
+    event = _model_to_dict(event_model)
 
     house_to_player = {}
     for house_id in [first_house_id, second_house_id, third_house_id]:
         if not house_id:
             house_to_player[house_id] = None
             continue
-        player = core.players_collection.find_one({'house_id1': house_id})
-        house_to_player[house_id] = player
+        house_to_player[house_id] = _player_by_house(house_id)
 
     p1 = house_to_player.get(first_house_id)
     p2 = house_to_player.get(second_house_id)
@@ -1667,48 +1790,36 @@ def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_ho
         event.get('manual_2nd_player_id'),
         event.get('manual_3rd_player_id')
     ]
-    category = event.get('category', 'Individual')
 
     for old_id, pos in zip(old_ids, ['1st', '2nd', '3rd']):
         if old_id:
-            old = core.players_collection.find_one({'_id': old_id})
+            old = _player_by_id(old_id)
             if old:
                 points = calculate_event_points(event, pos, old['house_id1'])
-                core.houses_collection.update_one(
-                    {'_id': old['house_id1']},
-                    {'$inc': {'points': -points}}
-                )
+                _add_house_points(old['house_id1'], -points)
 
-    core.events_collection.update_one(
-        {'_id': event_obj_id},
-        {'$set': {
-            'manual_1st_player_id': p1['_id'],
-            'manual_2nd_player_id': p2['_id'],
-            'manual_3rd_player_id': p3['_id'],
-            'status': 2
-        }}
-    )
+    event_model.manual_1st_player_id = p1['_id']
+    event_model.manual_2nd_player_id = p2['_id']
+    event_model.manual_3rd_player_id = p3['_id']
+    event_model.status = 2
 
     for player, pos in [(p1, '1st'), (p2, '2nd'), (p3, '3rd')]:
         points = calculate_event_points(event, pos, player['house_id1'])
-        core.houses_collection.update_one(
-            {'_id': player['house_id1']},
-            {'$inc': {'points': points}}
-        )
+        _add_house_points(player['house_id1'], points)
 
+    core.db.session.commit()
     return True
 
 
 @core.app.route('/<key>/management/archery-darts/<string:event_id>/qualifying/', methods=['GET', 'POST'])
 @login_required
 def management_archery_darts_qualifying(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -1717,7 +1828,7 @@ def management_archery_darts_qualifying(key, event_id):
         flash('This page is only for Archery & Darts events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    houses = list(core.houses_collection.find().sort('name', 1))
+    houses = _all_houses(core.House.name)
 
     if request.method == 'POST':
         for house in houses:
@@ -1725,53 +1836,49 @@ def management_archery_darts_qualifying(key, event_id):
             score_raw = request.form.get(score_key, '')
             if score_raw.strip() == '':
                 continue
+            row = _get_or_create(core.ArcheryDartsQualifying, {'event_id': event_obj_id, 'house_id': house['_id']})
             if _is_na(score_raw):
-                core.db['archery_darts_qualifying'].update_one(
-                    {'event_id': event_obj_id, 'house_id': house['_id']},
-                    {'$set': {
-                        'score': None,
-                        'status': 'dnf',
-                        'qualified': False,
-                        'rank': None,
-                        'house_name': house['name']
-                    }},
-                    upsert=True
-                )
+                _apply_fields(row, {
+                    'score': None,
+                    'status': 'dnf',
+                    'qualified': False,
+                    'rank': None,
+                    'house_name': house['name']
+                })
                 continue
             score = int(score_raw)
-            core.db['archery_darts_qualifying'].update_one(
-                {'event_id': event_obj_id, 'house_id': house['_id']},
-                {'$set': {
-                    'score': score,
-                    'status': 'completed',
-                    'house_name': house['name']
-                }},
-                upsert=True
-            )
+            _apply_fields(row, {
+                'score': score,
+                'status': 'completed',
+                'house_name': house['name']
+            })
+        core.db.session.flush()
 
-        qualifiers = list(core.db['archery_darts_qualifying'].find({
-            'event_id': event_obj_id,
-            'score': {'$ne': None},
-            'status': {'$ne': 'dnf'}
-        }))
+        qualifiers = _rows_to_dicts(core.ArcheryDartsQualifying.query.filter(
+            core.ArcheryDartsQualifying.event_id == event_obj_id,
+            core.ArcheryDartsQualifying.score.isnot(None),
+            core.ArcheryDartsQualifying.status != 'dnf'
+        ).all())
         qualifiers.sort(key=lambda x: x['score'], reverse=True)
 
         # Reset ranks/qualification, then apply top 4
-        core.db['archery_darts_qualifying'].update_many(
-            {'event_id': event_obj_id},
-            {'$set': {'rank': None, 'qualified': False}}
-        )
+        for q in core.ArcheryDartsQualifying.query.filter_by(event_id=event_obj_id).all():
+            q.rank = None
+            _apply_fields(q, {'qualified': False})
         for idx, q in enumerate(qualifiers):
-            core.db['archery_darts_qualifying'].update_one(
-                {'_id': q['_id']},
-                {'$set': {'rank': idx + 1, 'qualified': idx < 4}}
-            )
+            row = core.db.session.get(core.ArcheryDartsQualifying, q['_id'])
+            if row:
+                row.rank = idx + 1
+                _apply_fields(row, {'qualified': idx < 4})
+        core.db.session.commit()
 
         if len(qualifiers) >= 4:
             top4 = qualifiers[:4]
+            # match_number 是 NOT NULL 字段，必须显式赋值；顺序与 round 一一对应
             finals_matches = [
                 {
                     'event_id': event_obj_id,
+                    'match_number': 1,
                     'round': 'semi1',
                     'house1_id': top4[0]['house_id'],
                     'house1_name': top4[0]['house_name'],
@@ -1784,6 +1891,7 @@ def management_archery_darts_qualifying(key, event_id):
                 },
                 {
                     'event_id': event_obj_id,
+                    'match_number': 2,
                     'round': 'semi2',
                     'house1_id': top4[1]['house_id'],
                     'house1_name': top4[1]['house_name'],
@@ -1796,6 +1904,7 @@ def management_archery_darts_qualifying(key, event_id):
                 },
                 {
                     'event_id': event_obj_id,
+                    'match_number': 3,
                     'round': 'bronze',
                     'house1_id': None,
                     'house1_name': 'TBD',
@@ -1808,6 +1917,7 @@ def management_archery_darts_qualifying(key, event_id):
                 },
                 {
                     'event_id': event_obj_id,
+                    'match_number': 4,
                     'round': 'gold',
                     'house1_id': None,
                     'house1_name': 'TBD',
@@ -1819,13 +1929,17 @@ def management_archery_darts_qualifying(key, event_id):
                     'status': 'scheduled'
                 }
             ]
-            core.db['archery_darts_finals'].delete_many({'event_id': event_obj_id})
-            core.db['archery_darts_finals'].insert_many(finals_matches)
+            core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id).delete()
+            for data in finals_matches:
+                row = core.ArcheryDartsFinal()
+                _apply_fields(row, data)
+                core.db.session.add(row)
+            core.db.session.commit()
 
         flash('Qualifying scores recorded!', 'success')
         return redirect(url_for('management_archery_darts_finals', key=key, event_id=event_id))
 
-    scores = list(core.db['archery_darts_qualifying'].find({'event_id': event_obj_id}))
+    scores = _rows_to_dicts(core.ArcheryDartsQualifying.query.filter_by(event_id=event_obj_id).all())
     scores_map = {s['house_id']: s for s in scores}
     scores_list = []
     for s in scores:
@@ -1843,13 +1957,12 @@ def management_archery_darts_qualifying(key, event_id):
 @core.app.route('/<key>/management/archery-darts/<string:event_id>/finals/', methods=['GET', 'POST'])
 @login_required
 def management_archery_darts_finals(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -1863,7 +1976,7 @@ def management_archery_darts_finals(key, event_id):
         score1 = int(request.form.get('score1', 0))
         score2 = int(request.form.get('score2', 0))
 
-        match = core.db['archery_darts_finals'].find_one({'_id': ObjectId(match_id)})
+        match = core.db.session.get(core.ArcheryDartsFinal, int(match_id)) if match_id else None
         if match:
             if event.get('archery_darts_type') == 'darts':
                 if score1 < 0 or score2 < 0 or score1 > 301 or score2 > 301:
@@ -1881,79 +1994,62 @@ def management_archery_darts_finals(key, event_id):
                     return redirect(request.url)
 
             if event.get('archery_darts_type') == 'darts':
-                winner_id = match['house1_id'] if score1 == 0 else match['house2_id']
+                winner_id = match.house1_id if score1 == 0 else match.house2_id
             else:
-                winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
+                winner_id = match.house1_id if score1 > score2 else match.house2_id
 
-            core.db['archery_darts_finals'].update_one(
-                {'_id': ObjectId(match_id)},
-                {'$set': {
-                    'score1': score1,
-                    'score2': score2,
-                    'winner_id': winner_id,
-                    'status': 'completed'
-                }}
-            )
+            match.score1 = score1
+            match.score2 = score2
+            match.winner_id = winner_id
+            match.status = 'completed'
 
-            if match['round'] in ['semi1', 'semi2']:
-                winner_name = match['house1_name'] if winner_id == match['house1_id'] else match['house2_name']
-                loser_id = match['house2_id'] if winner_id == match['house1_id'] else match['house1_id']
-                loser_name = match['house2_name'] if winner_id == match['house1_id'] else match['house1_name']
+            if match.round in ['semi1', 'semi2']:
+                winner_name = match.house1_name if winner_id == match.house1_id else match.house2_name
+                loser_id = match.house2_id if winner_id == match.house1_id else match.house1_id
+                loser_name = match.house2_name if winner_id == match.house1_id else match.house1_name
 
-                if match['round'] == 'semi1':
-                    core.db['archery_darts_finals'].update_one(
-                        {'event_id': event_obj_id, 'round': 'gold'},
-                        {'$set': {
-                            'house1_id': winner_id,
-                            'house1_name': winner_name,
-                            'status': 'scheduled'
-                        }}
-                    )
-                    core.db['archery_darts_finals'].update_one(
-                        {'event_id': event_obj_id, 'round': 'bronze'},
-                        {'$set': {
-                            'house1_id': loser_id,
-                            'house1_name': loser_name,
-                            'status': 'scheduled'
-                        }}
-                    )
+                gold = core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id, round='gold').first()
+                bronze = core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id, round='bronze').first()
+                if match.round == 'semi1':
+                    if gold:
+                        gold.house1_id = winner_id
+                        gold.house1_name = winner_name
+                        gold.status = 'scheduled'
+                    if bronze:
+                        bronze.house1_id = loser_id
+                        bronze.house1_name = loser_name
+                        bronze.status = 'scheduled'
                 else:
-                    core.db['archery_darts_finals'].update_one(
-                        {'event_id': event_obj_id, 'round': 'gold'},
-                        {'$set': {
-                            'house2_id': winner_id,
-                            'house2_name': winner_name,
-                            'status': 'scheduled'
-                        }}
-                    )
-                    core.db['archery_darts_finals'].update_one(
-                        {'event_id': event_obj_id, 'round': 'bronze'},
-                        {'$set': {
-                            'house2_id': loser_id,
-                            'house2_name': loser_name,
-                            'status': 'scheduled'
-                        }}
-                    )
+                    if gold:
+                        gold.house2_id = winner_id
+                        gold.house2_name = winner_name
+                        gold.status = 'scheduled'
+                    if bronze:
+                        bronze.house2_id = loser_id
+                        bronze.house2_name = loser_name
+                        bronze.status = 'scheduled'
+            core.db.session.commit()
 
-        gold = core.db['archery_darts_finals'].find_one({'event_id': event_obj_id, 'round': 'gold'})
-        bronze = core.db['archery_darts_finals'].find_one({'event_id': event_obj_id, 'round': 'bronze'})
+            gold = core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id, round='gold').first()
+            bronze = core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id, round='bronze').first()
 
-        if gold and bronze and gold.get('winner_id') and bronze.get('winner_id'):
-            first_house = gold['winner_id']
-            second_house = gold['house2_id'] if first_house == gold['house1_id'] else gold['house1_id']
-            third_house = bronze['winner_id']
-            success = _apply_house_winners(event_obj_id, first_house, second_house, third_house)
-            if not success:
-                flash('Finals complete, but failed to map houses to players for auto winners.', 'error')
+            if gold and bronze and gold.winner_id and bronze.winner_id:
+                first_house = gold.winner_id
+                second_house = gold.house2_id if first_house == gold.house1_id else gold.house1_id
+                third_house = bronze.winner_id
+                success = _apply_house_winners(event_obj_id, first_house, second_house, third_house)
+                if not success:
+                    flash('Finals complete, but failed to map houses to players for auto winners.', 'error')
 
         flash('Score updated successfully!', 'success')
         return redirect(url_for('management_archery_darts_finals', key=key, event_id=event_id))
 
-    finals = list(core.db['archery_darts_finals'].find({'event_id': event_obj_id}))
-    qualifiers = list(core.db['archery_darts_qualifying'].find({
-        'event_id': event_obj_id,
-        'qualified': True
-    }).sort('rank', 1))
+    finals = _rows_to_dicts(core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id).all())
+    qualifiers = [
+        q for q in _rows_to_dicts(core.ArcheryDartsQualifying.query.filter_by(event_id=event_obj_id).all())
+        if q.get('qualified')
+    ]
+    qualifiers.sort(key=lambda x: x.get('rank') or 999)
 
     return render_template('management_archery_darts_finals.html',
                          key=key,
@@ -1964,9 +2060,10 @@ def management_archery_darts_finals(key, event_id):
 
 # ============= General Bracket Events =============
 def _create_general_match(event_obj_id, round_num, match_number, house1_id, house2_id, house1_name, house2_name):
-    match = {
+    match = core.GeneralMatch()
+    _apply_fields(match, {
         'event_id': event_obj_id,
-        'round': round_num,
+        'round': str(round_num),
         'match_number': match_number,
         'house1_id': house1_id,
         'house2_id': house2_id,
@@ -1975,43 +2072,41 @@ def _create_general_match(event_obj_id, round_num, match_number, house1_id, hous
         'score1': 0,
         'score2': 0,
         'winner_id': None,
-        'status': 'scheduled',
-        'created_at': datetime.utcnow()
-    }
+        'status': 'scheduled'
+    })
 
     if house1_id and not house2_id:
-        match['winner_id'] = house1_id
-        match['status'] = 'completed'
+        match.winner_id = house1_id
+        match.status = 'completed'
     elif house2_id and not house1_id:
-        match['winner_id'] = house2_id
-        match['status'] = 'completed'
+        match.winner_id = house2_id
+        match.status = 'completed'
     elif not house1_id and not house2_id:
-        match['status'] = 'completed'
+        match.status = 'completed'
 
+    core.db.session.add(match)
     return match
 
 
 def _generate_general_round2(event_obj_id):
-    round1_matches = list(core.db['general_matches'].find({
-        'event_id': event_obj_id,
-        'round': 1
-    }).sort('match_number', 1))
+    round1_matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
+        event_id=event_obj_id, round='1'
+    ).order_by(core.GeneralMatch.match_number).all())
 
     winners = []
     for m in round1_matches:
         if m.get('winner_id'):
             winners.append(m['winner_id'])
 
-    core.db['general_matches'].delete_many({'event_id': event_obj_id, 'round': 2})
-    core.db['general_matches'].delete_many({'event_id': event_obj_id, 'round': 3})
+    core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='2').delete()
+    core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').delete()
 
-    matches = []
     for i in range(0, len(winners), 2):
         house1_id = winners[i]
         house2_id = winners[i + 1] if i + 1 < len(winners) else None
-        house1 = core.houses_collection.find_one({'_id': house1_id}) if house1_id else None
-        house2 = core.houses_collection.find_one({'_id': house2_id}) if house2_id else None
-        match = _create_general_match(
+        house1 = _house_by_id(house1_id) if house1_id else None
+        house2 = _house_by_id(house2_id) if house2_id else None
+        _create_general_match(
             event_obj_id,
             2,
             i // 2 + 1,
@@ -2020,17 +2115,14 @@ def _generate_general_round2(event_obj_id):
             house1['name'] if house1 else 'N/A',
             house2['name'] if house2 else 'N/A'
         )
-        matches.append(match)
 
-    if matches:
-        core.db['general_matches'].insert_many(matches)
+    core.db.session.commit()
 
 
 def _generate_general_round3(event_obj_id):
-    round2_matches = list(core.db['general_matches'].find({
-        'event_id': event_obj_id,
-        'round': 2
-    }).sort('match_number', 1))
+    round2_matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
+        event_id=event_obj_id, round='2'
+    ).order_by(core.GeneralMatch.match_number).all())
 
     winners = []
     seen = set()
@@ -2043,17 +2135,16 @@ def _generate_general_round3(event_obj_id):
     if len(winners) != 3:
         return False
 
-    core.db['general_matches'].delete_many({'event_id': event_obj_id, 'round': 3})
+    core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').delete()
 
     teams = winners
     pairings = [(0, 1), (0, 2), (1, 2)]
-    matches = []
     for idx, (a, b) in enumerate(pairings, start=1):
         house1_id = teams[a]
         house2_id = teams[b]
-        house1 = core.houses_collection.find_one({'_id': house1_id})
-        house2 = core.houses_collection.find_one({'_id': house2_id})
-        match = _create_general_match(
+        house1 = _house_by_id(house1_id)
+        house2 = _house_by_id(house2_id)
+        _create_general_match(
             event_obj_id,
             3,
             idx,
@@ -2062,9 +2153,8 @@ def _generate_general_round3(event_obj_id):
             house1['name'] if house1 else 'N/A',
             house2['name'] if house2 else 'N/A'
         )
-        matches.append(match)
 
-    core.db['general_matches'].insert_many(matches)
+    core.db.session.commit()
     return True
 
 
@@ -2114,7 +2204,7 @@ def _compute_general_standings(round3_matches, general_type):
     ranked = list(standings.values())
     for row in ranked:
         row['diff'] = row['points_for'] - row['points_against']
-        house = core.houses_collection.find_one({'_id': row['house_id']})
+        house = _house_by_id(row['house_id'])
         row['house_name'] = house['name'] if house else row['house_id']
 
     if general_type == 'dodgeball':
@@ -2129,13 +2219,12 @@ def _compute_general_standings(round3_matches, general_type):
 @core.app.route('/<key>/management/general/<string:event_id>/round1/', methods=['GET', 'POST'])
 @login_required
 def management_general_round1(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -2144,18 +2233,19 @@ def management_general_round1(key, event_id):
         flash('This page is only for General events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    houses = list(core.houses_collection.find().sort('name', 1))
-    matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 1}).sort('match_number', 1))
+    houses = _all_houses(core.House.name)
+    matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
+        event_id=event_obj_id, round='1'
+    ).order_by(core.GeneralMatch.match_number).all())
 
     if request.method == 'POST':
         if not matches:
-            created = []
             for i in range(1, 7):
                 house1_id = request.form.get(f'match{i}_house1') or None
                 house2_id = request.form.get(f'match{i}_house2') or None
-                house1 = core.houses_collection.find_one({'_id': house1_id}) if house1_id else None
-                house2 = core.houses_collection.find_one({'_id': house2_id}) if house2_id else None
-                match = _create_general_match(
+                house1 = _house_by_id(house1_id) if house1_id else None
+                house2 = _house_by_id(house2_id) if house2_id else None
+                _create_general_match(
                     event_obj_id,
                     1,
                     i,
@@ -2164,27 +2254,23 @@ def management_general_round1(key, event_id):
                     house1['name'] if house1 else 'N/A',
                     house2['name'] if house2 else 'N/A'
                 )
-                created.append(match)
-            if created:
-                core.db['general_matches'].insert_many(created)
-                flash('Round 1 matchups created!', 'success')
+            core.db.session.commit()
+            flash('Round 1 matchups created!', 'success')
             return redirect(url_for('management_general_round1', key=key, event_id=event_id))
 
         # Update scores or winners
         winner_only = event.get('general_type') in ['armwrestling', 'dodgeball', 'tug_of_war']
         for match in matches:
             match_id = str(match['_id'])
+            row = core.db.session.get(core.GeneralMatch, int(match_id))
+            if row is None:
+                continue
             if winner_only:
                 winner_id = request.form.get(f'winner_{match_id}')
                 if not winner_id:
                     continue
-                core.db['general_matches'].update_one(
-                    {'_id': ObjectId(match_id)},
-                    {'$set': {
-                        'winner_id': winner_id,
-                        'status': 'completed'
-                    }}
-                )
+                row.winner_id = winner_id
+                row.status = 'completed'
             else:
                 if event.get('general_type') == 'badminton':
                     score1_raw = request.form.get(f'score1_{match_id}', '')
@@ -2198,15 +2284,10 @@ def management_general_round1(key, event_id):
                         return redirect(request.url)
 
                     winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
-                    core.db['general_matches'].update_one(
-                        {'_id': ObjectId(match_id)},
-                        {'$set': {
-                            'score1': score1,
-                            'score2': score2,
-                            'winner_id': winner_id,
-                            'status': 'completed'
-                        }}
-                    )
+                    row.score1 = score1
+                    row.score2 = score2
+                    row.winner_id = winner_id
+                    row.status = 'completed'
                     continue
 
                 score1_raw = request.form.get(f'score1_{match_id}', '')
@@ -2220,17 +2301,13 @@ def management_general_round1(key, event_id):
                     return redirect(request.url)
 
                 winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
-                core.db['general_matches'].update_one(
-                    {'_id': ObjectId(match_id)},
-                    {'$set': {
-                        'score1': score1,
-                        'score2': score2,
-                        'winner_id': winner_id,
-                        'status': 'completed'
-                    }}
-                )
+                row.score1 = score1
+                row.score2 = score2
+                row.winner_id = winner_id
+                row.status = 'completed'
+        core.db.session.commit()
 
-        matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 1}))
+        matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='1').all())
         all_completed = all(m.get('status') == 'completed' for m in matches)
         if all_completed:
             _generate_general_round2(event_obj_id)
@@ -2250,13 +2327,12 @@ def management_general_round1(key, event_id):
 @core.app.route('/<key>/management/general/<string:event_id>/round2/', methods=['GET', 'POST'])
 @login_required
 def management_general_round2(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -2265,24 +2341,24 @@ def management_general_round2(key, event_id):
         flash('This page is only for General events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 2}).sort('match_number', 1))
+    matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
+        event_id=event_obj_id, round='2'
+    ).order_by(core.GeneralMatch.match_number).all())
 
     if request.method == 'POST':
         form_errors = {}
         winner_only = event.get('general_type') in ['armwrestling', 'dodgeball', 'tug_of_war']
         for match in matches:
             match_id = str(match['_id'])
+            row = core.db.session.get(core.GeneralMatch, int(match_id))
+            if row is None:
+                continue
             if winner_only:
                 winner_id = request.form.get(f'winner_{match_id}')
                 if not winner_id:
                     continue
-                core.db['general_matches'].update_one(
-                    {'_id': ObjectId(match_id)},
-                    {'$set': {
-                        'winner_id': winner_id,
-                        'status': 'completed'
-                    }}
-                )
+                row.winner_id = winner_id
+                row.status = 'completed'
                 continue
 
             if event.get('general_type') == 'badminton':
@@ -2294,16 +2370,13 @@ def management_general_round2(key, event_id):
                     winner_id = match['house1_id']
                 elif badminton_result['winner_id'] == 2:
                     winner_id = match['house2_id']
-                core.db['general_matches'].update_one(
-                    {'_id': ObjectId(match_id)},
-                    {'$set': {
-                        'winner_id': winner_id,
-                        'status': badminton_result['status'],
-                        'score1': badminton_result['score1'],
-                        'score2': badminton_result['score2'],
-                        'set_scores': badminton_result['set_scores']
-                    }}
-                )
+                _apply_fields(row, {
+                    'winner_id': winner_id,
+                    'status': badminton_result['status'],
+                    'score1': badminton_result['score1'],
+                    'score2': badminton_result['score2'],
+                    'set_scores': badminton_result['set_scores']
+                })
                 continue
 
             score1_raw = request.form.get(f'score1_{match_id}', '')
@@ -2317,17 +2390,13 @@ def management_general_round2(key, event_id):
                 return redirect(request.url)
 
             winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
-            core.db['general_matches'].update_one(
-                {'_id': ObjectId(match_id)},
-                {'$set': {
-                    'score1': score1,
-                    'score2': score2,
-                    'winner_id': winner_id,
-                    'status': 'completed'
-                }}
-            )
+            row.score1 = score1
+            row.score2 = score2
+            row.winner_id = winner_id
+            row.status = 'completed'
+        core.db.session.commit()
 
-        matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 2}))
+        matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='2').all())
         if form_errors:
             flash('Some badminton matches have errors. Please fix the highlighted fields.', 'error')
             return render_template('management_general_round2.html',
@@ -2358,13 +2427,12 @@ def management_general_round2(key, event_id):
 @core.app.route('/<key>/management/general/<string:event_id>/round3/', methods=['GET', 'POST'])
 @login_required
 def management_general_round3(key, event_id):
-    try:
-        event_obj_id = ObjectId(event_id)
-    except:
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
         flash('Invalid event ID', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    event = core.events_collection.find_one({'_id': event_obj_id})
+    event = _event_by_id(event_id)
     if not event:
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
@@ -2373,13 +2441,18 @@ def management_general_round3(key, event_id):
         flash('This page is only for General events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 3}).sort('match_number', 1))
+    matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
+        event_id=event_obj_id, round='3'
+    ).order_by(core.GeneralMatch.match_number).all())
 
     if request.method == 'POST':
         form_errors = {}
         winner_only = event.get('general_type') in ['armwrestling', 'dodgeball', 'tug_of_war']
         for match in matches:
             match_id = str(match['_id'])
+            row = core.db.session.get(core.GeneralMatch, int(match_id))
+            if row is None:
+                continue
             if winner_only:
                 if event.get('general_type') == 'dodgeball':
                     left1_raw = request.form.get(f'left1_{match_id}', '')
@@ -2392,26 +2465,16 @@ def management_general_round3(key, event_id):
                         flash('Dodgeball finals require one side to be 0 (the losing side).', 'error')
                         return redirect(request.url)
                     winner_id = match['house1_id'] if left1 > left2 else match['house2_id']
-                    core.db['general_matches'].update_one(
-                        {'_id': ObjectId(match_id)},
-                        {'$set': {
-                            'winner_id': winner_id,
-                            'status': 'completed',
-                            'left1': left1,
-                            'left2': left2
-                        }}
-                    )
+                    row.winner_id = winner_id
+                    row.status = 'completed'
+                    row.left1 = left1
+                    row.left2 = left2
                 else:
                     winner_id = request.form.get(f'winner_{match_id}')
                     if not winner_id:
                         continue
-                    core.db['general_matches'].update_one(
-                        {'_id': ObjectId(match_id)},
-                        {'$set': {
-                            'winner_id': winner_id,
-                            'status': 'completed'
-                        }}
-                    )
+                    row.winner_id = winner_id
+                    row.status = 'completed'
             else:
                 if event.get('general_type') == 'badminton':
                     badminton_result = _process_badminton_match_submission(match_id, request.form, form_errors)
@@ -2422,16 +2485,13 @@ def management_general_round3(key, event_id):
                         winner_id = match['house1_id']
                     elif badminton_result['winner_id'] == 2:
                         winner_id = match['house2_id']
-                    core.db['general_matches'].update_one(
-                        {'_id': ObjectId(match_id)},
-                        {'$set': {
-                            'winner_id': winner_id,
-                            'status': badminton_result['status'],
-                            'score1': badminton_result['score1'],
-                            'score2': badminton_result['score2'],
-                            'set_scores': badminton_result['set_scores']
-                        }}
-                    )
+                    _apply_fields(row, {
+                        'winner_id': winner_id,
+                        'status': badminton_result['status'],
+                        'score1': badminton_result['score1'],
+                        'score2': badminton_result['score2'],
+                        'set_scores': badminton_result['set_scores']
+                    })
                     continue
 
                 if event.get('general_type') == 'tennis':
@@ -2486,24 +2546,14 @@ def management_general_round3(key, event_id):
                         continue
 
                     if set_scores:
-                        core.db['general_matches'].update_one(
-                            {'_id': ObjectId(match_id)},
-                            {'$set': {
-                                'score1': wins1,
-                                'score2': wins2,
-                                'set_scores': set_scores
-                            }}
-                        )
+                        row.score1 = wins1
+                        row.score2 = wins2
+                        row.set_scores = set_scores
 
                     if winner_id is None:
                         continue
-                    core.db['general_matches'].update_one(
-                        {'_id': ObjectId(match_id)},
-                        {'$set': {
-                            'winner_id': winner_id,
-                            'status': 'completed'
-                        }}
-                    )
+                    row.winner_id = winner_id
+                    row.status = 'completed'
                     continue
 
                 score1_raw = request.form.get(f'score1_{match_id}', '')
@@ -2517,18 +2567,14 @@ def management_general_round3(key, event_id):
                     return redirect(request.url)
 
                 winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
-                core.db['general_matches'].update_one(
-                    {'_id': ObjectId(match_id)},
-                    {'$set': {
-                        'score1': score1,
-                        'score2': score2,
-                        'winner_id': winner_id,
-                        'status': 'completed'
-                    }}
-                )
+                row.score1 = score1
+                row.score2 = score2
+                row.winner_id = winner_id
+                row.status = 'completed'
+        core.db.session.commit()
 
         if form_errors:
-            matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 3}))
+            matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').all())
             standings = _compute_general_standings(matches, event.get('general_type'))
             if event.get('general_type') == 'badminton':
                 flash('Some badminton matches have errors. Please fix the highlighted fields.', 'error')
@@ -2542,7 +2588,7 @@ def management_general_round3(key, event_id):
                                  form_data=request.form,
                                  form_errors=form_errors)
 
-        matches = list(core.db['general_matches'].find({'event_id': event_obj_id, 'round': 3}))
+        matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').all())
         all_completed = all(m.get('status') == 'completed' for m in matches)
         standings = _compute_general_standings(matches, event.get('general_type'))
         if all_completed and len(standings) >= 3:

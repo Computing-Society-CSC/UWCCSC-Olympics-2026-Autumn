@@ -6,9 +6,14 @@ RUN dnf -y update \
     && dnf clean all \
     && rm -rf /var/cache/dnf
 
+# 容器内的可变配置请通过 docker run -e 或 --env-file .env 传入；
+# 这里给出默认值，使容器内监听端口与 EXPOSE 保持一致（80 端口在容器内需 root 权限）
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    FLASK_ENV=production
+    FLASK_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=5000 \
+    DEBUG=false
 
 WORKDIR /app
 

@@ -61,10 +61,10 @@ def calculate_total_points(house):
 
 
 def get_release_time():
-    doc = core.db['settings'].find_one({'_id': 'release_time'})
-    if doc and doc.get('value'):
+    setting = core.db.session.get(core.Setting, 'release_time')
+    if setting and setting.value:
         try:
-            return datetime.strptime(doc['value'], '%Y-%m-%d %H:%M:%S')
+            return datetime.strptime(setting.value, '%Y-%m-%d %H:%M:%S')
         except:
             pass
     return core.RELEASE_TIME

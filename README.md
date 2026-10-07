@@ -6,8 +6,8 @@ CSC Olympics 2026 is a dedicated tournament management system designed for the a
 
 ## 🏗️ System Architecture
 
-- **Backend Framework**: Flask (Python)
-- **Database**: MongoDB (Local/Cloud support)
+- **Backend Framework**: Flask (Python) with Flask-SQLAlchemy
+- **Database**: MySQL (via PyMySQL)
 - **Frontend**: HTML/CSS/html/JavaScript (Responsive Design)
 - **Deployment**: Local execution, LAN access, Public access via tunneling
 
@@ -88,7 +88,7 @@ CSC Olympics 2026 is a dedicated tournament management system designed for the a
 ### Requirements
 
 - Python 3.8+
-- MongoDB (Local/Atlas)
+- MySQL 8.0+ server
 - pip package manager
 
 ### Quick Start
@@ -99,3 +99,42 @@ CSC Olympics 2026 is a dedicated tournament management system designed for the a
 git clone https://github.com/your-repo/csc-olympics-2026.git
 cd csc-olympics-2026
 ```
+
+## ⚙️ Configuration (.env)
+
+All secrets and environment-specific settings are stored in `.env`, which is **git-ignored** and read by [`config.py`](config.py:1).
+
+复制模板并填写真实值：
+
+```bash
+copy .env.example .env        # Windows
+cp .env.example .env          # Linux / macOS
+```
+
+| 变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `SECRET_KEY` | 管理后台密钥，入口为 `http://<host>/<key>/management/` | `please enter key` |
+| `HOST` | 监听地址，`0.0.0.0` 允许局域网访问 | `0.0.0.0` |
+| `PORT` | 监听端口，80 为默认 HTTP 端口（Windows 下可能需管理员权限） | `80` |
+| `DEBUG` | 调试模式，正式比赛部署建议设为 `false` | `true` |
+| `SQL_HOST` / `SQL_PORT` | MySQL 主机与端口 | `localhost` / `3306` |
+| `SQL_USER` / `SQL_PASSWORD` | MySQL 账号与密码 | `root` / 空 |
+| `SQL_DATABASE` / `SQL_CHARSET` | 数据库名与字符集 | `olympics2026` / `utf8mb4` |
+| `DATABASE_URL` | 直接提供完整连接串（设置后忽略上面的 `SQL_*`） | 未设置 |
+| `EVENT_DAY1` ~ `EVENT_DAY3` | 三天赛程日期 | `2026-04-10` ~ `2026-04-12` |
+| `THIRD_DAY_RELEASE_TIME` | Day 3 成绩默认解锁时间 | `2026-04-12 20:00:00` |
+
+自检与启动（本机开发环境为 conda 环境 `Olympics`）：
+
+```bash
+conda activate Olympics
+python Testconnection.py    # 数据库连接自检，密码在输出中已脱敏
+python run.py               # 启动服务
+```
+
+注意：
+
+- `.env` 中定义的值优先于系统中同名的环境变量，避免被无关的全局变量（如某些工具设置的 `DEBUG=release`）意外覆盖。
+- `DEBUG=true` 时重载器已把 `.env` 加入监听（见 [`run.py`](run.py:48)），保存 `.env` 会自动重启生效；`DEBUG=false` 时必须手动重启。
+- 更换 `SECRET_KEY` 后管理后台地址随之改变（`/<新密钥>/management/`），旧链接会跳回首页。
+- 容器部署时请用 `--env-file` 传入配置，不要把 `.env` 打包进镜像。

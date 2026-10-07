@@ -1,69 +1,264 @@
-# core.py - app setup, db connection, scheduler, and bootstrapping
-from flask import Flask
-from pymongo import MongoClient
-import certifi
+# core.py - app setup, MySQL connection, scheduler, and bootstrapping
 from datetime import datetime
-import os
-from dotenv import load_dotenv
+import atexit
+from uuid import uuid4
+
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-import atexit
+from flask import Flask
+from flask_migrate import Migrate
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import and_
 
-# 加载环境变量
-load_dotenv()
+# 所有可变配置（密钥、MySQL 账号密码、端口、赛事时间）统一来自 .env，见 config.py
+from config import (  # noqa: F401
+    DATABASE_URL,
+    EVENT_DATES,
+    RELEASE_TIME,
+    SECRET_KEY,
+    THIRD_DAY_RELEASE_TIME,
+)
 
 app = Flask(__name__)
-app.secret_key = os.getenv('SECRET_KEY', 'please enter key')
+app.secret_key = SECRET_KEY
 
-# MongoDB 连接
-MONGODB_URI = os.getenv(
-    'MONGODB_URI',
-    'please enter key'
-)
-client = MongoClient(MONGODB_URI, tlsCAFile=certifi.where())
-db = client['olympics2026']
-
-# 集合
-houses_collection = db['houses']
-players_collection = db['players']
-events_collection = db['events']
-
-# ============= 第三天成绩发布时间配置 =============
-EVENT_DATES = {
-    'day1': '2026-04-10',
-    'day2': '2026-04-11',
-    'day3': '2026-04-12'
+app.config['SQLALCHEMY_DATABASE_URI'] = DATABASE_URL
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+    'pool_pre_ping': True,
+    'pool_recycle': 280,
 }
 
-THIRD_DAY_RELEASE_TIME = os.getenv('THIRD_DAY_RELEASE_TIME', "2026-04-12 20:00:00")
-RELEASE_TIME = datetime.strptime(THIRD_DAY_RELEASE_TIME, '%Y-%m-%d %H:%M:%S')
+db = SQLAlchemy(app)
+migrate = Migrate(app, db)
 
-# ============= 定时更新比赛状态 =============
+
+class House(db.Model):
+    __tablename__ = 'houses'
+
+    id = db.Column(db.String(8), primary_key=True)
+    name = db.Column(db.String(80), nullable=False, unique=True)
+    color = db.Column(db.String(16), nullable=False, default='#133a55')
+    points = db.Column(db.Float, nullable=False, default=0)
+    participation_points = db.Column(db.Float, nullable=False, default=0)
+    color_name = db.Column(db.String(40), nullable=False, default='House')
+
+
+class Player(db.Model):
+    __tablename__ = 'players'
+
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid4()))
+    name = db.Column(db.String(120), nullable=False, index=True)
+    medals = db.Column(db.Integer, nullable=False, default=0)
+    house_id1 = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=False, index=True)
+    house_id2 = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    house1 = db.relationship('House', foreign_keys=[house_id1])
+    house2 = db.relationship('House', foreign_keys=[house_id2])
+
+
+class Event(db.Model):
+    __tablename__ = 'events'
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(180), nullable=False)
+    start_time = db.Column(db.DateTime, nullable=False, index=True)
+    end_time = db.Column(db.DateTime, nullable=False, index=True)
+    status = db.Column(db.Integer, nullable=False, default=0, index=True)
+    category = db.Column(db.String(40), nullable=False, default='Individual')
+    location = db.Column(db.String(120), nullable=False, default='TBD')
+    event_type = db.Column(db.String(40), nullable=False, default='general', index=True)
+    mixed_type = db.Column(db.String(40), nullable=True)
+    archery_darts_type = db.Column(db.String(40), nullable=True)
+    general_type = db.Column(db.String(40), nullable=True)
+    track_field_type = db.Column(db.String(40), nullable=True)
+    qualification = db.Column(db.String(120), nullable=True)
+    manual_1st_player_id = db.Column(db.String(36), db.ForeignKey('players.id'), nullable=True)
+    manual_2nd_player_id = db.Column(db.String(36), db.ForeignKey('players.id'), nullable=True)
+    manual_3rd_player_id = db.Column(db.String(36), db.ForeignKey('players.id'), nullable=True)
+    extra = db.Column(db.JSON, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class Setting(db.Model):
+    __tablename__ = 'settings'
+
+    key = db.Column(db.String(80), primary_key=True)
+    value = db.Column(db.Text, nullable=True)
+
+
+class TimedLaneResultMixin:
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=False, index=True)
+    heat_number = db.Column(db.Integer, nullable=True)
+    lane_number = db.Column(db.Integer, nullable=False)
+    house_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
+    minutes = db.Column(db.Integer, nullable=True)
+    seconds = db.Column(db.Float, nullable=True)
+    time_total = db.Column(db.Float, nullable=True)
+    rank = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='pending')
+    extra = db.Column(db.JSON, nullable=True)
+
+
+class TrackFieldHeat(db.Model, TimedLaneResultMixin):
+    __tablename__ = 'track_field_heats'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class TrackFieldFinal(db.Model, TimedLaneResultMixin):
+    __tablename__ = 'track_field_finals'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class SwimmingHeat(db.Model, TimedLaneResultMixin):
+    __tablename__ = 'swimming_heats'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class SwimmingFinal(db.Model, TimedLaneResultMixin):
+    __tablename__ = 'swimming_finals'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class KayakingResult(db.Model, TimedLaneResultMixin):
+    __tablename__ = 'kayaking_results'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class TrackFieldLongJump(db.Model):
+    __tablename__ = 'track_field_long_jump'
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=False, index=True)
+    house_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
+    attempt1 = db.Column(db.Float, nullable=True)
+    attempt2 = db.Column(db.Float, nullable=True)
+    attempt3 = db.Column(db.Float, nullable=True)
+    best = db.Column(db.Float, nullable=True)
+    rank = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='pending')
+    extra = db.Column(db.JSON, nullable=True)
+
+
+class MatchMixin:
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=False, index=True)
+    match_number = db.Column(db.Integer, nullable=False)
+    round = db.Column(db.String(20), nullable=True)
+    house1_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
+    house2_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
+    house1_name = db.Column(db.String(80), nullable=True)
+    house2_name = db.Column(db.String(80), nullable=True)
+    score1 = db.Column(db.Integer, nullable=True)
+    score2 = db.Column(db.Integer, nullable=True)
+    left1 = db.Column(db.Integer, nullable=True)
+    left2 = db.Column(db.Integer, nullable=True)
+    winner_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
+    set_scores = db.Column(db.JSON, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='pending')
+    extra = db.Column(db.JSON, nullable=True)
+
+
+class GeneralMatch(db.Model, MatchMixin):
+    __tablename__ = 'general_matches'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class FootballRound1Match(db.Model, MatchMixin):
+    __tablename__ = 'football_round1_matches'
+
+    id = db.Column(db.Integer, primary_key=True)
+    team1_houses = db.Column(db.JSON, nullable=True)
+    team2_houses = db.Column(db.JSON, nullable=True)
+
+
+class FootballRound2Match(db.Model, MatchMixin):
+    __tablename__ = 'football_round2_matches'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class FootballRound3Match(db.Model, MatchMixin):
+    __tablename__ = 'football_round3_matches'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class EatingRound(db.Model):
+    __tablename__ = 'eating_rounds'
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=False, index=True)
+    result_type = db.Column(db.String(40), nullable=True, index=True)
+    round = db.Column(db.Integer, nullable=True)
+    rank = db.Column(db.Integer, nullable=False)
+    house_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=False, index=True)
+    points = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='completed')
+    extra = db.Column(db.JSON, nullable=True)
+
+
+class ArcheryDartsQualifying(db.Model):
+    __tablename__ = 'archery_darts_qualifying'
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=False, index=True)
+    house_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=False, index=True)
+    score = db.Column(db.Float, nullable=True)
+    rank = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='pending')
+    extra = db.Column(db.JSON, nullable=True)
+
+
+class ArcheryDartsFinal(db.Model, MatchMixin):
+    __tablename__ = 'archery_darts_finals'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class MixedTeam(db.Model):
+    __tablename__ = 'mixed_teams'
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=True, index=True)
+    name = db.Column(db.String(120), nullable=True)
+    payload = db.Column(db.JSON, nullable=True)
+
+
+class MixedFinal(db.Model):
+    __tablename__ = 'mixed_finals'
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=True, index=True)
+    payload = db.Column(db.JSON, nullable=True)
+
+
+# EVENT_DATES（赛程日期）、RELEASE_TIME（Day 3 解锁时间）已由 config.py
+# 从 .env 读取，并在文件顶部导入，因此这里不再硬编码。
+
+
 def update_match_status():
     with app.app_context():
         now = datetime.now()
-        current_time = now.strftime('%Y-%m-%d %H:%M')
 
-        events_collection.update_many(
-            {
-                'start_time': {'$lte': current_time},
-                'end_time': {'$gte': current_time},
-                'status': 0
-            },
-            {'$set': {'status': 1}}
-        )
+        Event.query.filter(
+            and_(Event.start_time <= now, Event.end_time >= now, Event.status == 0)
+        ).update({'status': 1}, synchronize_session=False)
 
-        events_collection.update_many(
-            {
-                'end_time': {'$lt': current_time},
-                'status': {'$ne': 2}
-            },
-            {'$set': {'status': 2}}
-        )
+        Event.query.filter(
+            and_(Event.end_time < now, Event.status != 2)
+        ).update({'status': 2}, synchronize_session=False)
 
+        db.session.commit()
         print(f"[{now}] Match status updated automatically")
 
-# 启动定时任务
+
 scheduler = BackgroundScheduler()
 scheduler.start()
 scheduler.add_job(
@@ -75,56 +270,48 @@ scheduler.add_job(
 )
 atexit.register(lambda: scheduler.shutdown())
 
-# ============= 初始化默认数据 =============
+
 def init_default_data():
     default_houses = [
-        {"_id": "A3", "name": "Bari", "color": "#FFD733", "points": 0, "participation_points": 0, "color_name": "Gold"},
-        {"_id": "A4", "name": "Ikhaya", "color": "#FFFFFF", "points": 0, "participation_points": 0, "color_name": "White"},
-        {"_id": "A5", "name": "Ruka", "color": "#14B4B7", "points": 0, "participation_points": 0, "color_name": "Teal"},
-        {"_id": "A6", "name": "Meraki", "color": "#0B7FCF", "points": 0, "participation_points": 0, "color_name": "Blue"},
-        {"_id": "B3", "name": "Baile", "color": "#0F5D10", "points": 0, "participation_points": 0, "color_name": "Green"},
-        {"_id": "B4", "name": "Hogan", "color": "#7D0D0D", "points": 0, "participation_points": 0, "color_name": "Maroon"},
-        {"_id": "B5", "name": "Heimat", "color": "#4F0606", "points": 0, "participation_points": 0, "color_name": "Burgundy"},
-        {"_id": "C3", "name": "Bandele", "color": "#620071", "points": 0, "participation_points": 0, "color_name": "Purple"},
-        {"_id": "C4", "name": "Bayt", "color": "#0B8FAD", "points": 0, "participation_points": 0, "color_name": "Cyan"},
-        {"_id": "C5", "name": "Efie", "color": "#E78715", "points": 0, "participation_points": 0, "color_name": "Orange"},
-        {"_id": "C6", "name": "Ohana", "color": "#EF5DC7", "points": 0, "participation_points": 0, "color_name": "Pink"},
-        {"_id": "F0", "name": "Faculty Team", "color": "#000000", "points": 0, "participation_points": 0, "color_name": "Black"},
+        {"id": "A3", "name": "Bari", "color": "#FFD733", "points": 0, "participation_points": 0, "color_name": "Gold"},
+        {"id": "A4", "name": "Ikhaya", "color": "#FFFFFF", "points": 0, "participation_points": 0, "color_name": "White"},
+        {"id": "A5", "name": "Ruka", "color": "#14B4B7", "points": 0, "participation_points": 0, "color_name": "Teal"},
+        {"id": "A6", "name": "Meraki", "color": "#0B7FCF", "points": 0, "participation_points": 0, "color_name": "Blue"},
+        {"id": "B3", "name": "Baile", "color": "#0F5D10", "points": 0, "participation_points": 0, "color_name": "Green"},
+        {"id": "B4", "name": "Hogan", "color": "#7D0D0D", "points": 0, "participation_points": 0, "color_name": "Maroon"},
+        {"id": "B5", "name": "Heimat", "color": "#4F0606", "points": 0, "participation_points": 0, "color_name": "Burgundy"},
+        {"id": "C3", "name": "Bandele", "color": "#620071", "points": 0, "participation_points": 0, "color_name": "Purple"},
+        {"id": "C4", "name": "Bayt", "color": "#0B8FAD", "points": 0, "participation_points": 0, "color_name": "Cyan"},
+        {"id": "C5", "name": "Efie", "color": "#E78715", "points": 0, "participation_points": 0, "color_name": "Orange"},
+        {"id": "C6", "name": "Ohana", "color": "#EF5DC7", "points": 0, "participation_points": 0, "color_name": "Pink"},
+        {"id": "F0", "name": "Faculty Team", "color": "#000000", "points": 0, "participation_points": 0, "color_name": "Black"},
     ]
 
-    for house in default_houses:
-        if not houses_collection.find_one({"_id": house["_id"]}):
-            houses_collection.insert_one(house)
+    for data in default_houses:
+        if not db.session.get(House, data['id']):
+            db.session.add(House(**data))
 
-    houses = houses_collection.find()
-    for house in houses:
-        if not players_collection.find_one({"house_id1": house["_id"]}):
-            players_collection.insert_one({
-                "name": f"{house['_id']} {house['name']}",
-                "medals": 0,
-                "house_id1": house["_id"],
-                "house_id2": None,
-                "created_at": datetime.utcnow()
-            })
+    db.session.flush()
 
-# 在 init_collections 函数中添加新集合
+    for house in House.query.order_by(House.id).all():
+        if not Player.query.filter_by(house_id1=house.id).first():
+            db.session.add(Player(
+                name=f"{house.id} {house.name}",
+                medals=0,
+                house_id1=house.id,
+                house_id2=None,
+                created_at=datetime.utcnow()
+            ))
+
+    db.session.commit()
+
+
 def init_collections():
-    """初始化所有必要的集合"""
-    collections = [
-        'mixed_teams', 'mixed_finals',
-        'eating_rounds',
-        'archery_darts_qualifying', 'archery_darts_finals',
-        'general_matches', 'track_field_heats',
-        'track_field_finals', 'track_field_long_jump',
-        'swimming_heats', 'swimming_finals',
-        'kayaking_results',
-        'football_round1_matches', 'football_round2_matches', 'football_round3_matches'
-    ]
-    for col in collections:
-        if col not in db.list_collection_names():
-            db.create_collection(col)
-    print("✅ All collections initialized")
+    """Create any missing MySQL tables and seed default data."""
+    db.create_all()
+    print("All MySQL tables initialized")
+
 
 with app.app_context():
-    init_default_data()
     init_collections()
+    init_default_data()

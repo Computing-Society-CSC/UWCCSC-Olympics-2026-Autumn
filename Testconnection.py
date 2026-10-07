@@ -1,15 +1,16 @@
-import os
-from pymongo import MongoClient
-from dotenv import load_dotenv
+# Testconnection.py - 数据库连接自检脚本
+# 连接参数统一来自 .env（通过 config.py 读取），密码在输出中已脱敏。
+from sqlalchemy import create_engine, text
 
-load_dotenv()
+import config
 
-uri = os.getenv('MONGODB_URI')
-print(f"连接字符串: {uri}")
+print(f".env 文件: {config.ENV_FILE}")
+print(f"Database URL: {config.DATABASE_URL_SAFE}")
 
 try:
-    client = MongoClient(uri, serverSelectionTimeoutMS=5000)
-    client.admin.command('ping')
-    print("✅ 连接成功！")
+    engine = create_engine(config.DATABASE_URL, pool_pre_ping=True)
+    with engine.connect() as connection:
+        connection.execute(text('SELECT 1'))
+    print("MySQL connection successful.")
 except Exception as e:
-    print(f"❌ 连接失败: {e}")
+    print(f"MySQL connection failed: {e}")

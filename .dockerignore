@@ -1,0 +1,20 @@
+# 不要把本地私密配置与无关文件打包进镜像
+.env
+.env.*
+!.env.example
+
+# 版本控制与编辑器
+.git
+.gitignore
+.vscode
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 本地虚拟环境与系统文件
+.venv/
+venv/
+env/
+.DS_Store
