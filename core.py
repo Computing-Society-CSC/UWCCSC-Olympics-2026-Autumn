@@ -1,6 +1,7 @@
 # core.py - app setup, MySQL connection, scheduler, and bootstrapping
 from datetime import datetime
 import atexit
+import os
 from uuid import uuid4
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -13,6 +14,7 @@ from sqlalchemy import and_
 # 所有可变配置（密钥、MySQL 账号密码、端口、赛事时间）统一来自 .env，见 config.py
 from config import (  # noqa: F401
     DATABASE_URL,
+    DEBUG,
     EVENT_DATES,
     RELEASE_TIME,
     SECRET_KEY,
@@ -260,15 +262,30 @@ def update_match_status():
 
 
 scheduler = BackgroundScheduler()
-scheduler.start()
-scheduler.add_job(
-    func=update_match_status,
-    trigger=IntervalTrigger(minutes=1),
-    id='update_match_status',
-    name='Update match status every minute',
-    replace_existing=True
-)
-atexit.register(lambda: scheduler.shutdown())
+
+# RELOADER 守卫：DEBUG=True 且启用 Werkzeug 重载器时，本模块会被导入两次——先被
+# 执行 app.run() 的重载父进程导入，再被重载子进程导入；两者各启动一个调度器将导致
+# 任务重复执行。Werkzeug 仅在重载子进程中设置 WERKZEUG_RUN_MAIN='true'，故据此在
+# 非重载子进程时跳过启动：即“非 DEBUG 时始终启动；DEBUG=True 时仅在重载子进程启动”。
+# 注意：DEBUG=True 但未启用重载器（如 flask run --no-reload）时本进程也不会启动调度器，
+# 生产环境应保持 DEBUG=false；多进程/无重载器场景的调度单例保护见后续方案。
+# 跳过时打印日志，便于排查调度任务未生效的问题。
+_is_reloader_parent = DEBUG and os.environ.get('WERKZEUG_RUN_MAIN') != 'true'
+_scheduler_started = not _is_reloader_parent
+
+if _scheduler_started:
+    scheduler.start()
+    scheduler.add_job(
+        func=update_match_status,
+        trigger=IntervalTrigger(minutes=1),
+        id='update_match_status',
+        name='Update match status every minute',
+        replace_existing=True
+    )
+    # 仅在调度器确实启动后注册清理，避免对未启动的调度器调用 shutdown() 抛错
+    atexit.register(lambda: scheduler.shutdown())
+else:
+    print("[core] DEBUG=true 且当前非重载子进程，跳过调度器启动（避免任务重复执行）")
 
 
 def init_default_data():

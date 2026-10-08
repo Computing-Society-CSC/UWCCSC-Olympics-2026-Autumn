@@ -2,6 +2,7 @@
 #
 # 所有密钥、数据库连接、端口、赛事时间等可变配置都放在项目根目录的 .env 文件中，
 # 本模块负责读取并提供给 core.py / run.py / Testconnection.py 等使用。
+import ipaddress
 import os
 from datetime import datetime
 from urllib.parse import quote_plus
@@ -41,8 +42,8 @@ SECRET_KEY = get_env('SECRET_KEY', 'please enter key')
 HOST = get_env('HOST', '0.0.0.0')
 PORT = int(get_env('PORT', '80'))
 
-# 调试模式：生产环境建议设为 false，避免 Werkzeug 调试器和自动重载
-DEBUG = get_bool('DEBUG', True)
+# 调试模式：默认关闭，避免 Werkzeug 调试器和自动重载对外暴露；仅本机开发时显式设为 true
+DEBUG = get_bool('DEBUG', False)
 
 
 # ============= MySQL 配置 =============
@@ -105,6 +106,18 @@ except ValueError:
     )
 
 
+def _is_loopback_host(host):
+    """判断监听地址是否仅限本机回环（含整个 127.0.0.0/8 与 IPv6 ::1）。"""
+    if not host:
+        return False
+    if host == 'localhost':
+        return True
+    try:
+        return ipaddress.ip_address(host.strip('[]')).is_loopback
+    except ValueError:
+        return False
+
+
 def warn_if_unconfigured():
     """缺少关键配置时给出明确提示，便于排查连接问题。"""
     if not get_env('DATABASE_URL') and not get_env('SQL_PASSWORD'):
@@ -114,3 +127,10 @@ def warn_if_unconfigured():
         )
     if SECRET_KEY == 'please enter key':
         print("[config] 警告：SECRET_KEY 仍为默认值，请在 .env 中修改后再对外部署")
+    if DEBUG and not _is_loopback_host(HOST):
+        print(
+            "[config] 严重警告：DEBUG=true 且 HOST 为对外地址"
+            f"（当前 HOST={HOST}），Werkzeug 交互式调试器将暴露到网络，"
+            "存在远程代码执行风险！正式部署请设置 DEBUG=false，"
+            "或仅在 HOST=127.0.0.1 时开启调试。"
+        )
