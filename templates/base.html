@@ -461,9 +461,8 @@
                 white-space: nowrap;
             }
         }
-
-        {% block css_style %}{% endblock %}
     </style>
+    {% block css_style %}{% endblock %}
 </head>
 <body>
     <nav class="nav">
@@ -593,8 +592,8 @@
                 });
             }
         });
-
-        {% block js_script %}{% endblock %}
     </script>
+
+    {% block js_script %}{% endblock %}
 </body>
 </html>

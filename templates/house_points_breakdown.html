@@ -129,17 +129,25 @@
         gap: 0.9rem;
     }
 
+    .house-card.ikaya-house {
+        --house-rank-gradient: linear-gradient(90deg, #ff4d4d 0%, #ff9f1c 22%, #ffe66d 44%, #2ecc71 66%, #40c4ff 82%, #7b61ff 100%);
+    }
+
     .rank-pill {
         width: 52px;
         height: 52px;
         border-radius: 16px;
-        background: linear-gradient(145deg, var(--house-accent, #133a55), color-mix(in srgb, var(--house-accent, #133a55) 76%, #10283b));
+        background: var(--house-rank-gradient, linear-gradient(90deg, var(--house-accent, #133a55), color-mix(in srgb, var(--house-accent, #133a55) 76%, #10283b)));
         color: white;
         display: flex;
         align-items: center;
         justify-content: center;
         font-weight: 700;
         font-size: 1.1rem;
+    }
+
+    .house-card.ikaya-house .rank-pill {
+        background: linear-gradient(90deg, #ff4d4d 0%, #ff9f1c 22%, #ffe66d 44%, #2ecc71 66%, #40c4ff 82%, #7b61ff 100%);
     }
 
     .house-logo {
@@ -170,7 +178,7 @@
         color: white;
         font-weight: 700;
         font-size: 1.2rem;
-        background: linear-gradient(145deg, var(--house-accent, #133a55), color-mix(in srgb, var(--house-accent, #133a55) 76%, #10283b));
+        background: var(--house-rank-gradient, linear-gradient(var(--house-accent, #133a55), color-mix(in srgb, var(--house-accent, #133a55) 76%, #10283b)));
     }
 
     .house-name {
@@ -296,7 +304,7 @@
 
     <div class="house-list">
         {% for house in houses %}
-        <section class="house-card" style="--house-accent: {{ house.color }};">
+        <section class="house-card{% if house.name in ['Ikhaya', 'Ikaya'] %} ikaya-house{% endif %}" style="--house-accent: {{ house.color }};">
             <div class="house-header">
                 <div class="house-meta">
                     <div class="rank-pill">#{{ loop.index }}</div>

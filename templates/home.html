@@ -5,14 +5,13 @@
 {% block css_style %}
 <style>
 
-    /* 涓诲鍣?*/
+
     .container {
         max-width: 1280px;
         margin: 2rem auto;
         padding: 0 2rem;
     }
 
-    /* 娆㈣繋鍖哄煙 - 甯﹁儗鏅浘鐗?*/
     .welcome-section {
         position: relative;
         padding: 3.5rem 2.5rem;
@@ -293,7 +292,7 @@
         font-style: italic;
     }
 
-    /* 瀵艰埅鍗＄墖 - 宸茬Щ闄わ紝淇濈暀鏍峰紡浠ラ槻涓囦竴 */
+ 
     .nav-cards {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -463,7 +462,7 @@
             {% if today_events %}
                 {% for event in today_events %}
                 <div class="schedule-item">
-                    <div class="schedule-time">{{ event.start_time.split(' ')[1] if event.start_time else 'TBD' }}</div>
+                    <div class="schedule-time">{{ event.start_time.strftime('%H:%M') if event.start_time else 'TBD' }}</div>
                     <div class="schedule-info">
                         <div class="schedule-name">{{ event.name }}</div>
                         <div class="schedule-location">{{ event.location or 'TBD' }}</div>
