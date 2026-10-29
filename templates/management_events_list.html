@@ -3,19 +3,17 @@
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; gap: 1rem; flex-wrap: wrap;">
-        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+    <div class="page-header">
+        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; flex: 1 1 260px; min-width: 0;">
             <h1 style="color: var(--uwc-blue); margin: 0;">All Events</h1>
-            <div style="position: relative;">
+            <div style="position: relative; flex: 1 1 200px; min-width: 0;">
                 <input id="eventSearch" type="text" placeholder="Search events" aria-label="Search events"
-                    style="padding: 0.6rem 2.2rem 0.6rem 0.9rem; border-radius: 999px; border: 1px solid #ddd; min-width: 220px; outline: none;">
+                    style="padding: 0.6rem 2.2rem 0.6rem 0.9rem; border-radius: 999px; border: 1px solid #ddd; width: 100%; min-width: 0; outline: none;">
                 <span style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); color: #888; pointer-events: none;">&#128269;</span>
             </div>
         </div>
-        <div>
-            <a href="/{{ key }}/management/create-event/" style="background: var(--uwc-green); color: white; padding: 0.75rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">
-                + Create Event
-            </a>
+        <div class="page-actions">
+            <a href="/{{ key }}/management/create-event/" style="background: var(--uwc-green); color: white; padding: 0.75rem 1.5rem; border-radius: 30px; text-decoration: none;">+ Create Event</a>
             <a href="/{{ key }}/management/" style="background: var(--uwc-blue); color: white; padding: 0.75rem 1.5rem; border-radius: 30px; text-decoration: none;">← Dashboard</a>
         </div>
     </div>
@@ -35,7 +33,7 @@
     </div>
 
     <!-- Events Grid -->
-    <div class="events-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 1.5rem;">
+    <div class="events-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1.5rem;">
         {% for event in events %}
         <div class="event-card" data-type="{{ event.event_type }}" data-search="{{ event.name }} {{ event.location or 'TBD' }} {{ event.event_type }}" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle);">
             <div style="padding: 1rem; background: 
@@ -47,8 +45,8 @@
                 {% elif event.event_type == 'kayaking' %}#0f6c73
                 {% elif event.event_type == 'football' %}#198754
                 {% else %}#6c757d{% endif %}; color: white;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-size: 1.2rem; font-weight: 600;">{{ event.name }}</span>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <span style="font-size: 1.2rem; font-weight: 600; min-width: 0;">{{ event.name }}</span>
                     <span style="background: rgba(255,255,255,0.2); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">
                         {% if event.event_type == 'archery_darts' %}
                             {% if event.archery_darts_type == 'archery' %}🏹 Archery

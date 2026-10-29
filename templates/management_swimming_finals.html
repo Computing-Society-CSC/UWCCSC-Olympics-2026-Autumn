@@ -3,30 +3,32 @@
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Finals</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">Top 6 houses compete in finals</p>
         </div>
-        <a href="/{{ key }}/management/swimming/{{ event._id }}/round1/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">← Round 1</a>
-        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        <div class="page-actions">
+            <a href="/{{ key }}/management/swimming/{{ event._id }}/round1/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Round 1</a>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
     </div>
 
     <form method="POST">
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <div class="card-panel">
             <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.</div>
-            <div style="display: grid; grid-template-columns: 70px 1fr 120px 120px; gap: 0.75rem; font-weight: 600; margin-bottom: 0.5rem;">
+            <div class="lane-row-head">
                 <div>Lane</div>
                 <div>House</div>
                 <div>Minutes</div>
                 <div>Seconds</div>
             </div>
             {% for lane in finals %}
-            <div style="display: grid; grid-template-columns: 70px 1fr 120px 120px; gap: 0.75rem; margin-bottom: 0.5rem; align-items: center;">
+            <div class="lane-row">
                 <div style="font-weight: 600;">{{ lane.lane_number }}</div>
                 <div>{{ lane.house_name }}</div>
-                <input type="text" name="lane{{ lane.lane_number }}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min or N/A" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="text" name="lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec or N/A" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="text" name="lane{{ lane.lane_number }}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="text" name="lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
             </div>
             {% endfor %}
             <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">✅ Save Finals</button>

@@ -9,7 +9,8 @@
     .container {
         max-width: 1280px;
         margin: 2rem auto;
-        padding: 0 2rem;
+        /* 左右内边距由 .main-content 统一提供，避免窄屏叠加 */
+        padding: 0;
     }
 
     .welcome-section {
@@ -51,7 +52,7 @@
     }
 
     .welcome-text h1 {
-        font-size: 3.2rem;
+        font-size: clamp(1.9rem, 5vw, 3.2rem);
         font-weight: 700;
         color: white;
         letter-spacing: -0.02em;
@@ -349,7 +350,51 @@
     }
 
     /* 鍝嶅簲寮?*/
+    /* 平板区间：三列讲台偏挤，收紧留白与字号 */
+    @media (max-width: 1024px) {
+        .podium {
+            gap: 1rem;
+        }
+
+        .podium-item {
+            padding: 1.5rem 1rem;
+        }
+
+        .podium-item.rank-1 {
+            padding: 1.75rem 1rem;
+        }
+
+        .podium-name {
+            font-size: 1.45rem;
+        }
+
+        .podium-points {
+            font-size: 2rem;
+        }
+
+        .podium-mark {
+            width: 88px;
+            height: 88px;
+        }
+
+        .podium-mark img,
+        .podium-fallback {
+            width: 62px;
+            height: 62px;
+        }
+
+        .nav-cards {
+            gap: 1rem;
+        }
+    }
+
     @media (max-width: 768px) {
+        /* main-content 已提供左右内边距，避免叠加 */
+        .container {
+            padding-left: 0;
+            padding-right: 0;
+        }
+
         .welcome-content {
             flex-direction: column;
             text-align: center;

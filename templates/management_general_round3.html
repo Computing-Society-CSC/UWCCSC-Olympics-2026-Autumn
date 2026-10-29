@@ -3,15 +3,17 @@
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 3</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
                 Round robin among top 3
             </p>
         </div>
-        <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">← Round 2</a>
-        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        <div class="page-actions">
+            <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Round 2</a>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
     </div>
 
     {% if not matches %}
@@ -27,7 +29,7 @@
 
     {% set winner_only = event.general_type in ['armwrestling','dodgeball','tug_of_war'] %}
     <form method="POST">
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <div class="card-panel" style="margin-bottom: 2rem;">
             {% if event.general_type == 'badminton' %}
             <div style="margin-bottom: 1rem; color: var(--text-light);">Round 3: best of 3 sets (first to 2 sets)</div>
             {% elif event.general_type == 'tennis' %}
@@ -38,7 +40,7 @@
             {% for m in matches %}
             {% if event.general_type == 'badminton' %}
             <div style="margin-bottom: 1rem;">
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; font-weight: 600; margin-bottom: 0.5rem;">
+                <div class="set-row-head">
                     <div></div>
                     <div style="text-align: center;">{{ m.house1_name }}</div>
                     <div style="text-align: center;">{{ m.house2_name }}</div>
@@ -51,7 +53,7 @@
                 {% set err = form_errors.get('set' ~ i ~ '_' ~ m._id) %}
                 {% set val_1 = form_data.get(key_1) %}
                 {% set val_2 = form_data.get(key_2) %}
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
+                <div class="set-row">
                     <div style="text-align: right; color: var(--text-light);">Set {{ i }}</div>
                     <input type="text" name="set{{ i }}_1_{{ m._id }}" value="{{ val_1 if val_1 is not none else (set_values[0] if set_values[0] is not none else 'N/A') }}"
                            style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
@@ -78,7 +80,7 @@
             </div>
             {% elif event.general_type == 'tennis' %}
             <div style="margin-bottom: 1rem;">
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; font-weight: 600; margin-bottom: 0.5rem;">
+                <div class="set-row-head">
                     <div></div>
                     <div style="text-align: center;">{{ m.house1_name }}</div>
                     <div style="text-align: center;">{{ m.house2_name }}</div>
@@ -92,7 +94,7 @@
                 {% set err = form_errors.get('set' ~ i ~ '_' ~ m._id) %}
                 {% set val_1 = form_data.get(key_1) %}
                 {% set val_2 = form_data.get(key_2) %}
-                <div style="display: grid; grid-template-columns: 80px 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center;">
+                <div class="set-row">
                     <div style="text-align: right; color: var(--text-light);">Set {{ i }}</div>
                     <select name="set{{ i }}_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                         <option value="">-</option>
@@ -126,7 +128,7 @@
                 {% endif %}
             </div>
             {% else %}
-            <div style="display: grid; grid-template-columns: 1fr 90px 90px 1fr; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
+            <div class="match-row{% if winner_only and event.general_type != 'dodgeball' %} match-row-winner{% endif %}">
                 <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}</div>
                 {% if event.general_type == 'dodgeball' %}
                 <input type="number" name="left1_{{ m._id }}" value="{{ m.left1 if m.left1 is not none else 0 }}" min="0"
@@ -134,7 +136,7 @@
                 <input type="number" name="left2_{{ m._id }}" value="{{ m.left2 if m.left2 is not none else 0 }}" min="0"
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 {% elif winner_only %}
-                <div style="grid-column: 2 / 4;">
+                <div class="match-winner-cell">
                     <select name="winner_{{ m._id }}" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select Winner</option>
                         {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.winner_id == m.house1_id %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
@@ -164,8 +166,9 @@
     </form>
 
     {% if standings %}
-    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
+    <div style="background: #e8f4f8; --frozen-col-bg: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
         <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">🏆 Current Standings</h4>
+        <div class="table-wrap">
         <table style="width: 100%; border-collapse: collapse;">
             <thead>
                 <tr style="border-bottom: 2px solid var(--uwc-green);">
@@ -198,6 +201,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
     {% endif %}
     {% endif %}

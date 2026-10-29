@@ -2,14 +2,14 @@
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div class="page-header">
         <h1 style="color: var(--uwc-blue);">Set Results Release Time</h1>
         <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Dashboard</a>
     </div>
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+    <div class="split-2">
         <!-- 设置表单 -->
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <div class="card-panel">
             <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">⏰ Release Time Settings</h3>
             <p style="margin-bottom: 1.5rem; color: var(--text-light);">
                 Third day results will be hidden until the specified time. Before release, the public
@@ -35,7 +35,7 @@
         </div>
 
         <!-- 当前状态 -->
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <div class="card-panel">
             <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📊 Current Status</h3>
             
             <div style="margin-bottom: 2rem;">

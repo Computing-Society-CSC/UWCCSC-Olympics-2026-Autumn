@@ -51,8 +51,17 @@
 </div>
 
 <style>
-    a:hover > div {
-        transform: translateY(-3px);
+    /* 悬停效果只在支持悬停的设备启用，避免触屏「粘住」状态 */
+    @media (hover: hover) and (pointer: fine) {
+        a:hover > div {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-hover);
+        }
+    }
+
+    /* 触屏按下反馈 */
+    a:active > div {
+        transform: scale(0.99);
         box-shadow: var(--shadow-hover);
     }
 </style>

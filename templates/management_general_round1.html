@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 1</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
@@ -20,9 +20,9 @@
     </div>
 
     <form method="POST">
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <div class="card-panel">
             {% for i in range(1,7) %}
-            <div style="display: grid; grid-template-columns: 1fr 80px 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
+            <div class="match-row-3">
                 <select name="match{{ i }}_house1" class="house-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
                     <option value="">N/A</option>
                     {% for house_id in house_order %}
@@ -66,15 +66,15 @@
     {% set winner_only = event.general_type in ['armwrestling','dodgeball','tug_of_war'] %}
 
     <form method="POST">
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <div class="card-panel">
             {% if event.general_type == 'badminton' %}
             <div style="margin-bottom: 1rem; color: var(--text-light);">Round 1: 1 game to 21 points</div>
             {% endif %}
             {% for m in matches %}
-            <div style="display: grid; grid-template-columns: 1fr 90px 90px 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
+            <div class="match-row{% if winner_only %} match-row-winner{% endif %}">
                 <div style="text-align: right; font-weight: 600;">{{ m.house1_name }}</div>
                 {% if winner_only %}
-                <div style="grid-column: 2 / 4;">
+                <div class="match-winner-cell">
                     <select name="winner_{{ m._id }}" {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
                             style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select Winner</option>

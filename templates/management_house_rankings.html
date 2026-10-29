@@ -2,12 +2,12 @@
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div class="page-header">
         <h1 style="color: var(--uwc-blue);">House Rankings - Participation Points</h1>
         <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
     </div>
 
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+    <div class="card-panel">
         <div style="margin-bottom: 1.5rem; padding: 1rem; background: #e8f4f8; border-radius: 8px;">
             <p style="margin: 0; color: var(--uwc-blue);">
                 <strong>ℹ️ Total Points = Competition Points + Participation Points</strong><br>
@@ -21,6 +21,7 @@
         </div>
         {% endif %}
 
+        <div class="table-wrap">
         <table style="width: 100%; border-collapse: collapse;">
             <thead>
                 <tr style="border-bottom: 2px solid var(--uwc-green);">
@@ -59,6 +60,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
 
         <!-- 显示总积分排行榜 -->
         <div style="margin-top: 2rem; padding: 1rem; background: #f8f9fa; border-radius: 8px;">

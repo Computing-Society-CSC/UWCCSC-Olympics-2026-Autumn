@@ -3,15 +3,15 @@
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Finals</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
                 🏆 Semi Finals + Gold/Bronze Finals
             </p>
         </div>
-        <div>
-            <a href="/{{ key }}/management/archery-darts/{{ event._id }}/qualifying/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 1rem;">← Qualifying</a>
+        <div class="page-actions">
+            <a href="/{{ key }}/management/archery-darts/{{ event._id }}/qualifying/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Qualifying</a>
             <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
         </div>
     </div>
@@ -19,7 +19,7 @@
     {% if qualifiers %}
     <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
         <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">🏆 Qualified Houses (Top 4)</h4>
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;">
+        <div class="grid-4">
             {% for q in qualifiers %}
             <div style="background: white; padding: 1rem; border-radius: 8px; border-left: 4px solid 
                 {% if q.rank == 1%}#FFD700
@@ -43,7 +43,7 @@
     </div>
     {% else %}
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+    <div class="split-2" style="margin-bottom: 2rem;">
         {% for match in finals %}
             {% if match.round == 'semi1' or match.round == 'semi2' %}
             <div class="match-card" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle);">
@@ -65,7 +65,7 @@
 
                     <form method="POST">
                         <input type="hidden" name="match_id" value="{{ match._id }}">
-                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                             <input type="number" name="score1" value="{{ match.score1 if match.score1 is not none else 0 }}" min="0"
                                    style="flex: 1; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                             <span style="font-size: 1.2rem;">:</span>
@@ -82,7 +82,7 @@
         {% endfor %}
     </div>
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+    <div class="split-2">
         {% for match in finals %}
             {% if match.round == 'bronze' or match.round == 'gold' %}
             <div class="match-card" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle); border: 2px solid {% if match.round == 'gold' %}#FFD700{% else %}#CD7F32{% endif %};">

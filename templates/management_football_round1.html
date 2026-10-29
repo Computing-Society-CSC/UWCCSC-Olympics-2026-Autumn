@@ -3,7 +3,7 @@
 
 {% block content %}
 <div class="container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 1</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">Two houses combine to form a team. 6 combined teams, 3 advance.</p>
@@ -13,11 +13,11 @@
 
     {% if not matches %}
     <form method="POST">
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <div class="card-panel">
             {% for i in range(1,4) %}
             <div style="margin-bottom: 1.5rem;">
                 <div style="font-weight: 600; margin-bottom: 0.5rem;">Match {{ i }}</div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr 80px 1fr 1fr; gap: 0.75rem; align-items: center;">
+                <div class="match-row-5">
                     <select name="match{{ i }}_t1_house1" class="house-select" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select House</option>
                         {% for house_id in house_order %}
@@ -88,9 +88,9 @@
     </form>
     {% else %}
     <form method="POST">
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <div class="card-panel">
             {% for m in matches %}
-            <div style="display: grid; grid-template-columns: 1fr 90px 90px 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
+            <div class="match-row">
                 <div style="text-align: right; font-weight: 600;">
                     {{ m.team1_names[0] }} + {{ m.team1_names[1] }}
                 </div>
