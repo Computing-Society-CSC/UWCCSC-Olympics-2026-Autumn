@@ -241,6 +241,22 @@ class MixedFinal(db.Model):
     payload = db.Column(db.JSON, nullable=True)
 
 
+@app.context_processor
+def inject_house_order():
+    """向所有模板注入按 house id 排序的 id 列表（模板变量 house_order）。
+
+    以前各管理模板各自硬编码 12 个 house id，新增/替换 house 时必须逐个修改，
+    漏改会让页面直接少一行（Archery Qualifying 没有 fallback 分支）。改为统一
+    从数据库读取，house 名册发生变化后无需再改模板。
+    """
+    try:
+        house_ids = [row[0] for row in db.session.query(House.id).order_by(House.id).all()]
+    except Exception:
+        # 数据库未就绪（如建表前渲染错误页）时退回空列表，避免模板渲染二次报错
+        house_ids = []
+    return {'house_order': house_ids}
+
+
 # EVENT_DATES（赛程日期）、RELEASE_TIME（Day 3 解锁时间）已由 config.py
 # 从 .env 读取，并在文件顶部导入，因此这里不再硬编码。
 
@@ -301,7 +317,7 @@ def init_default_data():
         {"id": "C4", "name": "Bayt", "color": "#0B8FAD", "points": 0, "participation_points": 0, "color_name": "Cyan"},
         {"id": "C5", "name": "Efie", "color": "#E78715", "points": 0, "participation_points": 0, "color_name": "Orange"},
         {"id": "C6", "name": "Ohana", "color": "#EF5DC7", "points": 0, "participation_points": 0, "color_name": "Pink"},
-        {"id": "F0", "name": "Faculty Team", "color": "#000000", "points": 0, "participation_points": 0, "color_name": "Black"},
+        {"id": "P3", "name": "Domus", "color": "#D4AF37", "points": 0, "participation_points": 0, "color_name": "Gold"},
     ]
 
     for data in default_houses:
