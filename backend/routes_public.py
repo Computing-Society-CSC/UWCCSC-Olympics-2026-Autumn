@@ -1,0 +1,1317 @@
+# routes_public.py - public routes, api, and error handlers
+from flask import render_template, request, redirect, url_for, jsonify, flash
+from datetime import datetime, timedelta
+import os
+from . import core
+from .helpers import calculate_total_points, is_final_day_released, calculate_event_points
+
+
+def _model_to_dict(row):
+    if row is None:
+        return None
+    data = {column.name: getattr(row, column.name) for column in row.__table__.columns}
+    data['_id'] = data.get('id')
+    extra = data.pop('extra', None)
+    if isinstance(extra, dict):
+        data.update(extra)
+    return data
+
+
+def _rows_to_dicts(rows):
+    return [_model_to_dict(row) for row in rows]
+
+
+def _parse_event_id(event_id):
+    try:
+        return int(event_id)
+    except (TypeError, ValueError):
+        return None
+
+
+def _day_bounds(day):
+    start = datetime.strptime(day, '%Y-%m-%d')
+    return start, start + timedelta(days=1)
+
+
+def _events_on_day(day, include_completed=True):
+    start, end = _day_bounds(day)
+    query = core.Event.query.filter(core.Event.start_time >= start, core.Event.start_time < end)
+    if not include_completed:
+        query = query.filter(core.Event.status != 2)
+    return _rows_to_dicts(query.order_by(core.Event.start_time).all())
+
+
+def _events_for_dates(dates):
+    events = []
+    for day in dates:
+        events.extend(_events_on_day(day))
+    events.sort(key=lambda event: event.get('start_time') or datetime.max)
+    return events
+
+
+def _event_by_id(event_id):
+    parsed_id = _parse_event_id(event_id)
+    if parsed_id is None:
+        return None
+    return _model_to_dict(core.db.session.get(core.Event, parsed_id))
+
+
+def _house_by_id(house_id):
+    return _model_to_dict(core.db.session.get(core.House, house_id))
+
+
+def _player_by_id(player_id):
+    return _model_to_dict(core.db.session.get(core.Player, player_id))
+
+
+def _all_houses(order_by=None):
+    query = core.House.query
+    if order_by is not None:
+        query = query.order_by(order_by)
+    return _rows_to_dicts(query.all())
+
+
+def _normalize_house_name(name):
+    return ''.join(ch.lower() for ch in name if ch.isalnum())
+
+
+def _get_house_logo_lookup():
+    logo_dir = os.path.join(core.app.static_folder, 'house_logos')
+    logo_lookup = {}
+    if os.path.isdir(logo_dir):
+        for filename in os.listdir(logo_dir):
+            stem, _ = os.path.splitext(filename)
+            logo_lookup[_normalize_house_name(stem)] = filename
+    return logo_lookup
+
+
+def _get_public_points_context():
+    today = datetime.now().strftime('%Y-%m-%d')
+    final_day = core.EVENT_DATES['day6']
+    is_final_day = today == final_day
+    final_day_released = is_final_day_released()
+    event_dates = list(core.EVENT_DATES.values())
+
+    if final_day_released:
+        dates = event_dates
+        show_participation = True
+        flash_message = None
+    elif today >= final_day:
+        dates = event_dates[:-1]
+        show_participation = False
+        flash_message = "Results currently shown are based on Day 1–5 only. Day 6 totals will be released at the closing ceremony."
+    else:
+        dates = event_dates[:-1]
+        show_participation = False
+        flash_message = None
+
+    return {
+        'today': today,
+        'dates': dates,
+        'is_final_day': is_final_day,
+        'final_day_released': final_day_released,
+        'show_participation': show_participation,
+        'flash_message': flash_message
+    }
+
+
+def _build_public_house_points_breakdown():
+    houses = _all_houses(core.House.id)
+    context = _get_public_points_context()
+    logo_lookup = _get_house_logo_lookup()
+
+    house_rows = {
+        house['_id']: {
+            'house_id': house['_id'],
+            'name': house.get('name', ''),
+            'color': house.get('color', '#133a55'),
+            'color_name': house.get('color_name', 'House'),
+            'logo_file': logo_lookup.get(_normalize_house_name(house.get('name', ''))),
+            'points': 0,
+            'participation_points': house.get('participation_points', 0) if context['show_participation'] else 0,
+            'total_points': 0,
+            'entries': []
+        }
+        for house in houses
+    }
+
+    events = _events_for_dates(context['dates'])
+
+    player_cache = {}
+    for event in events:
+        category = event.get('category', 'Individual')
+        for pos_key, pos in [('manual_1st_player_id', '1st'),
+                             ('manual_2nd_player_id', '2nd'),
+                             ('manual_3rd_player_id', '3rd')]:
+            player_id = event.get(pos_key)
+            if not player_id:
+                continue
+            if player_id in player_cache:
+                player = player_cache[player_id]
+            else:
+                player = _player_by_id(player_id)
+                player_cache[player_id] = player
+            if not player:
+                continue
+
+            house_id = player.get('house_id1')
+            if not house_id or house_id not in house_rows:
+                continue
+
+            points = calculate_event_points(event, pos, house_id)
+            house_rows[house_id]['points'] += points
+            house_rows[house_id]['entries'].append({
+                'type': 'event',
+                'event_name': event.get('name', 'Unnamed Event'),
+                'event_type': event.get('event_type', 'general'),
+                'category': category,
+                'position': pos,
+                'player_name': player.get('name', 'Unknown Player'),
+                'points': points,
+                'start_time': event.get('start_time'),
+                'location': event.get('location', 'TBD')
+            })
+
+    ranked = []
+    for house in houses:
+        row = house_rows[house['_id']]
+        if context['show_participation'] and row['participation_points']:
+            row['entries'].append({
+                'type': 'participation',
+                'event_name': 'Participation Points',
+                'event_type': 'management',
+                'category': 'Manual',
+                'position': 'Added',
+                'player_name': '',
+                'points': row['participation_points'],
+                'start_time': None,
+                'location': 'Management'
+            })
+        row['entries'].sort(key=lambda entry: (
+            entry['type'] != 'event',
+            entry.get('start_time') or '',
+            entry.get('event_name') or ''
+        ))
+        row['total_points'] = row['points'] + row['participation_points']
+        ranked.append(row)
+
+    ranked.sort(key=lambda x: (-x['total_points'], x['house_id']))
+    return ranked, context
+
+
+# ============= 公开路由 =============
+@core.app.route('/')
+@core.app.route('/home')
+def home():
+    houses = _all_houses(core.House.points.desc())
+    public_context = _get_public_points_context()
+    today = public_context['today']
+    is_final_day = public_context['is_final_day']
+    final_day_released = public_context['final_day_released']
+    logo_lookup = _get_house_logo_lookup()
+
+    def _sum_points_for_dates(dates):
+        totals = {}
+        if not dates:
+            return totals
+        events = _events_for_dates(dates)
+        for event in events:
+            category = event.get('category', 'Individual')
+            for pos_key, pos in [('manual_1st_player_id', '1st'),
+                                 ('manual_2nd_player_id', '2nd'),
+                                 ('manual_3rd_player_id', '3rd')]:
+                player_id = event.get(pos_key)
+                if not player_id:
+                    continue
+                player = _player_by_id(player_id)
+                if not player:
+                    continue
+                house_id = player.get('house_id1')
+                if not house_id:
+                    continue
+                points = calculate_event_points(event, pos, house_id)
+                totals[house_id] = totals.get(house_id, 0) + points
+        return totals
+
+    points_map = _sum_points_for_dates(public_context['dates'])
+    show_participation = public_context['show_participation']
+    flash_message = public_context['flash_message']
+
+    for house in houses:
+        competition_points = points_map.get(house['_id'], 0)
+        house['competition_points'] = competition_points
+        house['total_points'] = competition_points + (house.get('participation_points', 0) if show_participation else 0)
+    houses.sort(key=lambda x: (-x['total_points'], x['_id']))
+
+    top_3_houses = []
+    for idx, house in enumerate(houses[:3]):
+        top_3_houses.append({
+            'rank': idx + 1,
+            'name': house['name'],
+            'points': house['total_points'],
+            'competition_points': house.get('competition_points', 0),
+            'participation_points': house.get('participation_points', 0) if show_participation else 0,
+            'color_name': house.get('color_name', 'House'),
+            'color': house.get('color', '#133a55'),
+            'logo_file': logo_lookup.get(_normalize_house_name(house.get('name', '')))
+        })
+
+    today_display = datetime.now().strftime('%A, %B %d')
+
+    if is_final_day and not final_day_released:
+        today_events = _events_on_day(today, include_completed=False)
+    else:
+        today_events = _events_on_day(today)
+
+    return render_template('home.html',
+                         top_3_houses=top_3_houses,
+                         today_date=today_display,
+                         today_events=today_events,
+                         flash_message=flash_message,
+                         is_final_day=is_final_day,
+                         final_day_released=final_day_released)
+
+
+@core.app.route('/about/')
+def about():
+    return render_template('about.html', route='about')
+
+
+@core.app.route('/show-key')
+def show_key():
+    return f"Current secret key is: {core.app.secret_key}"
+
+
+@core.app.route('/timetable/')
+def timetable():
+    """Display the configured six-day event timetable."""
+    parsed_dates = [
+        datetime.strptime(date, '%Y-%m-%d')
+        for date in core.EVENT_DATES.values()
+    ]
+    event_day_labels = [
+        date.strftime('%A, %B ') + str(date.day) + date.strftime(', %Y')
+        for date in parsed_dates
+    ]
+    return render_template(
+        'timetable.html',
+        route='timetable',
+        event_day_labels=event_day_labels
+    )
+
+
+@core.app.route('/houses_status/')
+def houses_status():
+    ranked_rows, context = _build_public_house_points_breakdown()
+    house_rankings = []
+    color_map = {}
+    for idx, row in enumerate(ranked_rows, start=1):
+        house_rankings.append({
+            'rank': idx,
+            'name': row['name'],
+            'house_id': row['house_id'],
+            'points': row['points'],
+            'participation_points': row['participation_points'],
+            'total_points': row['total_points'],
+            'logo_file': row.get('logo_file')
+        })
+        color_map[row['name']] = row['color']
+
+    return render_template('houses_status.html',
+                         house_rankings=house_rankings,
+                         color_map=color_map,
+                         flash_message=context['flash_message'],
+                         show_participation=context['show_participation'],
+                         is_final_day=context['is_final_day'],
+                         final_day_released=context['final_day_released'])
+
+
+@core.app.route('/house-points-breakdown/')
+def house_points_breakdown():
+    houses, context = _build_public_house_points_breakdown()
+    competition_total = sum(h['points'] for h in houses)
+    participation_total = sum(h['participation_points'] for h in houses)
+    grand_total = sum(h['total_points'] for h in houses)
+
+    return render_template(
+        'house_points_breakdown.html',
+        houses=houses,
+        competition_total=competition_total,
+        participation_total=participation_total,
+        grand_total=grand_total,
+        flash_message=context['flash_message'],
+        show_participation=context['show_participation'],
+        is_final_day=context['is_final_day'],
+        final_day_released=context['final_day_released']
+    )
+
+
+def _is_event_locked(event):
+    return False
+
+
+def _format_track_time(total_seconds):
+    if total_seconds is None:
+        return ''
+    minutes = int(total_seconds // 60)
+    seconds = total_seconds - (minutes * 60)
+    return f"{minutes}:{seconds:05.2f}"
+
+
+def _compute_track_field_qualifiers(heats):
+    heats_by = {1: [], 2: [], 3: []}
+    for lane in heats:
+        if not lane.get('house_id'):
+            continue
+        if lane.get('time_total') is None:
+            continue
+        heats_by[lane['heat_number']].append(lane)
+
+    heat_winners = []
+    winner_ids = set()
+    for heat_num in [1, 2, 3]:
+        lanes = heats_by.get(heat_num, [])
+        if not lanes:
+            continue
+        winner = min(lanes, key=lambda x: x['time_total'])
+        heat_winners.append(winner)
+        winner_ids.add(str(winner['_id']))
+
+    remaining = []
+    for lanes in heats_by.values():
+        for lane in lanes:
+            if str(lane['_id']) not in winner_ids:
+                remaining.append(lane)
+
+    remaining.sort(key=lambda x: x['time_total'])
+    fastest_next = remaining[:3]
+    qualifiers = heat_winners + fastest_next
+    return heat_winners, fastest_next, qualifiers
+
+
+def _track_field_has_finals(track_field_type):
+    return track_field_type not in ['400m', '800m', 'long_jump']
+
+
+def _compute_general_standings(round3_matches, general_type):
+    standings = {}
+    for match in round3_matches:
+        h1 = match.get('house1_id')
+        h2 = match.get('house2_id')
+        for hid in [h1, h2]:
+            if not hid:
+                continue
+            if hid not in standings:
+                standings[hid] = {
+                    'house_id': hid,
+                    'wins': 0,
+                    'losses': 0,
+                    'points_for': 0,
+                    'points_against': 0,
+                    'survivors': 0
+                }
+
+        if match.get('status') != 'completed':
+            continue
+
+        score1 = match.get('score1', 0)
+        score2 = match.get('score2', 0)
+        if h1:
+            standings[h1]['points_for'] += score1
+            standings[h1]['points_against'] += score2
+        if h2:
+            standings[h2]['points_for'] += score2
+            standings[h2]['points_against'] += score1
+
+        if match.get('winner_id') == h1:
+            standings[h1]['wins'] += 1
+            if h2:
+                standings[h2]['losses'] += 1
+            if general_type == 'dodgeball':
+                standings[h1]['survivors'] += match.get('left1', 0) or 0
+        elif match.get('winner_id') == h2:
+            standings[h2]['wins'] += 1
+            if h1:
+                standings[h1]['losses'] += 1
+            if general_type == 'dodgeball':
+                standings[h2]['survivors'] += match.get('left2', 0) or 0
+
+    ranked = list(standings.values())
+    for row in ranked:
+        row['diff'] = row['points_for'] - row['points_against']
+        house = _house_by_id(row['house_id'])
+        row['house_name'] = house['name'] if house else row['house_id']
+
+    if general_type == 'dodgeball':
+        ranked.sort(key=lambda x: (x['wins'], x['survivors'], x['house_name']), reverse=True)
+    elif general_type == 'tennis':
+        ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
+    else:
+        ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
+    return ranked
+
+
+@core.app.route('/results/')
+def results_index():
+    archery_darts_events = _rows_to_dicts(
+        core.Event.query.filter_by(event_type='archery_darts').order_by(core.Event.start_time).all()
+    )
+
+    archery_events = []
+    for event in archery_darts_events:
+        archery_events.append({
+            '_id': event['_id'],
+            'name': event.get('name', 'Archery & Darts'),
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location', 'TBD'),
+            'event_type': event.get('event_type'),
+            'archery_darts_type': event.get('archery_darts_type', 'archery'),
+            'status': event.get('status', 0),
+            'locked': _is_event_locked(event)
+        })
+
+    track_field_events_raw = _rows_to_dicts(
+        core.Event.query.filter_by(event_type='track_field').order_by(core.Event.start_time).all()
+    )
+
+    track_field_events = []
+    long_jump_events = []
+    for event in track_field_events_raw:
+        if event.get('track_field_type') in ['long_jump']:
+            if event.get('track_field_type') == 'long_jump':
+                long_jump_events.append({
+                    '_id': event['_id'],
+                    'name': event.get('name', 'Long Jump'),
+                    'start_time': event.get('start_time'),
+                    'end_time': event.get('end_time'),
+                    'location': event.get('location', 'TBD'),
+                    'track_field_type': event.get('track_field_type', 'long_jump'),
+                    'status': event.get('status', 0),
+                    'locked': _is_event_locked(event)
+                })
+            continue
+        track_field_events.append({
+            '_id': event['_id'],
+            'name': event.get('name', 'Track & Field'),
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location', 'TBD'),
+            'track_field_type': event.get('track_field_type', 'track'),
+            'status': event.get('status', 0),
+            'locked': _is_event_locked(event)
+        })
+
+    swimming_events_raw = _rows_to_dicts(
+        core.Event.query.filter_by(event_type='swimming').order_by(core.Event.start_time).all()
+    )
+
+    swimming_events = []
+    for event in swimming_events_raw:
+        swimming_events.append({
+            '_id': event['_id'],
+            'name': event.get('name', 'Swimming'),
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location', 'TBD'),
+            'status': event.get('status', 0),
+            'locked': _is_event_locked(event)
+        })
+
+    kayaking_events_raw = _rows_to_dicts(
+        core.Event.query.filter_by(event_type='kayaking').order_by(core.Event.start_time).all()
+    )
+
+    kayaking_events = []
+    for event in kayaking_events_raw:
+        kayaking_events.append({
+            '_id': event['_id'],
+            'name': event.get('name', 'Kayaking'),
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location', 'TBD'),
+            'status': event.get('status', 0),
+            'locked': _is_event_locked(event)
+        })
+
+    football_events_raw = _rows_to_dicts(
+        core.Event.query.filter_by(event_type='football').order_by(core.Event.start_time).all()
+    )
+
+    football_events = []
+    for event in football_events_raw:
+        football_events.append({
+            '_id': event['_id'],
+            'name': event.get('name', 'Football'),
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location', 'TBD'),
+            'status': event.get('status', 0),
+            'locked': _is_event_locked(event)
+        })
+
+    general_team_types = {'basketball', 'frisbee', 'volleyball', 'table_tennis', 'armwrestling', 'dodgeball', 'tug_of_war', 'badminton', 'tennis'}
+    general_type_labels = {
+        'basketball': 'Basketball',
+        'frisbee': 'Frisbee',
+        'volleyball': 'Volleyball',
+        'table_tennis': 'Table Tennis',
+        'badminton': 'Badminton',
+        'tennis': 'Tennis',
+        'armwrestling': 'Arm Wrestling',
+        'dodgeball': 'Dodgeball',
+        'tug_of_war': 'Tug of War'
+    }
+    general_events_raw = _rows_to_dicts(
+        core.Event.query.filter_by(event_type='general').order_by(core.Event.start_time).all()
+    )
+    general_team_events = []
+    for event in general_events_raw:
+        gtype = event.get('general_type')
+        if gtype not in general_team_types:
+            continue
+        general_team_events.append({
+            '_id': event['_id'],
+            'name': event.get('name', 'General Team Game'),
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location', 'TBD'),
+            'general_type': gtype,
+            'general_type_label': general_type_labels.get(gtype, gtype),
+            'status': event.get('status', 0),
+            'locked': _is_event_locked(event)
+        })
+
+    eating_events_raw = _rows_to_dicts(
+        core.Event.query.filter_by(event_type='eating').order_by(core.Event.start_time).all()
+    )
+    eating_events = []
+    for event in eating_events_raw:
+        eating_events.append({
+            '_id': event['_id'],
+            'name': event.get('name', 'Food Eating'),
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location', 'TBD'),
+            'status': event.get('status', 0),
+            'locked': _is_event_locked(event)
+        })
+
+    all_events = []
+    for event in archery_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': f"Archery & Darts ({'Darts' if event.get('archery_darts_type') == 'darts' else 'Archery'})",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/archery-darts/{event['_id']}/"
+        })
+
+    for event in track_field_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': f"Track & Field ({event.get('track_field_type')})",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/track-field/{event['_id']}/"
+        })
+
+    for event in long_jump_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': "Track & Field (Long Jump)",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/track-field/long-jump/{event['_id']}/"
+        })
+
+    for event in swimming_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': "Swimming",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/swimming/{event['_id']}/"
+        })
+
+    for event in kayaking_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': "Kayaking",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/kayaking/{event['_id']}/"
+        })
+
+    for event in football_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': "Football",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/football/{event['_id']}/"
+        })
+
+    for event in general_team_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': f"General ({event.get('general_type_label')})",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/general-team/{event['_id']}/"
+        })
+
+    for event in eating_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': "Food Eating",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/eating/{event['_id']}/"
+        })
+
+    all_events.sort(key=lambda x: (x.get('name') or '').lower())
+
+    return render_template(
+        'results_index.html',
+        all_events=all_events
+    )
+
+
+@core.app.route('/results/archery-darts/<string:event_id>/')
+def results_archery_darts_detail(event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        return redirect(url_for('results_index'))
+
+    event = _event_by_id(event_id)
+    if not event or event.get('event_type') != 'archery_darts':
+        return redirect(url_for('results_index'))
+
+    locked = _is_event_locked(event)
+    is_darts = event.get('archery_darts_type') == 'darts'
+
+    houses = _all_houses()
+    house_map = {h['_id']: h for h in houses}
+    color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
+
+    qualifiers = _rows_to_dicts(
+        core.ArcheryDartsQualifying.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.ArcheryDartsQualifying.rank)
+        .all()
+    )
+    for q in qualifiers:
+        if q.get('status') is None:
+            q['status'] = 'completed' if q.get('score') is not None else 'pending'
+    qualifiers.sort(key=lambda x: x.get('rank') or 999)
+
+    finals = _rows_to_dicts(
+        core.ArcheryDartsFinal.query
+        .filter_by(event_id=event_obj_id)
+        .all()
+    )
+    finals_by_round = {m.get('round'): m for m in finals}
+
+    medalists = {}
+    gold = finals_by_round.get('gold')
+    bronze = finals_by_round.get('bronze')
+    if gold and bronze and gold.get('winner_id') and bronze.get('winner_id'):
+        first_house = gold['winner_id']
+        second_house = gold['house2_id'] if first_house == gold.get('house1_id') else gold.get('house1_id')
+        third_house = bronze['winner_id']
+        medalists = {
+            'gold': house_map.get(first_house),
+            'silver': house_map.get(second_house),
+            'bronze': house_map.get(third_house)
+        }
+
+    return render_template(
+        'results_archery_darts_detail.html',
+        event=event,
+        locked=locked,
+        is_darts=is_darts,
+        qualifiers=qualifiers,
+        finals=finals_by_round,
+        medalists=medalists,
+        color_map=color_map
+    )
+
+
+@core.app.route('/results/track-field/<string:event_id>/')
+def results_track_field_detail(event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        return redirect(url_for('results_index'))
+
+    event = _event_by_id(event_id)
+    if not event or event.get('event_type') != 'track_field':
+        return redirect(url_for('results_index'))
+
+    if event.get('track_field_type') in ['long_jump']:
+        return redirect(url_for('results_index'))
+
+    locked = _is_event_locked(event)
+
+    houses = _all_houses()
+    house_map = {h['_id']: h for h in houses}
+    color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
+
+    heats = _rows_to_dicts(
+        core.TrackFieldHeat.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.TrackFieldHeat.heat_number, core.TrackFieldHeat.lane_number)
+        .all()
+    )
+    heats_by = {1: [], 2: [], 3: []}
+    for lane in heats:
+        house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
+        lane['house_name'] = house['name'] if house else 'N/A'
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
+        heats_by[lane['heat_number']].append(lane)
+    race_entries = []
+    if event.get('track_field_type') == '800m':
+        for index, lane in enumerate(heats, start=1):
+            lane['display_lane_number'] = index
+            race_entries.append(lane)
+
+    heat_winners, fastest_next, qualifiers = _compute_track_field_qualifiers(heats)
+
+    finals = []
+    finals_ranked = []
+    if _track_field_has_finals(event.get('track_field_type')):
+        finals = _rows_to_dicts(
+            core.TrackFieldFinal.query
+            .filter_by(event_id=event_obj_id)
+            .order_by(core.TrackFieldFinal.lane_number)
+            .all()
+        )
+        for lane in finals:
+            house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
+            lane['house_name'] = house['name'] if house else 'N/A'
+            if lane.get('status') == 'dnf':
+                lane['time_display'] = 'N/A'
+            else:
+                lane['time_display'] = _format_track_time(lane.get('time_total'))
+            if lane.get('time_total') is not None:
+                finals_ranked.append(lane)
+        finals_ranked.sort(key=lambda x: x.get('time_total') or 999999)
+
+    heats_ranked = [l for l in heats if l.get('time_total') is not None]
+    heats_ranked.sort(key=lambda x: x.get('time_total'))
+
+    return render_template(
+        'results_track_field_detail.html',
+        event=event,
+        locked=locked,
+        heats_by=heats_by,
+        heat_winners=heat_winners,
+        fastest_next=fastest_next,
+        qualifiers=qualifiers,
+        finals=finals,
+        finals_ranked=finals_ranked,
+        heats_ranked=heats_ranked,
+        race_entries=race_entries,
+        color_map=color_map
+    )
+
+
+@core.app.route('/results/track-field/long-jump/<string:event_id>/')
+def results_track_field_long_jump(event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        return redirect(url_for('results_index'))
+
+    event = _event_by_id(event_id)
+    if not event or event.get('event_type') != 'track_field':
+        return redirect(url_for('results_index'))
+
+    if event.get('track_field_type') != 'long_jump':
+        return redirect(url_for('results_index'))
+
+    locked = _is_event_locked(event)
+
+    results = _rows_to_dicts(
+        core.TrackFieldLongJump.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.TrackFieldLongJump.house_id)
+        .all()
+    )
+    for row in results:
+        house = _house_by_id(row.get('house_id'))
+        row['house_name'] = house['name'] if house else row.get('house_id')
+
+    ranked = [r for r in results if r.get('best') is not None]
+    ranked.sort(key=lambda x: x.get('best', 0), reverse=True)
+    for idx, row in enumerate(ranked, start=1):
+        row['rank'] = idx
+
+    return render_template(
+        'results_track_field_long_jump.html',
+        event=event,
+        locked=locked,
+        results=results,
+        ranked=ranked
+    )
+
+
+@core.app.route('/results/swimming/<string:event_id>/')
+def results_swimming_detail(event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        return redirect(url_for('results_index'))
+
+    event = _event_by_id(event_id)
+    if not event or event.get('event_type') != 'swimming':
+        return redirect(url_for('results_index'))
+
+    locked = _is_event_locked(event)
+
+    houses = _all_houses()
+    house_map = {h['_id']: h for h in houses}
+    color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
+
+    heats = _rows_to_dicts(
+        core.SwimmingHeat.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.SwimmingHeat.lane_number)
+        .all()
+    )
+    for lane in heats:
+        house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
+        lane['house_name'] = house['name'] if house else 'N/A'
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
+
+    ranked_heats = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])
+    qualifiers = ranked_heats[:6]
+
+    finals = _rows_to_dicts(
+        core.SwimmingFinal.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.SwimmingFinal.lane_number)
+        .all()
+    )
+    finals_ranked = []
+    for lane in finals:
+        house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
+        lane['house_name'] = house['name'] if house else 'N/A'
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('time_total') is not None:
+            finals_ranked.append(lane)
+    finals_ranked.sort(key=lambda x: x.get('time_total') or 999999)
+
+    return render_template(
+        'results_swimming_detail.html',
+        event=event,
+        locked=locked,
+        heats=heats,
+        qualifiers=qualifiers,
+        finals=finals,
+        finals_ranked=finals_ranked,
+        color_map=color_map
+    )
+
+
+@core.app.route('/results/kayaking/<string:event_id>/')
+def results_kayaking_detail(event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        return redirect(url_for('results_index'))
+
+    event = _event_by_id(event_id)
+    if not event or event.get('event_type') != 'kayaking':
+        return redirect(url_for('results_index'))
+
+    locked = _is_event_locked(event)
+
+    houses = _all_houses()
+    house_map = {h['_id']: h for h in houses}
+    color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
+
+    results = _rows_to_dicts(
+        core.KayakingResult.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.KayakingResult.lane_number)
+        .all()
+    )
+    ranked = []
+    non_ranked = []
+    for lane in results:
+        house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
+        lane['house_name'] = house['name'] if house else 'N/A'
+        if lane.get('status') == 'dnf':
+            lane['time_display'] = 'N/A'
+        else:
+            lane['time_display'] = _format_track_time(lane.get('time_total'))
+        if lane.get('time_total') is not None:
+            ranked.append(lane)
+        else:
+            non_ranked.append(lane)
+
+    ranked.sort(key=lambda x: x.get('time_total') or 999999)
+    for idx, lane in enumerate(ranked, start=1):
+        lane['rank'] = idx
+    non_ranked.sort(key=lambda x: x.get('lane_number') or 999999)
+    rankings_all = ranked + non_ranked
+
+    return render_template(
+        'results_kayaking_detail.html',
+        event=event,
+        locked=locked,
+        results=results,
+        rankings=ranked,
+        rankings_all=rankings_all,
+        color_map=color_map
+    )
+
+
+@core.app.route('/results/football/<string:event_id>/')
+def results_football_detail(event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        return redirect(url_for('results_index'))
+
+    event = _event_by_id(event_id)
+    if not event or event.get('event_type') != 'football':
+        return redirect(url_for('results_index'))
+
+    locked = _is_event_locked(event)
+
+    houses = _all_houses()
+    house_map = {h['_id']: h for h in houses}
+    color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
+
+    round1_matches = _rows_to_dicts(
+        core.FootballRound1Match.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.FootballRound1Match.match_number)
+        .all()
+    )
+    round2_matches = _rows_to_dicts(
+        core.FootballRound2Match.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.FootballRound2Match.match_number)
+        .all()
+    )
+    round3_matches = _rows_to_dicts(
+        core.FootballRound3Match.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.FootballRound3Match.match_number)
+        .all()
+    )
+
+    for m in round1_matches:
+        team1_names = []
+        team2_names = []
+        for hid in m.get('team1_houses', []):
+            house = house_map.get(hid) if hid else None
+            team1_names.append(house['name'] if house else 'N/A')
+        for hid in m.get('team2_houses', []):
+            house = house_map.get(hid) if hid else None
+            team2_names.append(house['name'] if house else 'N/A')
+        m['team1_names'] = team1_names
+        m['team2_names'] = team2_names
+
+    for m in round2_matches:
+        h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
+        h2 = house_map.get(m.get('house2_id')) if m.get('house2_id') else None
+        m['house1_name'] = h1['name'] if h1 else 'N/A'
+        m['house2_name'] = h2['name'] if h2 else 'N/A'
+
+    for m in round3_matches:
+        h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
+        h2 = house_map.get(m.get('house2_id')) if m.get('house2_id') else None
+        m['house1_name'] = h1['name'] if h1 else 'N/A'
+        m['house2_name'] = h2['name'] if h2 else 'N/A'
+
+    standings = {}
+    for m in round3_matches:
+        h1 = m.get('house1_id')
+        h2 = m.get('house2_id')
+        if not h1 or not h2:
+            continue
+        for h in [h1, h2]:
+            if h not in standings:
+                standings[h] = {'house_id': h, 'wins': 0, 'diff': 0, 'points_for': 0}
+
+        if m.get('score1') is None or m.get('score2') is None:
+            continue
+        s1 = int(m.get('score1'))
+        s2 = int(m.get('score2'))
+        standings[h1]['points_for'] += s1
+        standings[h2]['points_for'] += s2
+        standings[h1]['diff'] += s1 - s2
+        standings[h2]['diff'] += s2 - s1
+        if s1 > s2:
+            standings[h1]['wins'] += 1
+        elif s2 > s1:
+            standings[h2]['wins'] += 1
+
+    standings_list = list(standings.values())
+    for row in standings_list:
+        house = house_map.get(row['house_id'])
+        row['house_name'] = house['name'] if house else row['house_id']
+    standings_list.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
+
+    return render_template(
+        'results_football_detail.html',
+        event=event,
+        locked=locked,
+        round1_matches=round1_matches,
+        round2_matches=round2_matches,
+        round3_matches=round3_matches,
+        standings=standings_list,
+        color_map=color_map
+    )
+
+
+@core.app.route('/results/general-team/<string:event_id>/')
+def results_general_team_detail(event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        return redirect(url_for('results_index'))
+
+    event = _event_by_id(event_id)
+    if not event or event.get('event_type') != 'general':
+        return redirect(url_for('results_index'))
+
+    general_team_types = {'basketball', 'frisbee', 'volleyball', 'table_tennis', 'armwrestling', 'dodgeball', 'tug_of_war', 'badminton', 'tennis'}
+    if event.get('general_type') not in general_team_types:
+        return redirect(url_for('results_index'))
+
+    is_badminton = event.get('general_type') == 'badminton'
+    is_tennis = event.get('general_type') == 'tennis'
+    is_dodgeball = event.get('general_type') == 'dodgeball'
+    winner_only = event.get('general_type') in ['armwrestling', 'dodgeball', 'tug_of_war']
+
+    locked = _is_event_locked(event)
+
+    houses = _all_houses()
+    house_map = {h['_id']: h for h in houses}
+
+    round1_matches = _rows_to_dicts(
+        core.GeneralMatch.query
+        .filter_by(event_id=event_obj_id, round='1')
+        .order_by(core.GeneralMatch.match_number)
+        .all()
+    )
+    round2_matches = _rows_to_dicts(
+        core.GeneralMatch.query
+        .filter_by(event_id=event_obj_id, round='2')
+        .order_by(core.GeneralMatch.match_number)
+        .all()
+    )
+    round3_matches = _rows_to_dicts(
+        core.GeneralMatch.query
+        .filter_by(event_id=event_obj_id, round='3')
+        .order_by(core.GeneralMatch.match_number)
+        .all()
+    )
+
+    for m in round1_matches:
+        if not m.get('house1_name'):
+            h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
+            m['house1_name'] = h1['name'] if h1 else 'N/A'
+        if not m.get('house2_name'):
+            h2 = house_map.get(m.get('house2_id')) if m.get('house2_id') else None
+            m['house2_name'] = h2['name'] if h2 else 'N/A'
+        if winner_only and m.get('winner_id'):
+            w = house_map.get(m.get('winner_id'))
+            m['winner_name'] = w['name'] if w else 'N/A'
+
+    for m in round2_matches:
+        h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
+        h2 = house_map.get(m.get('house2_id')) if m.get('house2_id') else None
+        m['house1_name'] = h1['name'] if h1 else 'N/A'
+        m['house2_name'] = h2['name'] if h2 else 'N/A'
+        if winner_only and m.get('winner_id'):
+            w = house_map.get(m.get('winner_id'))
+            m['winner_name'] = w['name'] if w else 'N/A'
+
+    for m in round3_matches:
+        h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
+        h2 = house_map.get(m.get('house2_id')) if m.get('house2_id') else None
+        m['house1_name'] = h1['name'] if h1 else 'N/A'
+        m['house2_name'] = h2['name'] if h2 else 'N/A'
+        if winner_only and m.get('winner_id'):
+            w = house_map.get(m.get('winner_id'))
+            m['winner_name'] = w['name'] if w else 'N/A'
+
+    standings = _compute_general_standings(round3_matches, event.get('general_type'))
+
+    return render_template(
+        'results_general_team_detail.html',
+        event=event,
+        locked=locked,
+        is_badminton=is_badminton,
+        is_tennis=is_tennis,
+        is_dodgeball=is_dodgeball,
+        winner_only=winner_only,
+        round1_matches=round1_matches,
+        round2_matches=round2_matches,
+        round3_matches=round3_matches,
+        standings=standings
+    )
+
+
+@core.app.route('/results/eating/<string:event_id>/')
+def results_eating_detail(event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        return redirect(url_for('results_index'))
+
+    event = _event_by_id(event_id)
+    if not event or event.get('event_type') != 'eating':
+        return redirect(url_for('results_index'))
+
+    locked = _is_event_locked(event)
+
+    final_results = _rows_to_dicts(
+        core.EatingRound.query
+        .filter_by(event_id=event_obj_id, result_type='final_ranking')
+        .order_by(core.EatingRound.rank)
+        .all()
+    )
+
+    rankings = []
+
+    if final_results:
+        for row in final_results:
+            house = _house_by_id(row.get('house_id'))
+            rankings.append({
+                'house_id': row.get('house_id'),
+                'house_name': house['name'] if house else row.get('house_id'),
+                'rank': row.get('rank')
+            })
+    else:
+        house_points = {}
+        all_results = _rows_to_dicts(
+            core.EatingRound.query
+            .filter(core.EatingRound.event_id == event_obj_id)
+            .filter(core.EatingRound.round.in_([1, 2, 3]))
+            .all()
+        )
+        for result in all_results:
+            house_id = result.get('house_id')
+            if not house_id:
+                continue
+            if house_id not in house_points:
+                house_points[house_id] = 0
+            house_points[house_id] += result.get('points', 0)
+
+        for house_id, points in house_points.items():
+            house = _house_by_id(house_id)
+            if house:
+                rankings.append({
+                    'house_id': house['_id'],
+                    'house_name': house['name'],
+                    'total_points': points
+                })
+        rankings.sort(key=lambda x: (-x['total_points'], x['house_id']))
+        for index, row in enumerate(rankings, start=1):
+            row['rank'] = index
+
+    return render_template(
+        'results_eating_detail.html',
+        event=event,
+        locked=locked,
+        rankings=rankings
+    )
+
+
+# ============= API 路由 =============
+@core.app.route('/autocomplete/players', methods=['GET'])
+def autocomplete_players():
+    query = request.args.get('q', '')
+    players = (
+        core.Player.query
+        .filter(core.Player.name.ilike(f'%{query}%'))
+        .order_by(core.Player.name)
+        .limit(5)
+        .all()
+    )
+    return jsonify([p.name for p in players])
+
+
+# ============= 调试路由 =============
+@core.app.route('/debug/check-event/<string:event_id>')
+def debug_check_event(event_id):
+    try:
+        event = _event_by_id(event_id)
+        if event:
+            return {
+                'id': str(event['_id']),
+                'name': event.get('name'),
+                'event_type': event.get('event_type'),
+                'mixed_type': event.get('mixed_type'),
+                'status': event.get('status')
+            }
+        return {'error': 'Event not found'}
+    except Exception as e:
+        return {'error': str(e)}
+
+
+# ============= 错误处理 =============
+@core.app.errorhandler(404)
+def page_not_found(e):
+    return render_template('404.html'), 404
+
+
+@core.app.context_processor
+def utility_processor():
+    start_date = datetime.strptime(core.EVENT_DATES['day1'], '%Y-%m-%d')
+    end_date = datetime.strptime(core.EVENT_DATES['day6'], '%Y-%m-%d')
+    if start_date.month == end_date.month and start_date.year == end_date.year:
+        event_date_range = (
+            f"{start_date.strftime('%B')} {start_date.day}-{end_date.day}, "
+            f"{end_date.year}"
+        )
+    else:
+        event_date_range = (
+            f"{start_date.strftime('%B')} {start_date.day} - "
+            f"{end_date.strftime('%B')} {end_date.day}, {end_date.year}"
+        )
+    return dict(now=datetime.now, event_date_range=event_date_range)
+
+@core.app.before_request
+def track_client_ip():
+    # 代理时优先 X-Forwarded-For
+    ip = request.headers.get('X-Forwarded-For', request.remote_addr)
+    if ip and ',' in ip:
+        ip = ip.split(',')[0].strip()
+
+    # 这里只是演示，生产写日志或存 DB
+    print(f"[访问日志] URL={request.path} IP={ip} UA={request.user_agent.string}")

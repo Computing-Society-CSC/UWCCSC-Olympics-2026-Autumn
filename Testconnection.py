@@ -2,7 +2,7 @@
 # 连接参数统一来自 .env（通过 config.py 读取），密码在输出中已脱敏。
 from sqlalchemy import create_engine, text
 
-import config
+from backend import config
 
 print(f".env 文件: {config.ENV_FILE}")
 print(f"Database URL: {config.DATABASE_URL_SAFE}")

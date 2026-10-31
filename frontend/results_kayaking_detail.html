@@ -1,0 +1,76 @@
+<!-- templates/results_kayaking_detail.html -->
+{% extends "base.html" %}
+
+{% block title %}Results - {{ event.name }} - UWC CSC Winter Olympics 2026{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }}</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">Kayaking results overview</p>
+        </div>
+        <div>
+            <a href="/results/" class="btn btn-secondary">Back to Results</a>
+        </div>
+    </div>
+
+    {% if locked %}
+    <div style="background: #fff3cd; color: #856404; padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 2rem;">
+        Final-day results will be revealed at the closing ceremony.
+    </div>
+    {% endif %}
+
+    {% if rankings %}
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Top 3 Podium</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+            {% for row in rankings[:3] %}
+            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if loop.index == 1 %}#FFD700{% elif loop.index == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
+                <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
+                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
+                <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
+                    {% if locked %}TBD{% else %}{{ row.time_display if row.time_display else '-' }}{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Ranking</h3>
+    {% if rankings_all %}
+        <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Rank</th>
+                    <th style="width: 80px;">Lane</th>
+                    <th>House</th>
+                    <th style="width: 140px;">Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lane in rankings_all %}
+                <tr>
+                    <td>{% if lane.rank %}#{{ lane.rank }}{% else %}-{% endif %}</td>
+                    <td>{{ lane.lane_number }}</td>
+                    <td>
+                        <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                            <span style="width: 10px; height: 10px; border-radius: 50%; background: {{ color_map.get(lane.house_id, '#ccc') }};"></span>
+                            {{ lane.house_name }}
+                        </span>
+                    </td>
+                    <td>{% if locked %}TBD{% else %}{{ lane.time_display if lane.time_display else '-' }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <div style="color: var(--text-light);">No results yet.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

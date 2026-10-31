@@ -1,0 +1,95 @@
+<!-- templates/results_track_field_long_jump.html -->
+{% extends "base.html" %}
+
+{% block title %}Results - {{ event.name }} - UWC CSC Winter Olympics 2026{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }}</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">Long jump results (best of two attempts)</p>
+        </div>
+        <div>
+            <a href="/results/" class="btn btn-secondary">Back to Results</a>
+        </div>
+    </div>
+
+    {% if locked %}
+    <div style="background: #fff3cd; color: #856404; padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 2rem;">
+        Final-day results will be revealed at the closing ceremony.
+    </div>
+    {% endif %}
+
+    {% if ranked %}
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Top 3 Podium</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+            {% for row in ranked[:3] %}
+            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if loop.index == 1 %}#FFD700{% elif loop.index == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
+                <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
+                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
+                <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
+                    {% if locked %}TBD{% else %}{{ row.best }}{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Attempts</h3>
+        <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>House</th>
+                    <th style="width: 140px;">Attempt 1</th>
+                    <th style="width: 140px;">Attempt 2</th>
+                    <th style="width: 140px;">Best</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in results %}
+                <tr>
+                    <td>{{ row.house_name }}</td>
+                    <td>{% if locked %}TBD{% else %}{{ row.attempt1 if row.attempt1 is not none else '-' }}{% endif %}</td>
+                    <td>{% if locked %}TBD{% else %}{{ row.attempt2 if row.attempt2 is not none else '-' }}{% endif %}</td>
+                    <td>{% if locked %}TBD{% else %}{{ row.best if row.best is not none else '-' }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Rankings</h3>
+        {% if ranked %}
+        <div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Rank</th>
+                    <th>House</th>
+                    <th style="width: 140px;">Best</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in ranked %}
+                <tr>
+                    <td>#{{ row.rank }}</td>
+                    <td>{{ row.house_name }}</td>
+                    <td>{% if locked %}TBD{% else %}{{ row.best }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <div style="color: var(--text-light);">No results yet.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -3,12 +3,8 @@ import socket
 import sys
 from urllib.parse import quote
 
-import config
-
-import core
-import routes_public  # noqa: F401
-import routes_management  # noqa: F401
-import routes_sports  # noqa: F401
+from backend import app
+from backend import config
 
 
 def main():
@@ -44,9 +40,9 @@ def main():
 
     # extra_files：让重载器同时监听 .env，改完 .env 保存即自动重启生效
     # （仅在 DEBUG=True 时生效；DEBUG=False 需手动重启）
-    core.app.run(host=config.HOST, port=config.PORT,
-                 debug=config.DEBUG, threaded=True,
-                 extra_files=[config.ENV_FILE])
+    app.run(host=config.HOST, port=config.PORT,
+            debug=config.DEBUG, threaded=True,
+            extra_files=[config.ENV_FILE])
 
 
 if __name__ == '__main__':

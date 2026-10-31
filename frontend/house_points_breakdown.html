@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+
+{% block title %}House Points Breakdown - UWC CSC Winter Olympics 2026{% endblock %}
+
+{% block css_style %}
+<style>
+    .breakdown-container {
+        max-width: 1200px;
+        margin: 2rem auto;
+        padding: 0 2rem 2rem;
+    }
+
+    .hero-section {
+        text-align: center;
+        margin-bottom: 2rem;
+        padding: 3rem 2rem;
+        background: linear-gradient(135deg, var(--uwc-blue), var(--uwc-green));
+        border-radius: 24px;
+        color: white;
+    }
+
+    .hero-section h1 {
+        font-size: 2.5rem;
+        margin-bottom: 0.9rem;
+    }
+
+    .hero-section p {
+        max-width: 680px;
+        margin: 0 auto;
+        font-size: 1.05rem;
+        color: rgba(255,255,255,0.94);
+    }
+
+    .flash-banner {
+        margin: 1.25rem auto 0;
+        max-width: 42rem;
+        background: rgba(255, 243, 205, 0.92);
+        border: 1px solid rgba(133, 100, 4, 0.12);
+        border-radius: 16px;
+        padding: 0.95rem 1.15rem;
+        color: #6f5408;
+    }
+
+    .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+        flex-wrap: wrap;
+    }
+
+    .topbar-note {
+        color: var(--text-light);
+        max-width: 720px;
+    }
+
+    .topbar-link {
+        text-decoration: none;
+        background: white;
+        color: var(--uwc-blue);
+        border: 1px solid rgba(19, 58, 85, 0.12);
+        box-shadow: var(--shadow-subtle);
+        border-radius: 999px;
+        padding: 0.65rem 1.15rem;
+        font-weight: 600;
+    }
+
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .summary-card {
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        padding: 1.25rem 1.35rem;
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .summary-label {
+        color: var(--text-light);
+        font-size: 0.85rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        margin-bottom: 0.45rem;
+    }
+
+    .summary-value {
+        color: var(--uwc-blue);
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    .summary-note {
+        color: var(--text-light);
+        font-size: 0.92rem;
+        margin-top: 0.5rem;
+    }
+
+    .house-list {
+        display: grid;
+        gap: 1.25rem;
+    }
+
+    .house-card {
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        box-shadow: var(--shadow-subtle);
+        padding: 1.35rem;
+    }
+
+    .house-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1rem;
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .house-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+    }
+
+    .house-card.ikaya-house {
+        --house-rank-gradient: linear-gradient(to bottom, #ff4d4d 0%, #ff9f1c 22%, #ffe66d 44%, #2ecc71 66%, #40c4ff 82%, #7b61ff 100%);
+    }
+
+    .rank-pill {
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        background: var(--house-rank-gradient, linear-gradient(90deg, var(--house-accent, #133a55), color-mix(in srgb, var(--house-accent, #133a55) 76%, #10283b)));
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 1.1rem;
+    }
+
+    .house-card.ikaya-house .rank-pill {
+        background: linear-gradient(to bottom, #ff4d4d 0%, #ff9f1c 22%, #ffe66d 44%, #2ecc71 66%, #40c4ff 82%, #7b61ff 100%);
+    }
+
+    .house-logo {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        background: #f8f9fa;
+        border: 1px solid rgba(19, 58, 85, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }
+
+    .house-logo img {
+        width: 46px;
+        height: 46px;
+        object-fit: contain;
+    }
+
+    .house-logo-fallback {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: 700;
+        font-size: 1.2rem;
+        background: var(--house-rank-gradient, linear-gradient(var(--house-accent, #133a55), color-mix(in srgb, var(--house-accent, #133a55) 76%, #10283b)));
+    }
+
+    .house-name {
+        color: var(--uwc-blue);
+        font-size: 1.45rem;
+        margin: 0;
+    }
+
+    .house-id {
+        color: var(--text-light);
+        font-size: 0.88rem;
+        margin-top: 0.2rem;
+    }
+
+    .totals {
+        display: flex;
+        gap: 0.7rem;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .total-card {
+        background: #f8f9fa;
+        border-radius: 14px;
+        padding: 0.8rem 0.95rem;
+        min-width: 110px;
+    }
+
+    .total-card span {
+        display: block;
+        color: var(--text-light);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+    }
+
+    .total-card strong {
+        display: block;
+        color: var(--uwc-blue);
+        font-size: 1.25rem;
+        margin-top: 0.15rem;
+    }
+
+    .table-wrap {
+        overflow-x: auto;
+    }
+
+    .breakdown-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .breakdown-table th {
+        text-align: left;
+        padding: 0.8rem 0.75rem;
+        border-bottom: 1px solid rgba(19, 58, 85, 0.12);
+        color: var(--text-light);
+        font-size: 0.82rem;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+    }
+
+    .breakdown-table td {
+        padding: 0.9rem 0.75rem;
+        border-bottom: 1px solid rgba(19, 58, 85, 0.08);
+        vertical-align: top;
+    }
+
+    .entry-title {
+        color: var(--uwc-blue);
+        font-weight: 600;
+    }
+
+    .entry-meta,
+    .entry-muted {
+        color: var(--text-light);
+        font-size: 0.86rem;
+        margin-top: 0.18rem;
+    }
+
+    .points-cell {
+        text-align: right;
+        white-space: nowrap;
+        color: var(--uwc-green);
+        font-weight: 700;
+    }
+
+    .empty-state {
+        color: var(--text-light);
+        padding: 0.3rem 0.2rem 0;
+    }
+
+    @media (max-width: 760px) {
+        .breakdown-container {
+            padding: 0 1rem 2rem;
+        }
+
+        .hero-section {
+            padding: 2.2rem 1.2rem;
+        }
+
+        .hero-section h1 {
+            font-size: 2rem;
+        }
+
+        .house-card {
+            padding: 1rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="breakdown-container">
+    <div class="hero-section">
+        <h1>House Points Breakdown</h1>
+        <p>See exactly which event results are contributing to each house's visible total on the public leaderboard.</p>
+        {% if flash_message %}
+        <div class="flash-banner">{{ flash_message }}</div>
+        {% endif %}
+    </div>
+
+    <div class="house-list">
+        {% for house in houses %}
+        <section class="house-card{% if house.name in ['Ikhaya', 'Ikaya'] %} ikaya-house{% endif %}" style="--house-accent: {{ house.color }};">
+            <div class="house-header">
+                <div class="house-meta">
+                    <div class="rank-pill">#{{ loop.index }}</div>
+                    <div class="house-logo">
+                        {% if house.logo_file %}
+                        <img src="{{ url_for('static', filename='house_logos/' ~ house.logo_file) }}" alt="{{ house.name }} logo">
+                        {% else %}
+                        <div class="house-logo-fallback">{{ house.name[:1] }}</div>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <h2 class="house-name">{{ house.name }}</h2>
+                        <div class="house-id">{{ house.house_id }}</div>
+                    </div>
+                </div>
+                <div class="totals">
+                    <div class="total-card">
+                        <span>Total</span>
+                        <strong>{{ house.total_points }}</strong>
+                    </div>
+                    <div class="total-card">
+                        <span>Competition</span>
+                        <strong>{{ house.points }}</strong>
+                    </div>
+                    <div class="total-card">
+                        <span>Participation</span>
+                        <strong>{{ house.participation_points }}</strong>
+                    </div>
+                </div>
+            </div>
+
+            {% if house.entries %}
+            <div class="table-wrap">
+                <table class="breakdown-table">
+                    <thead>
+                        <tr>
+                            <th>Source</th>
+                            <th>Detail</th>
+                            <th>Date / Place</th>
+                            <th style="text-align: right;">Points</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in house.entries %}
+                        <tr>
+                            <td>
+                                <div class="entry-title">{{ entry.event_name }}</div>
+                                <div class="entry-meta">{{ entry.category }} · {{ entry.position }}</div>
+                            </td>
+                            <td>
+                                {% if entry.player_name %}
+                                <div>{{ entry.player_name }}</div>
+                                {% endif %}
+                                <div class="entry-muted">{{ entry.event_type|replace('_', ' ')|title }}</div>
+                            </td>
+                            <td>
+                                {% if entry.start_time %}
+                                <div>{{ entry.start_time }}</div>
+                                {% endif %}
+                                <div class="entry-muted">{{ entry.location }}</div>
+                            </td>
+                            <td class="points-cell">{{ entry.points }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">No visible point contributions for this house yet.</div>
+            {% endif %}
+        </section>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
