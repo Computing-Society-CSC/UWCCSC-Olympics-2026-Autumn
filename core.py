@@ -301,7 +301,7 @@ def init_default_data():
         {"id": "C4", "name": "Bayt", "color": "#0B8FAD", "points": 0, "participation_points": 0, "color_name": "Cyan"},
         {"id": "C5", "name": "Efie", "color": "#E78715", "points": 0, "participation_points": 0, "color_name": "Orange"},
         {"id": "C6", "name": "Ohana", "color": "#EF5DC7", "points": 0, "participation_points": 0, "color_name": "Pink"},
-        {"id": "F0", "name": "Faculty Team", "color": "#000000", "points": 0, "participation_points": 0, "color_name": "Black"},
+        {"id": "F0", "name": "Domus", "color": "#000000", "points": 0, "participation_points": 0, "color_name": "Black"},
     ]
 
     for data in default_houses:
