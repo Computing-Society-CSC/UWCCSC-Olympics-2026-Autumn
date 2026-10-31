@@ -2,6 +2,7 @@
 from flask import render_template, request, redirect, url_for, jsonify, flash
 from datetime import datetime, timedelta
 import os
+from sqlalchemy import or_
 from . import core
 from .helpers import calculate_total_points, is_final_day_released, calculate_event_points
 
@@ -41,12 +42,21 @@ def _events_on_day(day, include_completed=True):
     return _rows_to_dicts(query.order_by(core.Event.start_time).all())
 
 
-def _events_for_dates(dates):
-    events = []
-    for day in dates:
-        events.extend(_events_on_day(day))
-    events.sort(key=lambda event: event.get('start_time') or datetime.max)
-    return events
+def _scored_events_through(day):
+    _, end = _day_bounds(day)
+    return _rows_to_dicts(
+        core.Event.query
+        .filter(
+            core.Event.start_time < end,
+            or_(
+                core.Event.manual_1st_player_id.isnot(None),
+                core.Event.manual_2nd_player_id.isnot(None),
+                core.Event.manual_3rd_player_id.isnot(None),
+            ),
+        )
+        .order_by(core.Event.start_time)
+        .all()
+    )
 
 
 def _event_by_id(event_id):
@@ -79,9 +89,18 @@ def _get_house_logo_lookup():
     logo_dir = os.path.join(core.app.static_folder, 'house_logos')
     logo_lookup = {}
     if os.path.isdir(logo_dir):
-        for filename in os.listdir(logo_dir):
+        extension_priority = {'.jpg': 0, '.jpeg': 1, '.png': 2}
+        filenames = sorted(
+            os.listdir(logo_dir),
+            key=lambda filename: (
+                _normalize_house_name(os.path.splitext(filename)[0]),
+                extension_priority.get(os.path.splitext(filename)[1].lower(), 3),
+                filename.casefold(),
+            ),
+        )
+        for filename in filenames:
             stem, _ = os.path.splitext(filename)
-            logo_lookup[_normalize_house_name(stem)] = filename
+            logo_lookup.setdefault(_normalize_house_name(stem), filename)
     return logo_lookup
 
 
@@ -135,7 +154,7 @@ def _build_public_house_points_breakdown():
         for house in houses
     }
 
-    events = _events_for_dates(context['dates'])
+    events = _scored_events_through(max(context['dates']))
 
     player_cache = {}
     for event in events:
@@ -203,45 +222,11 @@ def _build_public_house_points_breakdown():
 @core.app.route('/')
 @core.app.route('/home')
 def home():
-    houses = _all_houses(core.House.points.desc())
-    public_context = _get_public_points_context()
+    houses, public_context = _build_public_house_points_breakdown()
     today = public_context['today']
     is_final_day = public_context['is_final_day']
     final_day_released = public_context['final_day_released']
-    logo_lookup = _get_house_logo_lookup()
-
-    def _sum_points_for_dates(dates):
-        totals = {}
-        if not dates:
-            return totals
-        events = _events_for_dates(dates)
-        for event in events:
-            category = event.get('category', 'Individual')
-            for pos_key, pos in [('manual_1st_player_id', '1st'),
-                                 ('manual_2nd_player_id', '2nd'),
-                                 ('manual_3rd_player_id', '3rd')]:
-                player_id = event.get(pos_key)
-                if not player_id:
-                    continue
-                player = _player_by_id(player_id)
-                if not player:
-                    continue
-                house_id = player.get('house_id1')
-                if not house_id:
-                    continue
-                points = calculate_event_points(event, pos, house_id)
-                totals[house_id] = totals.get(house_id, 0) + points
-        return totals
-
-    points_map = _sum_points_for_dates(public_context['dates'])
-    show_participation = public_context['show_participation']
     flash_message = public_context['flash_message']
-
-    for house in houses:
-        competition_points = points_map.get(house['_id'], 0)
-        house['competition_points'] = competition_points
-        house['total_points'] = competition_points + (house.get('participation_points', 0) if show_participation else 0)
-    houses.sort(key=lambda x: (-x['total_points'], x['_id']))
 
     top_3_houses = []
     for idx, house in enumerate(houses[:3]):
@@ -249,11 +234,11 @@ def home():
             'rank': idx + 1,
             'name': house['name'],
             'points': house['total_points'],
-            'competition_points': house.get('competition_points', 0),
-            'participation_points': house.get('participation_points', 0) if show_participation else 0,
+            'competition_points': house['points'],
+            'participation_points': house['participation_points'],
             'color_name': house.get('color_name', 'House'),
             'color': house.get('color', '#133a55'),
-            'logo_file': logo_lookup.get(_normalize_house_name(house.get('name', '')))
+            'logo_file': house.get('logo_file')
         })
 
     today_display = datetime.now().strftime('%A, %B %d')
