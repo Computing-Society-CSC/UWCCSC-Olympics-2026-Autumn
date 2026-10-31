@@ -10,6 +10,7 @@ from flask import Flask
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import and_
+from sqlalchemy.exc import SQLAlchemyError
 from pathlib import Path
 
 # 所有可变配置（密钥、MySQL 账号密码、端口、赛事时间）统一来自 .env，见 config.py
@@ -248,6 +249,16 @@ class MixedFinal(db.Model):
     payload = db.Column(db.JSON, nullable=True)
 
 
+@app.context_processor
+def inject_house_order():
+    try:
+        house_ids = [row[0] for row in db.session.query(House.id).order_by(House.id).all()]
+    except SQLAlchemyError:
+        app.logger.exception("Unable to load house order for template rendering")
+        house_ids = []
+    return {'house_order': house_ids}
+
+
 # EVENT_DATES（赛程日期）、RELEASE_TIME（Final-day 解锁时间）已由 config.py
 # 从 .env 读取，并在文件顶部导入，因此这里不再硬编码。
 
@@ -308,11 +319,16 @@ def init_default_data():
         {"id": "C4", "name": "Bayt", "color": "#0B8FAD", "points": 0, "participation_points": 0, "color_name": "Cyan"},
         {"id": "C5", "name": "Efie", "color": "#E78715", "points": 0, "participation_points": 0, "color_name": "Orange"},
         {"id": "C6", "name": "Ohana", "color": "#EF5DC7", "points": 0, "participation_points": 0, "color_name": "Pink"},
-        {"id": "F0", "name": "Domus", "color": "#000000", "points": 0, "participation_points": 0, "color_name": "Black"},
+        {"id": "P3", "name": "Domus", "color": "#D4AF37", "points": 0, "participation_points": 0, "color_name": "Gold"},
     ]
 
     for data in default_houses:
         if not db.session.get(House, data['id']):
+            if data['id'] == 'P3' and db.session.get(House, 'F0'):
+                app.logger.warning(
+                    "Skipping Domus P3 seed while legacy F0 exists; run the documented house migration."
+                )
+                continue
             db.session.add(House(**data))
 
     db.session.flush()

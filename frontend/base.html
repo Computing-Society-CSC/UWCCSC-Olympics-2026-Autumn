@@ -17,6 +17,11 @@
             box-sizing: border-box;
         }
 
+        img {
+            max-width: 100%;
+            height: auto;
+        }
+
         :root {
             --uwc-blue: #133a55;
             --uwc-green: #1f7a5b;
@@ -40,6 +45,7 @@
             color: var(--text-dark);
             line-height: 1.7;
             min-height: 100vh;
+            min-height: 100dvh;
             display: flex;
             flex-direction: column;
             -webkit-font-smoothing: antialiased;
@@ -394,10 +400,211 @@
             border-bottom: 1px solid #eee;
         }
 
-        .table-scroll {
+        .table-scroll,
+        .table-wrap {
             width: 100%;
             overflow-x: auto;
             -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+        }
+
+        /* 首列冻结：横向滚动时保留行标识
+           底色默认取卡片白，可在非白底面板上通过 --frozen-col-bg 覆盖 */
+        .table-scroll > table > thead > tr > th:first-child,
+        .table-wrap > table > thead > tr > th:first-child {
+            position: sticky;
+            left: 0;
+            z-index: 3;
+            background: var(--frozen-col-bg, var(--card-white));
+        }
+
+        .table-scroll > table > tbody > tr > td:first-child,
+        .table-wrap > table > tbody > tr > td:first-child {
+            position: sticky;
+            left: 0;
+            z-index: 2;
+            background: var(--frozen-col-bg, var(--card-white));
+        }
+
+        /* 横向滚动提示（由 JS 按需显示） */
+        .table-scroll-hint {
+            display: none;
+            margin: 0.4rem 0 0.9rem;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            color: var(--text-light);
+            text-align: center;
+        }
+
+        .table-scroll-hint.is-visible {
+            display: block;
+        }
+
+        /* ===== 通用布局组件（管理页复用） ===== */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+        }
+
+        /* 页头右侧按钮组 */
+        .page-actions {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .card-panel {
+            background: var(--card-white);
+            border-radius: var(--border-radius-card);
+            padding: 2rem;
+            box-shadow: var(--shadow-subtle);
+        }
+
+        /* 对阵行：队1 比分1 比分2 队2 */
+        .match-row {
+            display: grid;
+            grid-template-columns: 1fr 90px 90px 1fr;
+            gap: 1rem;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        /* 对阵行：选择框 VS 选择框 */
+        .match-row-3 {
+            display: grid;
+            grid-template-columns: 1fr 80px 1fr;
+            gap: 1rem;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        /* 双打对阵行：4 个选择框 + VS */
+        .match-row-5 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 80px 1fr 1fr;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        .match-winner-cell {
+            grid-column: 2 / 4;
+        }
+
+        /* 比分对比行：每队一行，队名在左、得分在右（桌面与移动端表现一致） */
+        .score-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.45rem 0;
+        }
+
+        .score-row + .score-row {
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .score-row .score-value {
+            font-weight: 700;
+            white-space: nowrap;
+            text-align: right;
+        }
+
+        /* 局分录入行 */
+        .set-row {
+            display: grid;
+            grid-template-columns: 80px 1fr 1fr;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+            align-items: center;
+        }
+
+        .set-row-head {
+            display: grid;
+            grid-template-columns: 80px 1fr 1fr;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        /* 泳道 / 跑道行：道次 队伍 分钟 秒 */
+        .lane-row {
+            display: grid;
+            grid-template-columns: 70px 1fr 120px 120px;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+            align-items: center;
+        }
+
+        .lane-row-head {
+            display: grid;
+            grid-template-columns: 70px 1fr 120px 120px;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        /* 短距离项目：道次 队伍 秒 */
+        .lane-row-sprint {
+            display: grid;
+            grid-template-columns: 70px 1fr 120px;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+            align-items: center;
+        }
+
+        .lane-row-head-sprint {
+            display: grid;
+            grid-template-columns: 70px 1fr 120px;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        /* 跳远：队伍 + 三次试跳 */
+        .jump-row {
+            display: grid;
+            grid-template-columns: 1fr 140px 140px 140px;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+            align-items: center;
+        }
+
+        .jump-row-head {
+            display: grid;
+            grid-template-columns: 1fr 140px 140px 140px;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .split-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+        }
+
+        .grid-auto {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+            gap: 1rem;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2rem;
         }
 
         /* 响应式 */
@@ -452,13 +659,294 @@
         }
 
         @media (max-width: 768px) {
-            table {
-                display: block;
+            /* 表格只在滚动容器内横向滚动：保留 table 布局，首列冻结才能生效 */
+            .table-scroll > table,
+            .table-wrap > table {
                 width: max-content;
                 min-width: 100%;
-                overflow-x: auto;
-                -webkit-overflow-scrolling: touch;
                 white-space: nowrap;
+            }
+
+            /* 避免 iOS 聚焦表单时自动放大页面 */
+            input, select, textarea {
+                font-size: 16px;
+            }
+
+            /* 触摸目标不小于 44px */
+            input[type="text"],
+            input[type="number"],
+            input[type="date"],
+            input[type="time"],
+            input[type="datetime-local"],
+            input[type="password"],
+            input[type="email"],
+            select {
+                min-height: 44px;
+            }
+
+            button,
+            .btn {
+                min-height: 44px;
+            }
+
+            .page-header {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.75rem;
+                margin-bottom: 1.5rem;
+            }
+
+            .page-header > a,
+            .page-header > div > a:only-child {
+                text-align: center;
+            }
+
+            .page-header .page-actions {
+                width: 100%;
+            }
+
+            /* 多个按钮同一行排布，不再折到第二行 */
+            .page-header .page-actions > a {
+                flex: 1 1 45%;
+                text-align: center;
+                padding: 0.6rem 0.75rem !important;
+                margin-right: 0 !important;
+                font-size: 0.9rem;
+                white-space: nowrap;
+            }
+
+            .card-panel {
+                padding: 1rem;
+            }
+
+            /* 对阵行：每支队伍一行，比分紧跟在队名右侧 */
+            .match-row {
+                grid-template-columns: minmax(0, 1fr) auto;
+                gap: 0.5rem 0.75rem;
+                padding: 0.75rem;
+                margin-bottom: 0.75rem;
+                background: #fafbfc;
+                border: 1px solid #eee;
+                border-radius: 12px;
+            }
+
+            .match-row > :nth-child(1) {
+                grid-column: 1;
+                grid-row: 1;
+                text-align: left !important;
+            }
+
+            .match-row > :nth-child(2) {
+                grid-column: 2;
+                grid-row: 1;
+            }
+
+            .match-row > :nth-child(3) {
+                grid-column: 2;
+                grid-row: 2;
+            }
+
+            .match-row > :nth-child(4) {
+                grid-column: 1;
+                grid-row: 2;
+                text-align: left !important;
+            }
+
+            /* 仅需选择胜者：队名1 / 胜者下拉框 / 队名2 纵向排列 */
+            .match-row-winner {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .match-row-winner > .match-winner-cell {
+                grid-column: 1 / -1 !important;
+                grid-row: 2 !important;
+            }
+
+            .match-row-winner > :nth-child(3) {
+                grid-column: 1;
+                grid-row: 3;
+                text-align: left !important;
+            }
+
+            .match-row-3 {
+                grid-template-columns: 1fr;
+                gap: 0.5rem;
+                padding: 0.75rem;
+                background: #fafbfc;
+                border: 1px solid #eee;
+                border-radius: 12px;
+            }
+
+            /* 「VS」分隔文字居中 */
+            .match-row-3 > :nth-child(2) {
+                text-align: center;
+            }
+
+            /* 双打设置：队1 两个选择框 / VS / 队2 两个选择框 */
+            .match-row-5 {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.5rem;
+                padding: 0.75rem;
+                background: #fafbfc;
+                border: 1px solid #eee;
+                border-radius: 12px;
+            }
+
+            .match-row-5 > :nth-child(1) {
+                grid-column: 1;
+                grid-row: 1;
+            }
+
+            .match-row-5 > :nth-child(2) {
+                grid-column: 2;
+                grid-row: 1;
+            }
+
+            .match-row-5 > :nth-child(3) {
+                grid-column: 1 / -1;
+                grid-row: 2;
+                text-align: center;
+            }
+
+            .match-row-5 > :nth-child(4) {
+                grid-column: 1;
+                grid-row: 3;
+            }
+
+            .match-row-5 > :nth-child(5) {
+                grid-column: 2;
+                grid-row: 3;
+            }
+
+            .set-row,
+            .set-row-head {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .set-row > :first-child,
+            .set-row-head > :first-child {
+                display: none;
+            }
+
+            /* 泳道/跑道行：道次 + 队伍 + 成绩（分/秒）保持在同一行 */
+            .lane-row,
+            .lane-row-head {
+                grid-template-columns: 2.5rem minmax(0, 1fr) 3.5rem 3.5rem;
+                gap: 0.35rem;
+                padding: 0.5rem;
+                align-items: center;
+                background: #fafbfc;
+                border: 1px solid #eee;
+                border-radius: 12px;
+            }
+
+            .lane-row-sprint,
+            .lane-row-head-sprint {
+                grid-template-columns: 2.5rem minmax(0, 1fr) 4rem;
+                gap: 0.35rem;
+                padding: 0.5rem;
+                align-items: center;
+                background: #fafbfc;
+                border: 1px solid #eee;
+                border-radius: 12px;
+            }
+
+            /* 表头窄列需要更小字号才能放下 Minutes / Seconds */
+            .lane-row-head,
+            .lane-row-head-sprint {
+                font-size: 0.72rem;
+                font-weight: 600;
+                text-align: center;
+            }
+
+            .lane-row-head > :first-child,
+            .lane-row-head-sprint > :first-child {
+                text-align: left;
+            }
+
+            /* 成绩输入框填满所在列，避免超出单元格 */
+            .lane-row input,
+            .lane-row-sprint input {
+                width: 100%;
+                min-width: 0;
+            }
+
+            /* 短距离项目的隐藏分钟字段不占位 */
+            .lane-row-sprint input[type="hidden"],
+            .lane-row input[type="hidden"] {
+                display: none;
+            }
+
+            .jump-row,
+            .jump-row-head {
+                grid-template-columns: 1fr 1fr 1fr;
+                gap: 0.5rem;
+                padding: 0.6rem;
+                background: #fafbfc;
+                border: 1px solid #eee;
+                border-radius: 12px;
+            }
+
+            .jump-row > :first-child,
+            .jump-row-head > :first-child {
+                grid-column: 1 / -1;
+            }
+
+            .split-2 {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .grid-4 {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .footer {
+                padding: 2.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+            }
+        }
+
+        @media (max-width: 480px) {
+            .nav-container {
+                padding: 0.65rem 0.9rem;
+            }
+
+            .logo {
+                font-size: 1.05rem;
+                gap: 0.6rem;
+            }
+
+            .logo img {
+                height: 36px;
+            }
+
+            .main-content {
+                margin: 1rem auto;
+                padding: 0 0.75rem;
+            }
+
+            /* 提高优先级，覆盖各页自定义的 .container 内边距 */
+            .main-content .container {
+                padding: 0 0.75rem;
+            }
+
+            h1 {
+                font-size: 1.5rem;
+                line-height: 1.35;
+            }
+
+            .card-panel,
+            .card {
+                padding: 0.9rem;
+            }
+
+            .grid-4 {
+                grid-template-columns: 1fr;
             }
         }
     </style>
@@ -591,6 +1079,54 @@
                     }
                 });
             }
+        });
+
+        // 表格横向滚动提示：仅在内容溢出时显示
+        document.addEventListener('DOMContentLoaded', function() {
+            var pairs = [];
+
+            var sync = function() {
+                pairs.forEach(function(pair) {
+                    var wrapper = pair[0];
+                    var hint = pair[1];
+                    hint.classList.toggle('is-visible', wrapper.scrollWidth > wrapper.clientWidth + 4);
+                });
+            };
+
+            // 统一调度，避免单个容器尺寸变化引发同步抖动
+            var scheduled = false;
+            var scheduleSync = function() {
+                if (scheduled) {
+                    return;
+                }
+                scheduled = true;
+                window.requestAnimationFrame(function() {
+                    scheduled = false;
+                    sync();
+                });
+            };
+
+            document.querySelectorAll('.table-scroll, .table-wrap').forEach(function(wrapper) {
+                var hint = document.createElement('div');
+                hint.className = 'table-scroll-hint';
+                hint.textContent = '← Swipe to see the full table →';
+                wrapper.insertAdjacentElement('afterend', hint);
+                pairs.push([wrapper, hint]);
+
+                // 容器自身尺寸变化（筛选、折叠等）时重新判断
+                if (window.ResizeObserver) {
+                    new ResizeObserver(scheduleSync).observe(wrapper);
+                }
+            });
+
+            if (!pairs.length) {
+                return;
+            }
+
+            sync();
+            // 字体与图片加载完成后再测量，避免初始宽度偏小导致误判
+            window.addEventListener('load', sync);
+            window.addEventListener('resize', scheduleSync);
         });
     </script>
 

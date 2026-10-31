@@ -120,9 +120,9 @@
             <h3 style="margin-bottom: 0.75rem; color: var(--uwc-blue);">Heat Winners</h3>
             {% if heat_winners %}
                 {% for lane in heat_winners %}
-                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
-                    <span>{{ lane.house_name }}</span>
-                    <span>{% if locked %}TBD{% else %}{{ lane.time_display if lane.time_display else '-' }}{% endif %}</span>
+                <div class="score-row">
+                    <span style="min-width: 0;">{{ lane.house_name }}</span>
+                    <span class="score-value">{% if locked %}TBD{% else %}{{ lane.time_display if lane.time_display else '-' }}{% endif %}</span>
                 </div>
                 {% endfor %}
             {% else %}
@@ -134,9 +134,9 @@
             <h3 style="margin-bottom: 0.75rem; color: var(--uwc-blue);">Fastest Next (Top 3)</h3>
             {% if fastest_next %}
                 {% for lane in fastest_next %}
-                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
-                    <span>{{ lane.house_name }}</span>
-                    <span>{% if locked %}TBD{% else %}{{ lane.time_display if lane.time_display else '-' }}{% endif %}</span>
+                <div class="score-row">
+                    <span style="min-width: 0;">{{ lane.house_name }}</span>
+                    <span class="score-value">{% if locked %}TBD{% else %}{{ lane.time_display if lane.time_display else '-' }}{% endif %}</span>
                 </div>
                 {% endfor %}
             {% else %}
