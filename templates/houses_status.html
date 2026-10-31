@@ -322,22 +322,14 @@
         position: relative;
         width: 150px;
         height: 150px;
-        border-radius: 20px;
-        overflow: hidden;
-        background: #f8f9fa;
-        border: 1px solid rgba(19, 58, 85, 0.08);
+        background: transparent;
+        border: 0;
         box-shadow: none;
         justify-self: end;
     }
 
     .logo-stage::before {
-        content: "";
-        position: absolute;
-        inset: 18px;
-        border-radius: 16px;
-        background:
-            radial-gradient(circle, color-mix(in srgb, var(--house-accent, #133a55) 14%, white) 0%, rgba(255,255,255,0) 75%);
-        pointer-events: none;
+        content: none;
     }
 
     .logo-stage img {
@@ -346,6 +338,7 @@
         width: calc(100% - 32px);
         height: calc(100% - 32px);
         object-fit: contain;
+        border-radius: 8px;
         filter: drop-shadow(0 10px 18px rgba(19, 58, 85, 0.1));
     }
 
