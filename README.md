@@ -95,50 +95,57 @@ schema in `database/schema_mysql.sql`.
 - MySQL 8.0+ server
 - pip package manager
 
-### Quick Start
+### First-Time Setup
 
 1. **Clone the repository**
 
 ```bash
-git clone https://github.com/your-repo/csc-olympics-2026.git
-cd csc-olympics-2026
+git clone https://github.com/Computing-Society-CSC/UWCCSC-Olympics-2026-Autumn.git
+cd UWCCSC-Olympics-2026-Autumn
 ```
 
 ## ⚙️ Configuration (.env)
 
-All secrets and environment-specific settings are stored in `.env`, which is **git-ignored** and read by [`backend/config.py`](backend/config.py:1).
+All secrets and environment-specific settings are stored in `.env`, which is **git-ignored** and read by [`backend/config.py`](backend/config.py:1). Do not commit or share this file.
 
-Copy the template and enter the real values:
+Before deployment, replace the placeholder `SECRET_KEY` in `.env` with a strong private value.
 
-```bash
-copy .env.example .env        # Windows
-cp .env.example .env          # Linux / macOS
-```
-
-| Variable | Description | Default |
+| Variable | Description | Current local setting |
 | --- | --- | --- |
-| `SECRET_KEY` | Management key; access the dashboard at `http://<host>/<key>/management/` | `please enter key` |
+| `SECRET_KEY` | Management key; access the dashboard at `http://<host>/<key>/management/` | Set in `.env`; do not share it |
 | `HOST` | Listening address; `0.0.0.0` allows LAN access | `0.0.0.0` |
-| `PORT` | Listening port; port 80 is standard HTTP and may require administrator rights on Windows | `80` |
-| `DEBUG` | Debug mode; use `false` for live competition deployments | `true` |
+| `PORT` | Listening port; port 80 is the standard HTTP port | `80` |
+| `DEBUG` | Debug mode; use `false` for live competition deployments | `false` |
 | `SQL_HOST` / `SQL_PORT` | MySQL host and port | `localhost` / `3306` |
 | `SQL_USER` / `SQL_PASSWORD` | MySQL username and password | `root` / empty |
 | `SQL_DATABASE` / `SQL_CHARSET` | Database name and character set | `olympics2026` / `utf8mb4` |
 | `DATABASE_URL` | Full connection string; overrides the `SQL_*` settings above | unset |
 | `EVENT_DAY1` ~ `EVENT_DAY6` | Dates for the six competition days | `2026-11-09` ~ `2026-11-14` |
-| `THIRD_DAY_RELEASE_TIME` | Final-day results default release time | `2026-11-14 20:00:00` |
+| `THIRD_DAY_RELEASE_TIME` | Day 3 results default release time | `2026-11-14 20:00:00` |
 
-Test and start the app (local development uses the `Olympics` conda environment):
+### Every Time You Run the Website on This Mac
+
+Open Terminal and run these commands in order:
 
 ```bash
-conda activate Olympics
-python Testconnection.py    # Test the database connection; output redacts the password.
-python run.py               # Start the service.
+cd "/Users/williamwei/Documents/GitHub/UWCCSC-Olympics-2026-Autumn"
+brew services start mysql
+/opt/miniconda3/bin/python Testconnection.py
+/opt/miniconda3/bin/python run.py
 ```
+
+Continue to the last command only after the connection test prints `MySQL connection successful.` Keep the Terminal window open while the website is running.
+
+- Website: `http://127.0.0.1/`
+- LAN address: printed by `run.py` when the server starts
+- Management dashboard: printed by `run.py`; the URL contains the secret management key
+- Stop the website: press `Control+C` in the Terminal window running `run.py`
+- If startup reports that port 80 is already in use, another copy of the website is probably already running. Return to its Terminal window and stop it with `Control+C` before starting again.
 
 Notes:
 
 - Values in `.env` override same-named system variables, preventing unrelated globals such as `DEBUG=release` from taking effect.
-- With `DEBUG=true`, the reloader watches `.env` (see [`run.py`](run.py:48)) and restarts after changes. Restart manually with `DEBUG=false`.
+- The current `.env` uses `DEBUG=false`, so restart `run.py` manually after changing `.env`.
+- `DATABASE_URL`, when enabled, overrides all separate `SQL_*` settings.
 - Changing `SECRET_KEY` changes the management URL to `/<new-key>/management/`; old links return to the home page.
 - For containers, pass settings with `--env-file` and do not include `.env` in the image.
