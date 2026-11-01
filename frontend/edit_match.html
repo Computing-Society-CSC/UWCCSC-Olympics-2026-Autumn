@@ -1,4 +1,4 @@
-<!-- templates/edit_match.html - 修改删除按钮的确认信息 -->
+<!-- templates/edit_match.html - Update the delete-button confirmation. -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -9,7 +9,7 @@
     </div>
 
     <div class="card-panel" style="max-width: 600px; margin: 0 auto;">
-        <!-- 赛事类型提示 -->
+        <!-- Event type note -->
         <div style="margin-bottom: 1.5rem; padding: 1rem; background: #e8f4f8; border-radius: 8px;">
             <p style="margin: 0; color: var(--uwc-blue);">
                 <strong>Event Type:</strong> 
@@ -24,14 +24,14 @@
         </div>
 
         <form method="POST">
-            <!-- 比赛名称 -->
+            <!-- Match name -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Match Name:</label>
                 <input type="text" name="name" value="{{ event.name }}" required 
                        style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
             </div>
 
-            <!-- 开始时间 -->
+            <!-- Start time -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Start Time:</label>
                 <input type="datetime-local" name="start_time" value="{{ event.start_time_display }}" required 
@@ -39,7 +39,7 @@
                 <small style="color: var(--text-light);">Current: {{ event.start_time }}</small>
             </div>
 
-            <!-- 结束时间 -->
+            <!-- End time -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">End Time:</label>
                 <input type="datetime-local" name="end_time" value="{{ event.end_time_display }}" required 
@@ -47,7 +47,7 @@
                 <small style="color: var(--text-light);">Current: {{ event.end_time }}</small>
             </div>
 
-            <!-- 状态 -->
+            <!-- Status -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Status:</label>
                 <select name="status" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
@@ -57,7 +57,7 @@
                 </select>
             </div>
 
-            <!-- 类别 -->
+            <!-- Category -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Category:</label>
                 <select name="category" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
@@ -67,14 +67,14 @@
                 </select>
             </div>
 
-            <!-- 地点 -->
+            <!-- Location -->
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Location:</label>
                 <input type="text" name="location" value="{{ event.location }}" 
                        style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
             </div>
 
-            <!-- 按钮 -->
+            <!-- Actions -->
             <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
                 <button type="submit"
                         style="flex: 2 1 160px; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">

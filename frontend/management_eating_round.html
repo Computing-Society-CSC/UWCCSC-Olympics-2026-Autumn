@@ -1,4 +1,4 @@
-﻿<!-- templates/management_eating_round.html - 淇house鍙橀噺閿欒 -->
+﻿<!-- templates/management_eating_round.html - Fix the house variable error. -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -59,8 +59,8 @@
                             </select>
                         </td>
                         <td style="padding: 1rem 0.5rem; text-align: center;">
-                            <!-- 杩欓噷闇€瑕佽幏鍙栧綋鍓嶉€変腑鐨刪ouse锛屼絾鍦ㄨ繖涓惊鐜腑鎴戜滑涓嶇煡閬撳摢涓猦ouse琚€変腑浜?-->
-                            <!-- 鎵€浠ヨ繖閲屾垜浠畝鍗曟樉绀轰竴涓崰浣嶇锛屾垨鑰呴€氳繃JavaScript鍔ㄦ€佹洿鏂?-->
+                            <!-- The selected house is unavailable inside this loop. -->
+                            <!-- Show a placeholder here and update it with JavaScript if needed. -->
                             <span style="color: var(--text-light);">—</span>
                         </td>
                     </tr>

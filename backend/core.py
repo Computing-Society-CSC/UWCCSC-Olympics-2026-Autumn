@@ -13,7 +13,7 @@ from sqlalchemy import and_
 from sqlalchemy.exc import SQLAlchemyError
 from pathlib import Path
 
-# 所有可变配置（密钥、MySQL 账号密码、端口、赛事时间）统一来自 .env，见 config.py
+# Load all variable settings (keys, MySQL credentials, ports, and event times) from .env; see config.py.
 from .config import (  # noqa: F401
     DATABASE_URL,
     DEBUG,
@@ -259,8 +259,8 @@ def inject_house_order():
     return {'house_order': house_ids}
 
 
-# EVENT_DATES（赛程日期）、RELEASE_TIME（Final-day 解锁时间）已由 config.py
-# 从 .env 读取，并在文件顶部导入，因此这里不再硬编码。
+# config.py reads EVENT_DATES and the final-day RELEASE_TIME from .env;
+# they are imported above, so do not hard-code them here.
 
 
 def update_match_status():
@@ -281,13 +281,13 @@ def update_match_status():
 
 scheduler = BackgroundScheduler()
 
-# RELOADER 守卫：DEBUG=True 且启用 Werkzeug 重载器时，本模块会被导入两次——先被
-# 执行 app.run() 的重载父进程导入，再被重载子进程导入；两者各启动一个调度器将导致
-# 任务重复执行。Werkzeug 仅在重载子进程中设置 WERKZEUG_RUN_MAIN='true'，故据此在
-# 非重载子进程时跳过启动：即“非 DEBUG 时始终启动；DEBUG=True 时仅在重载子进程启动”。
-# 注意：DEBUG=True 但未启用重载器（如 flask run --no-reload）时本进程也不会启动调度器，
-# 生产环境应保持 DEBUG=false；多进程/无重载器场景的调度单例保护见后续方案。
-# 跳过时打印日志，便于排查调度任务未生效的问题。
+# RELOADER GUARD: With DEBUG=True and the Werkzeug reloader enabled, this module is imported
+# by both the reloader parent running app.run() and its child. Starting a scheduler in each
+# process would duplicate jobs. Werkzeug sets WERKZEUG_RUN_MAIN='true' only in the child, so
+# always start outside debug mode and start only in the reloader child during debug mode.
+# With DEBUG=True and no reloader (for example, flask run --no-reload), the scheduler will not
+# start. Keep DEBUG=false in production; a later solution must guard multi-process deployments.
+# Log skipped startup to make inactive scheduled jobs easier to diagnose.
 _is_reloader_parent = DEBUG and os.environ.get('WERKZEUG_RUN_MAIN') != 'true'
 _scheduler_started = not _is_reloader_parent
 
@@ -300,10 +300,10 @@ if _scheduler_started:
         name='Update match status every minute',
         replace_existing=True
     )
-    # 仅在调度器确实启动后注册清理，避免对未启动的调度器调用 shutdown() 抛错
+    # Register cleanup only after startup to avoid calling shutdown() on an inactive scheduler.
     atexit.register(lambda: scheduler.shutdown())
 else:
-    print("[core] DEBUG=true 且当前非重载子进程，跳过调度器启动（避免任务重复执行）")
+    print("[core] DEBUG=true outside the reloader child; skipping scheduler startup to avoid duplicate jobs")
 
 
 def init_default_data():

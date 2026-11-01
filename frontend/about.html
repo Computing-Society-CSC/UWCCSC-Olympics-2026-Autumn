@@ -7,7 +7,7 @@
     .about-container {
         max-width: 1200px;
         margin: 2rem auto;
-        /* 左右内边距由 .main-content 统一提供，避免移动端叠加 */
+        /* .main-content provides horizontal padding; avoid doubling it on mobile. */
         padding: 0;
     }
 
@@ -174,7 +174,7 @@
         border-top: 1px solid #eee;
     }
 
-    /* 无头像的占位样式 */
+    /* Placeholder when no avatar is available */
     .developer-avatar.placeholder {
         background: linear-gradient(135deg, #e9ecef, #dee2e6);
         display: flex;
@@ -211,7 +211,7 @@
         font-size: 1rem;
     }
 
-    /* 感谢区块样式 */
+    /* Acknowledgements section */
     .thanks-section {
         margin-top: 2.5rem;
         padding: 1.8rem;
@@ -329,7 +329,7 @@
             
         </div>
 
-        <!-- 感谢去年开发者的区块 -->
+        <!-- Acknowledge last year's developers. -->
         <div class="thanks-section">
             <p>
                 Special thanks go to <strong>Richard Xu (27')</strong> and <strong>Harry Cao (27')</strong> for their outstanding work on the last year's (2025, 2.0 version) CSC Olympics website, 

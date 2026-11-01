@@ -428,19 +428,19 @@ CREATE TABLE IF NOT EXISTS `mixed_finals` (
 -- =============================================================================
 
 -- =============================================================================
--- Schema 变更（2026）：新增 house Domus（id = P3，金色）
+-- 2026 schema change: add the gold Domus house (id = P3).
 -- -----------------------------------------------------------------------------
--- house 总数保持 12，赛制与晋级逻辑不变。应用启动只会补种缺失的 house/player，
--- 不会删除旧数据；若数据库中曾存在 F0 Faculty Team，执行下面语句一次性清理
--- （幂等，可重复运行）。
+-- Keep 12 houses; tournament and advancement rules are unchanged. Startup only seeds missing
+-- houses and players, so it does not remove old data. If F0 Faculty Team existed, run the
+-- idempotent cleanup below.
 -- =============================================================================
 
--- 单独执行本段时先选中数据库，否则 Workbench 会报 Error 1046；
--- 也可以在左侧 SCHEMAS 里双击 olympics2026。
+-- Select the database before running this section to avoid Workbench Error 1046,
+-- or double-click olympics2026 under SCHEMAS.
 USE `olympics2026`;
 
--- 1) 若已有事件把 F0 的 player 记为获奖者，先清空这些引用，
---    否则 events.manual_*_player_id 的外键会阻止下一步删除 player
+-- 1) Clear winner references to F0 players first; otherwise the
+--    events.manual_*_player_id foreign keys block player deletion.
 UPDATE `events` e
 JOIN `players` p
     ON p.`house_id1` = 'F0' OR p.`house_id2` = 'F0'
@@ -449,17 +449,17 @@ SET e.`manual_1st_player_id` = IF(e.`manual_1st_player_id` = p.`id`, NULL, e.`ma
     e.`manual_3rd_player_id` = IF(e.`manual_3rd_player_id` = p.`id`, NULL, e.`manual_3rd_player_id`)
 WHERE p.`id` IN (e.`manual_1st_player_id`, e.`manual_2nd_player_id`, e.`manual_3rd_player_id`);
 
--- 2) 清理 F0 的 player 记录
+-- 2) Delete F0 player records.
 DELETE FROM `players` WHERE `house_id1` = 'F0' OR `house_id2` = 'F0';
 
--- 3) 删除 Faculty Team 本身
+-- 3) Delete Faculty Team.
 DELETE FROM `houses` WHERE `id` = 'F0';
 
--- 4) 统一 house id 为 'P3'（与 A3 / B3 / C6 一致）。
---    由于 utf8mb4_unicode_ci 大小写不敏感，'p3' 与 'P3' 被视为同一个主键，
---    UPDATE / ON DUPLICATE KEY UPDATE 都不会改变已存储的大小写。
---    REPLACE 的语义是"先删冲突行再插入"，因此能真正写入大写 'P3'。
---    注意：若已录入成绩数据，请先备份（本段会重建 Domus 这一行）。
+-- 4) Normalize the house id to 'P3' to match A3, B3, and C6.
+--    utf8mb4_unicode_ci treats 'p3' and 'P3' as the same primary key, so UPDATE and
+--    ON DUPLICATE KEY UPDATE preserve the stored case. REPLACE removes the conflicting row
+--    before insertion, allowing uppercase 'P3'. Back up recorded results first because this
+--    section rebuilds the Domus row.
 SET FOREIGN_KEY_CHECKS = 0;
 
 REPLACE INTO `houses` (`id`, `name`, `color`, `points`, `participation_points`, `color_name`)

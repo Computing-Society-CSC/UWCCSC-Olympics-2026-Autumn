@@ -8,8 +8,8 @@
 ## Week-by-Week Development Timeline
 
 ### Week 1: Project Setup and Foundation
-- **先提前把工分好**
-- **在抖音上找一下cline怎么用，一定要学会用ai去写代码改代码，效率会高很多，但是也要学会能发现ai的错误并及时纠正，同时写清晰明了的prompt也很重要**
+- **Assign responsibilities in advance.**
+- **Learn how to use Cline and AI coding tools to work faster. Check and correct AI mistakes, and write clear prompts.**
 
 **Frontend Tasks**:
 - Set up project directory structure
@@ -19,7 +19,7 @@
 
 **Backend Tasks**:
 - Set up Flask application structure
-- Create `models.py` with initial database models **这个可以参照去年的models.py文件**
+- Create `models.py` with initial database models. **Use last year's `models.py` as a reference.**
 - Set up SQLite database configuration
 - Create `config.py` with application settings
 - Implement basic authentication system (secret key based)
@@ -27,7 +27,7 @@
 
 **Collaboration**:
 - Agree on template inheritance structure
-- Set up Git repository with branching strategy **这里你们可以讨论一下，同时自己去做做research该怎么样合理使用dev和main两个branch**
+- Set up Git repository with branching strategy. **Discuss and research appropriate uses for the `dev` and `main` branches.**
 
 ### Week 2: Core Public Viewing Features
 
@@ -36,7 +36,7 @@
 - Design `match_view.html` for detailed match information
 - Implement `houses_status.html` with real-time rankings display
   - **Note**: Implement logic to hide rankings on Day 3 (surprise element)
-- Create `timetable.html` with organized schedule by date **这个可以等后面timetable出来了再做**
+- Create `timetable.html` with organized schedule by date. **Wait until the timetable is available.**
 - Design `about.html` with Olympics information
 - Implement responsive design for all public pages
 
@@ -44,7 +44,7 @@
 - Create routes for public pages in `routes.py`:
   - `/` - Homepage
   - `/match/<int:match_id>` - Match details
-  - `/houses` - House rankings (with Day 3 hiding logic) **为了预留一些惊喜，olympics core team希望我们只给公众展示前两天的排名，详情见Website_Functions.md**
+  - `/houses` - House rankings (with Day 3 hiding logic). **To preserve the surprise, show the public only the first two days' rankings; see `Website_Functions.md`.**
   - `/timetable` - Schedule
   - `/about` - About page
 - Implement database queries for match listings
@@ -142,7 +142,7 @@
 ### 1. Day 3 Ranking Hiding Logic
 - Implement date-based logic to check if current day is Day 3
 - If Day 3, display "Rankings hidden until final announcement" message
-- Management view still shows actual rankings **这里很重要，第三天一定要能够区分开给公众展示的排名和管理者能够看到的真实排名）
+- Management view still shows actual rankings. **On Day 3, clearly separate the public ranking from the real ranking visible to managers.**
 - Use server-side date checking to prevent client-side manipulation
 
 ### 2. Real-time Updates
@@ -182,6 +182,6 @@
 - Friday: Demo completed work and review progress
 - End of week: Update project plan and adjust as needed
 
-## **一定要多沟通，有什么不懂不确定的一定要及时问问题，这次时间还是挺紧的，希望你们能尽量把这个project做好**
-## **一定要做到精益求精，不要糊弄了事，比如前端要是做好了还可以继续给ai喂提示词让他继续优化，让整个界面变得更好看一点**
-## **这个文件和Website_Functions.md两个文件都是我用ai写的，在development的过程中随时修改，很灵活的，你们有什么想法想要添加或者删减功能都是可以的**
+## **Communicate often and ask questions promptly when anything is unclear. The schedule is tight, so aim for a strong result.**
+## **Keep refining the project. After the frontend works, continue improving the interface and visual quality.**
+## **This file and `Website_Functions.md` were drafted with AI and can be updated throughout development. Add or remove features as needed.**

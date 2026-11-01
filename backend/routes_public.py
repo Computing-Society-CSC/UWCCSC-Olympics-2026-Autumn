@@ -218,7 +218,7 @@ def _build_public_house_points_breakdown():
     return ranked, context
 
 
-# ============= 公开路由 =============
+# ============= Public routes =============
 @core.app.route('/')
 @core.app.route('/home')
 def home():
@@ -1237,7 +1237,7 @@ def results_eating_detail(event_id):
     )
 
 
-# ============= API 路由 =============
+# ============= API routes =============
 @core.app.route('/autocomplete/players', methods=['GET'])
 def autocomplete_players():
     query = request.args.get('q', '')
@@ -1251,7 +1251,7 @@ def autocomplete_players():
     return jsonify([p.name for p in players])
 
 
-# ============= 调试路由 =============
+# ============= Debug routes =============
 @core.app.route('/debug/check-event/<string:event_id>')
 def debug_check_event(event_id):
     try:
@@ -1269,7 +1269,7 @@ def debug_check_event(event_id):
         return {'error': str(e)}
 
 
-# ============= 错误处理 =============
+# ============= Error handling =============
 @core.app.errorhandler(404)
 def page_not_found(e):
     return render_template('404.html'), 404
@@ -1293,10 +1293,10 @@ def utility_processor():
 
 @core.app.before_request
 def track_client_ip():
-    # 代理时优先 X-Forwarded-For
+    # Prefer X-Forwarded-For when behind a proxy.
     ip = request.headers.get('X-Forwarded-For', request.remote_addr)
     if ip and ',' in ip:
         ip = ip.split(',')[0].strip()
 
-    # 这里只是演示，生产写日志或存 DB
-    print(f"[访问日志] URL={request.path} IP={ip} UA={request.user_agent.string}")
+    # Demo only; write production access data to logs or the database.
+    print(f"[access] URL={request.path} IP={ip} UA={request.user_agent.string}")

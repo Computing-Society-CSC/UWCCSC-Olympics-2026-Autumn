@@ -1,4 +1,4 @@
-<!-- templates/management_events_list.html - 修复版，强制显示Football按钮 -->
+<!-- templates/management_events_list.html - Ensure the Football button is visible. -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -110,26 +110,26 @@
                 </div>
                 
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; border-top: 1px solid #eee; padding-top: 1rem;">
-                    <!-- 通用按钮 - 所有赛事都有 -->
+                    <!-- Common button for all events -->
                     <a href="/{{ key }}/management/matches/edit/{{ event._id }}/" style="background: var(--uwc-blue); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Edit</a>
                     
-                    <!-- Winners按钮 - 除 Archery & Darts 外 -->
+                    <!-- Winners button for all types except Archery & Darts -->
                     {% if event.event_type not in ['archery_darts', 'general', 'track_field', 'swimming', 'kayaking', 'football', 'eating'] %}
                     <a href="/{{ key }}/management/matches/all/{{ event._id }}/win/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">🏆 Winners</a>
                     {% endif %}
                     
-                    <!-- ========== ARCHERY & DARTS 类型 ========== -->
+                    <!-- ========== ARCHERY & DARTS ========== -->
                     {% if event.event_type == 'archery_darts' %}
                         <a href="/{{ key }}/management/archery-darts/{{ event._id }}/qualifying/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Qualifying</a>
                         <a href="/{{ key }}/management/archery-darts/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
 
-                    <!-- ========== GENERAL BRACKET 类型 ========== -->
+                    <!-- ========== GENERAL BRACKET ========== -->
                     {% elif event.event_type == 'general' %}
                         <a href="/{{ key }}/management/general/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
                         <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
                         <a href="/{{ key }}/management/general/{{ event._id }}/round3/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
 
-                    <!-- ========== TRACK & FIELD 类型 ========== -->
+                    <!-- ========== TRACK & FIELD ========== -->
                     {% elif event.event_type == 'track_field' %}
                         <a href="/{{ key }}/management/track-field/{{ event._id }}/heats/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Heats</a>
                         {% if event.track_field_type not in ['400m', '800m', 'long_jump'] %}
@@ -138,28 +138,28 @@
                         <a href="/{{ key }}/management/track-field/{{ event._id }}/long-jump/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Long Jump</a>
                         {% endif %}
 
-                    <!-- ========== SWIMMING 类型 ========== -->
+                    <!-- ========== SWIMMING ========== -->
                     {% elif event.event_type == 'swimming' %}
                         <a href="/{{ key }}/management/swimming/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
                         <a href="/{{ key }}/management/swimming/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
 
-                    <!-- ========== KAYAKING 类型 ========== -->
+                    <!-- ========== KAYAKING ========== -->
                     {% elif event.event_type == 'kayaking' %}
                         <a href="/{{ key }}/management/kayaking/{{ event._id }}/results/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Results</a>
 
-                    <!-- ========== FOOTBALL 类型 ========== -->
+                    <!-- ========== FOOTBALL ========== -->
                     {% elif event.event_type == 'football' %}
                         <a href="/{{ key }}/management/football/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
                         <a href="/{{ key }}/management/football/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
                         <a href="/{{ key }}/management/football/{{ event._id }}/round3/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
 
-                    <!-- ========== EATING 类型 ========== -->
+                    <!-- ========== EATING ========== -->
                     {% elif event.event_type == 'eating' %}
                         <a href="/{{ key }}/management/eating/{{ event._id }}/rankings/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Final Rankings</a>
                     {% endif %}
                 </div>
                 
-                <!-- 显示特殊规则提示 -->
+                <!-- Show special-rule notes. -->
                 {% if event.event_type == 'archery_darts' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
                     🎯🏹 Top 4 qualify · Semis + Gold/Bronze finals
@@ -186,7 +186,7 @@
                 </div>
                 {% endif %}
                 
-                <!-- 如果已经有胜者，显示在卡片底部 -->
+                <!-- Show an existing winner at the bottom of the card. -->
                 {% if event.winner %}
                 <div style="margin-top: 0.5rem; padding: 0.5rem; background: #f0f9f0; border-radius: 8px; font-size: 0.9rem;">
                     <span style="color: #155724;">🏆 Winner: {{ event.winner }}</span>

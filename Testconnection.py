@@ -1,10 +1,10 @@
-# Testconnection.py - 数据库连接自检脚本
-# 连接参数统一来自 .env（通过 config.py 读取），密码在输出中已脱敏。
+# Testconnection.py - Database connection diagnostic.
+# Read connection settings from .env through config.py; redact passwords in output.
 from sqlalchemy import create_engine, text
 
 from backend import config
 
-print(f".env 文件: {config.ENV_FILE}")
+print(f".env file: {config.ENV_FILE}")
 print(f"Database URL: {config.DATABASE_URL_SAFE}")
 
 try:

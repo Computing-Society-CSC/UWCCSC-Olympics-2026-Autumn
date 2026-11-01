@@ -6,8 +6,8 @@ RUN dnf -y update \
     && dnf clean all \
     && rm -rf /var/cache/dnf
 
-# 容器内的可变配置请通过 docker run -e 或 --env-file .env 传入；
-# 这里给出默认值，使容器内监听端口与 EXPOSE 保持一致（80 端口在容器内需 root 权限）
+# Pass variable container settings with docker run -e or --env-file .env.
+# Defaults keep the listening port aligned with EXPOSE; port 80 requires root in the container.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     FLASK_ENV=production \

@@ -58,7 +58,7 @@
             letter-spacing: -0.01em;
         }
 
-        /* 导航栏 */
+        /* Navigation bar */
         .nav {
             background: linear-gradient(120deg, #1f7a5b 0%, #1a4b6d 100%);
             position: sticky;
@@ -178,7 +178,7 @@
             font-weight: 600;
         }
 
-        /* 管理专用链接样式 */
+        /* Management-only link styles */
         .management-link {
             background: rgba(255,255,255,0.2);
             padding: 0.5rem 1rem !important;
@@ -194,7 +194,7 @@
             display: none;
         }
 
-        /* 主要内容区域 */
+        /* Main content */
         .main-content {
             flex: 1;
             max-width: 1280px;
@@ -205,7 +205,7 @@
             z-index: 1;
         }
 
-        /* Flash 消息 */
+        /* Flash messages */
         .flash-messages {
             margin-bottom: 2rem;
         }
@@ -257,7 +257,7 @@
             }
         }
 
-        /* 页脚 */
+        /* Footer */
         .footer {
             background: var(--uwc-blue);
             color: white;
@@ -318,7 +318,7 @@
             margin: 0;
         }
 
-        /* 工具类 */
+        /* Utilities */
         .container {
             max-width: 1200px;
             margin: 0 auto;
@@ -382,7 +382,7 @@
             }
         }
 
-        /* 表格样式 */
+        /* Tables */
         table {
             width: 100%;
             border-collapse: collapse;
@@ -408,8 +408,8 @@
             overscroll-behavior-x: contain;
         }
 
-        /* 首列冻结：横向滚动时保留行标识
-           底色默认取卡片白，可在非白底面板上通过 --frozen-col-bg 覆盖 */
+        /* Freeze the first column so row labels remain visible during horizontal scrolling.
+           Use --frozen-col-bg to override the default white card background. */
         .table-scroll > table > thead > tr > th:first-child,
         .table-wrap > table > thead > tr > th:first-child {
             position: sticky;
@@ -426,7 +426,7 @@
             background: var(--frozen-col-bg, var(--card-white));
         }
 
-        /* 横向滚动提示（由 JS 按需显示） */
+        /* Horizontal-scroll hint shown by JavaScript when needed */
         .table-scroll-hint {
             display: none;
             margin: 0.4rem 0 0.9rem;
@@ -440,7 +440,7 @@
             display: block;
         }
 
-        /* ===== 通用布局组件（管理页复用） ===== */
+        /* ===== Shared management-page layout ===== */
         .page-header {
             display: flex;
             justify-content: space-between;
@@ -450,7 +450,7 @@
             margin-bottom: 2rem;
         }
 
-        /* 页头右侧按钮组 */
+        /* Page-header action group */
         .page-actions {
             display: flex;
             gap: 0.5rem;
@@ -465,7 +465,7 @@
             box-shadow: var(--shadow-subtle);
         }
 
-        /* 对阵行：队1 比分1 比分2 队2 */
+        /* Match row: team 1, score 1, score 2, team 2 */
         .match-row {
             display: grid;
             grid-template-columns: 1fr 90px 90px 1fr;
@@ -474,7 +474,7 @@
             margin-bottom: 1rem;
         }
 
-        /* 对阵行：选择框 VS 选择框 */
+        /* Match row: select, VS, select */
         .match-row-3 {
             display: grid;
             grid-template-columns: 1fr 80px 1fr;
@@ -483,7 +483,7 @@
             margin-bottom: 1rem;
         }
 
-        /* 双打对阵行：4 个选择框 + VS */
+        /* Doubles row: four selects and VS */
         .match-row-5 {
             display: grid;
             grid-template-columns: 1fr 1fr 80px 1fr 1fr;
@@ -495,7 +495,7 @@
             grid-column: 2 / 4;
         }
 
-        /* 比分对比行：每队一行，队名在左、得分在右（桌面与移动端表现一致） */
+        /* Score comparison: one team per row, name left and score right */
         .score-row {
             display: grid;
             grid-template-columns: minmax(0, 1fr) auto;
@@ -514,7 +514,7 @@
             text-align: right;
         }
 
-        /* 局分录入行 */
+        /* Set-score input row */
         .set-row {
             display: grid;
             grid-template-columns: 80px 1fr 1fr;
@@ -531,7 +531,7 @@
             font-weight: 600;
         }
 
-        /* 泳道 / 跑道行：道次 队伍 分钟 秒 */
+        /* Lane row: lane, team, minutes, seconds */
         .lane-row {
             display: grid;
             grid-template-columns: 70px 1fr 120px 120px;
@@ -548,7 +548,7 @@
             font-weight: 600;
         }
 
-        /* 短距离项目：道次 队伍 秒 */
+        /* Sprint row: lane, team, seconds */
         .lane-row-sprint {
             display: grid;
             grid-template-columns: 70px 1fr 120px;
@@ -565,7 +565,7 @@
             font-weight: 600;
         }
 
-        /* 跳远：队伍 + 三次试跳 */
+        /* Long jump: team and three attempts */
         .jump-row {
             display: grid;
             grid-template-columns: 1fr 140px 140px 140px;
@@ -607,7 +607,7 @@
             margin-bottom: 2rem;
         }
 
-        /* 响应式 */
+        /* Responsive layout */
         @media (max-width: 900px) {
             .hamburger {
                 display: flex;
@@ -659,7 +659,7 @@
         }
 
         @media (max-width: 768px) {
-            /* 表格只在滚动容器内横向滚动：保留 table 布局，首列冻结才能生效 */
+            /* Scroll tables only inside their wrapper; preserve table layout for the frozen column. */
             .table-scroll > table,
             .table-wrap > table {
                 width: max-content;
@@ -667,12 +667,12 @@
                 white-space: nowrap;
             }
 
-            /* 避免 iOS 聚焦表单时自动放大页面 */
+            /* Prevent iOS from zooming when a form field receives focus. */
             input, select, textarea {
                 font-size: 16px;
             }
 
-            /* 触摸目标不小于 44px */
+            /* Keep touch targets at least 44px. */
             input[type="text"],
             input[type="number"],
             input[type="date"],
@@ -705,7 +705,7 @@
                 width: 100%;
             }
 
-            /* 多个按钮同一行排布，不再折到第二行 */
+            /* Keep multiple buttons on one line. */
             .page-header .page-actions > a {
                 flex: 1 1 45%;
                 text-align: center;
@@ -719,7 +719,7 @@
                 padding: 1rem;
             }
 
-            /* 对阵行：每支队伍一行，比分紧跟在队名右侧 */
+            /* Place each team on its own row with the score beside its name. */
             .match-row {
                 grid-template-columns: minmax(0, 1fr) auto;
                 gap: 0.5rem 0.75rem;
@@ -752,7 +752,7 @@
                 text-align: left !important;
             }
 
-            /* 仅需选择胜者：队名1 / 胜者下拉框 / 队名2 纵向排列 */
+            /* Winner-only layout: team 1, winner select, team 2 */
             .match-row-winner {
                 grid-template-columns: minmax(0, 1fr);
             }
@@ -777,12 +777,12 @@
                 border-radius: 12px;
             }
 
-            /* 「VS」分隔文字居中 */
+            /* Center the VS separator. */
             .match-row-3 > :nth-child(2) {
                 text-align: center;
             }
 
-            /* 双打设置：队1 两个选择框 / VS / 队2 两个选择框 */
+            /* Doubles setup: two selects per team with VS between them */
             .match-row-5 {
                 grid-template-columns: 1fr 1fr;
                 gap: 0.5rem;
@@ -828,7 +828,7 @@
                 display: none;
             }
 
-            /* 泳道/跑道行：道次 + 队伍 + 成绩（分/秒）保持在同一行 */
+            /* Keep lane, team, and time fields on one row. */
             .lane-row,
             .lane-row-head {
                 grid-template-columns: 2.5rem minmax(0, 1fr) 3.5rem 3.5rem;
@@ -851,7 +851,7 @@
                 border-radius: 12px;
             }
 
-            /* 表头窄列需要更小字号才能放下 Minutes / Seconds */
+            /* Use smaller type so Minutes and Seconds fit narrow headers. */
             .lane-row-head,
             .lane-row-head-sprint {
                 font-size: 0.72rem;
@@ -864,14 +864,14 @@
                 text-align: left;
             }
 
-            /* 成绩输入框填满所在列，避免超出单元格 */
+            /* Fill the table cell without overflowing it. */
             .lane-row input,
             .lane-row-sprint input {
                 width: 100%;
                 min-width: 0;
             }
 
-            /* 短距离项目的隐藏分钟字段不占位 */
+            /* Hidden minute fields take no space in sprint events. */
             .lane-row-sprint input[type="hidden"],
             .lane-row input[type="hidden"] {
                 display: none;
@@ -930,7 +930,7 @@
                 padding: 0 0.75rem;
             }
 
-            /* 提高优先级，覆盖各页自定义的 .container 内边距 */
+            /* Override page-specific .container padding. */
             .main-content .container {
                 padding: 0 0.75rem;
             }
@@ -973,7 +973,7 @@
                 <a href="/results/" class="{% if request.path.startswith('/results') %}active{% endif %}">Results</a>
                 <a href="/about/" class="{% if request.path == '/about/' %}active{% endif %}">About</a>
 
-                <!-- 管理链接 - 只在有key参数时显示 -->
+                <!-- Show management links only when a key is present. -->
                 {% if key is defined and key %}
                     {% if request.path.startswith('/' + key + '/management/') %}
                         <a href="/{{ key }}/management/" class="active management-link">Dashboard</a>
@@ -986,7 +986,7 @@
     </nav>
 
     <main class="main-content">
-        <!-- Flash 消息 -->
+        <!-- Flash messages -->
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 <div class="flash-messages">
@@ -1034,7 +1034,7 @@
     </footer>
 
     <script>
-        // 自动关闭 flash 消息
+        // Dismiss flash messages automatically.
         document.addEventListener('DOMContentLoaded', function() {
             setTimeout(function() {
                 document.querySelectorAll('.flash-message').forEach(function(msg) {
@@ -1046,7 +1046,7 @@
             }, 3000);
         });
 
-        // 汉堡菜单功能
+        // Hamburger menu
         document.addEventListener('DOMContentLoaded', function() {
             const hamburger = document.querySelector('.hamburger');
             const navLinks = document.querySelector('.nav-links');
@@ -1056,12 +1056,12 @@
                     hamburger.classList.toggle('active');
                     navLinks.classList.toggle('active');
 
-                    // 更新 aria-expanded 属性
+                    // Update aria-expanded.
                     const isExpanded = hamburger.classList.contains('active');
                     hamburger.setAttribute('aria-expanded', isExpanded);
                 });
 
-                // 点击导航链接时关闭菜单
+                // Close the menu after a navigation link is selected.
                 navLinks.addEventListener('click', function(e) {
                     if (e.target.tagName === 'A') {
                         hamburger.classList.remove('active');
@@ -1070,7 +1070,7 @@
                     }
                 });
 
-                // 点击页面其他地方关闭菜单
+                // Close the menu when clicking elsewhere.
                 document.addEventListener('click', function(e) {
                     if (!hamburger.contains(e.target) && !navLinks.contains(e.target)) {
                         hamburger.classList.remove('active');
@@ -1081,7 +1081,7 @@
             }
         });
 
-        // 表格横向滚动提示：仅在内容溢出时显示
+        // Show the horizontal-scroll hint only when content overflows.
         document.addEventListener('DOMContentLoaded', function() {
             var pairs = [];
 
@@ -1093,7 +1093,7 @@
                 });
             };
 
-            // 统一调度，避免单个容器尺寸变化引发同步抖动
+            // Batch updates to prevent layout jitter from individual containers.
             var scheduled = false;
             var scheduleSync = function() {
                 if (scheduled) {
@@ -1113,7 +1113,7 @@
                 wrapper.insertAdjacentElement('afterend', hint);
                 pairs.push([wrapper, hint]);
 
-                // 容器自身尺寸变化（筛选、折叠等）时重新判断
+                // Recheck when filtering or collapsing changes the container size.
                 if (window.ResizeObserver) {
                     new ResizeObserver(scheduleSync).observe(wrapper);
                 }
@@ -1124,7 +1124,7 @@
             }
 
             sync();
-            // 字体与图片加载完成后再测量，避免初始宽度偏小导致误判
+            // Measure after fonts and images load to avoid an undersized initial result.
             window.addEventListener('load', sync);
             window.addEventListener('resize', scheduleSync);
         });

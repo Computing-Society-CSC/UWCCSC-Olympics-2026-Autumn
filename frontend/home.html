@@ -9,7 +9,7 @@
     .container {
         max-width: 1280px;
         margin: 2rem auto;
-        /* 左右内边距由 .main-content 统一提供，避免窄屏叠加 */
+        /* .main-content provides horizontal padding; avoid doubling it on narrow screens. */
         padding: 0;
     }
 
@@ -85,7 +85,7 @@
         filter: drop-shadow(0 12px 24px rgba(0,0,0,0.25));
     }
 
-    /* 鍓嶄笁鍚嶅闄?*/
+    /* Top three houses */
     .section-title {
         font-size: 1.5rem;
         font-weight: 600;
@@ -193,7 +193,7 @@
         font-size: 0.88rem;
     }
 
-    /* 褰撳ぉ璧涚▼ */
+    /* Today's events */
     .today-schedule {
         background: white;
         border-radius: var(--border-radius-card);
@@ -344,8 +344,8 @@
         text-decoration: underline;
     }
 
-    /* 鍝嶅簲寮?*/
-    /* 平板区间：三列讲台偏挤，收紧留白与字号 */
+    /* Responsive layout */
+    /* Tighten spacing and type when three podium columns feel crowded on tablets. */
     @media (max-width: 1024px) {
         .podium {
             gap: 1rem;
@@ -384,7 +384,7 @@
     }
 
     @media (max-width: 768px) {
-        /* main-content 已提供左右内边距，避免叠加 */
+        /* .main-content already provides horizontal padding. */
         .container {
             padding-left: 0;
             padding-right: 0;
@@ -442,18 +442,18 @@
 
 {% block content %}
 <div class="container">
-    <!-- 娆㈣繋鍖哄煙 - 浣cross敨UWC_LOGO.png鍦ㄥ彸杈?-->
+    <!-- Welcome area with UWC_LOGO.png on the right -->
     <div class="welcome-section fade-up">
         <div class="welcome-overlay"></div>
         <div class="welcome-content">
-            <!-- 鏂囧瓧鍐呭鍦ㄥ乏杈?-->
+            <!-- Text content on the left -->
             <div class="welcome-text">
                 <h1>United by competition,<br>inspired by each other</h1>
                 <div class="welcome-subhead">{{ event_date_range }} · UWC Changshu China</div>
                 <div class="welcome-badge">12 houses · 100+ athletes</div>
             </div>
 
-            <!-- UWC LOGO 鏀惧湪鍙宠竟锛屼娇鐢║WC_LOGO.png鏂囦欢 -->
+            <!-- UWC logo on the right, using UWC_LOGO.png -->
             <img src="{{ url_for('static', filename='UWC_LOGO.png') }}" alt="UWC Changshu China Logo" class="welcome-logo" onerror="this.style.display='none'">
         </div>
     </div>
@@ -462,9 +462,9 @@
     <div class="flash-banner fade-up">{{ flash_message }}</div>
     {% endif %}
 
-    <!-- 鍦?home.html 涓壘鍒板墠涓夊悕瀛﹂櫌鏄剧ず鐨勯儴鍒嗭紝淇敼涓猴細 -->
+    <!-- Top-three house display -->
 
-    <!-- 鍓嶄笁鍚嶅闄?-->
+    <!-- Top three houses -->
     <div class="section-title">🏆 House Standings · Top 3</div>
     <div class="podium fade-up">
         {% for house in top_3_houses %}
@@ -490,7 +490,7 @@
         {% endfor %}
     </div>
 
-    <!-- 褰撳ぉ璧涚▼ -->
+    <!-- Today's events -->
     <div class="today-schedule fade-up">
         <div class="schedule-header">
             <h2>📅 Today's Schedule</h2>

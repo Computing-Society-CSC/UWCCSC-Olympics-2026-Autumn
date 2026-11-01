@@ -5,7 +5,7 @@ import re
 from flask import redirect, url_for
 from . import core
 
-# ============= 辅助函数 =============
+# ============= Helper functions =============
 def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
@@ -17,7 +17,7 @@ def login_required(f):
 
 
 def calculate_points(category, position, house_id, event_name=None):
-    """计算积分（含女生学院加成规则）"""
+    """Calculate points, including the girls' house bonus."""
     points_table = {
         'Individual': {'1st': 25, '2nd': 20, '3rd': 15},
         'Team': {'1st': 50, '2nd': 45, '3rd': 40},

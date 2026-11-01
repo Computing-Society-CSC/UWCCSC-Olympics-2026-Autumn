@@ -1,4 +1,4 @@
-<!-- templates/management_create_event.html - 添加所有新项目 -->
+<!-- templates/management_create_event.html - Add all new event types. -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -184,7 +184,7 @@
                 </div>
             </div>
 
-            <!-- Eating Fields (新增) -->
+            <!-- Eating fields -->
             <div id="eatingFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
                 <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Food Eating Contest Settings</h4>
                 <div style="display: grid; gap: 1rem;">
@@ -235,18 +235,18 @@
         });
     });
 
-    // Archery & Darts type切换逻辑
+    // Toggle logic for the Archery & Darts type.
     const archeryDartsTypeSelect = document.getElementById('archery_darts_type');
     if (archeryDartsTypeSelect) {
         archeryDartsTypeSelect.addEventListener('change', function() {
-            // 不再自动填充事件名称
+            // Do not autofill the event name.
         });
     }
 
     const generalTypeSelect = document.getElementById('general_type');
     if (generalTypeSelect) {
         generalTypeSelect.addEventListener('change', function() {
-            // 不再自动填充事件名称
+            // Do not autofill the event name.
         });
     }
 

@@ -51,7 +51,7 @@
 </div>
 
 <style>
-    /* 悬停效果只在支持悬停的设备启用，避免触屏「粘住」状态 */
+    /* Enable hover effects only on supported devices to avoid sticky touch states. */
     @media (hover: hover) and (pointer: fine) {
         a:hover > div {
             transform: translateY(-3px);
@@ -59,7 +59,7 @@
         }
     }
 
-    /* 触屏按下反馈 */
+    /* Touch press feedback */
     a:active > div {
         transform: scale(0.99);
         box-shadow: var(--shadow-hover);

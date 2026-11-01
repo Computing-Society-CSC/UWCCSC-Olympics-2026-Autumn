@@ -8,7 +8,7 @@
     </div>
 
     <div class="split-2">
-        <!-- 设置表单 -->
+        <!-- Settings form -->
         <div class="card-panel">
             <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">⏰ Release Time Settings</h3>
             <p style="margin-bottom: 1.5rem; color: var(--text-light);">
@@ -34,7 +34,7 @@
             </form>
         </div>
 
-        <!-- 当前状态 -->
+        <!-- Current status -->
         <div class="card-panel">
             <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📊 Current Status</h3>
             
@@ -49,7 +49,7 @@
                 </div>
             </div>
 
-            <!-- 修复：将字符串转换为 datetime 对象进行比较 -->
+            <!-- Convert the string to a datetime before comparison. -->
             {% set release_datetime = release_time %}
             
             <div style="padding: 1.5rem; border-radius: 12px; {% if now >= release_datetime %}background: #d4edda;{% else %}background: #fff3cd;{% endif %}">

@@ -134,7 +134,7 @@ def _get_or_create(model, filters):
 
 from .helpers import login_required, calculate_event_points, get_release_time, is_final_day_released
 
-# ============= 管理路由 =============
+# ============= Management routes =============
 @core.app.route('/<key>/management/')
 @login_required
 def management_home(key):
@@ -228,7 +228,7 @@ def _build_house_points_breakdown():
     ranked_houses.sort(key=lambda x: (-x['total_points'], x['_id']))
     return ranked_houses
 
-# ============= 赛事列表页面 =============
+# ============= Event list =============
 @core.app.route('/<key>/management/events/', methods=['GET', 'POST'])
 @login_required
 def management_events_list(key):
@@ -280,7 +280,7 @@ def management_events_list(key):
 
     return render_template('management_events_list.html', key=key, events=events_summary)
 
-# ============= 创建赛事页面 =============
+# ============= Create event =============
 @core.app.route('/<key>/management/create-event/', methods=['GET', 'POST'])
 @login_required
 def management_create_event(key):
@@ -306,49 +306,49 @@ def management_create_event(key):
             'created_at': datetime.utcnow()
         }
 
-        # Archery & Darts 部分（新增）
+        # Archery & Darts section
         if event_type == 'archery_darts':
             precision_type = request.form.get('archery_darts_type', 'archery')
             new_event.update({
                 'archery_darts_type': precision_type
             })
 
-        # General Bracket 部分（新增）
+        # General Bracket section
         elif event_type == 'general':
             general_type = request.form.get('general_type', 'basketball')
             new_event.update({
                 'general_type': general_type
             })
 
-        # Track & Field 部分（新增）
+        # Track & Field section
         elif event_type == 'track_field':
             track_field_type = request.form.get('track_field_type', '60m')
             new_event.update({
                 'track_field_type': track_field_type
             })
 
-        # Swimming 部分（新增）
+        # Swimming section
         elif event_type == 'swimming':
             new_event.update({
                 'swimming_rounds': 2
             })
-        # Kayaking 部分（新增）
+        # Kayaking section
         elif event_type == 'kayaking':
             new_event.update({
                 'kayaking_rounds': 1
             })
-        # Football 部分（新增）
+        # Football section
         elif event_type == 'football':
             new_event.update({
                 'football_rounds': 3
             })
 
-        # Eating 部分（新增）
+        # Eating section
         elif event_type == 'eating':
             new_event.update({
                 'eating_rounds': 3,
                 'scoring_system': 'points_per_round',
-                'points_distribution': '12_to_1',  # 第一名12分，最后一名1分
+                'points_distribution': '12_to_1',  # 12 points for first place, down to 1 for last.
                 'match_format': 'cumulative_points',
                 'rules': {
                     'items_not_revealed_until_competition': True
@@ -1508,7 +1508,7 @@ def management_football_round3(key, event_id):
                          matches=matches,
                          standings=standings)
 
-# ============= 编辑赛事 =============
+# ============= Edit event =============
 @core.app.route('/<key>/management/matches/edit/<string:event_id>/', methods=['GET', 'POST'])
 @login_required
 def edit_match(key, event_id):
@@ -1582,7 +1582,7 @@ def edit_match(key, event_id):
     return render_template('edit_match.html', event=event, key=key)
 
 
-# ============= 紧急修复路由 =============
+# ============= Emergency repair route =============
 @core.app.route('/<key>/management/fix-event-type/<string:event_id>/')
 @login_required
 def fix_event_type(key, event_id):
@@ -1612,7 +1612,7 @@ def fix_event_type(key, event_id):
         flash(f'Error: {str(e)}', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-# ============= 胜者提交 =============
+# ============= Winner submission =============
 @core.app.route('/<key>/management/matches/all/<string:event_id>/win/', methods=['GET', 'POST'])
 @login_required
 def management_save_winner(key, event_id):
@@ -1678,7 +1678,7 @@ def management_save_winner(key, event_id):
 
     return render_template('management_commit_winner.html', key=key, event=event)
 
-# ============= 学院排名 =============
+# ============= House rankings =============
 @core.app.route('/<key>/management/house_rankings/', methods=['GET', 'POST'])
 @login_required
 def house_rankings(key):
@@ -1736,7 +1736,7 @@ def management_house_points_breakdown(key):
         participation_total=participation_total
     )
 
-# ============= 发布时间设置 =============
+# ============= Release-time settings =============
 @core.app.route('/<key>/management/release-time/', methods=['GET', 'POST'])
 @login_required
 def management_release_time(key):
@@ -1870,7 +1870,7 @@ def management_archery_darts_qualifying(key, event_id):
 
         if len(qualifiers) >= 4:
             top4 = qualifiers[:4]
-            # match_number 是 NOT NULL 字段，必须显式赋值；顺序与 round 一一对应
+            # match_number is NOT NULL; assign it explicitly in the same order as round.
             finals_matches = [
                 {
                     'event_id': event_obj_id,
