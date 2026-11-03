@@ -261,12 +261,6 @@ def home():
 def about():
     return render_template('about.html', route='about')
 
-
-@core.app.route('/show-key')
-def show_key():
-    return f"Current secret key is: {core.app.secret_key}"
-
-
 @core.app.route('/timetable/')
 def timetable():
     """Display the configured six-day event timetable."""
