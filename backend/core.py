@@ -180,6 +180,31 @@ class GeneralMatch(db.Model, MatchMixin):
     id = db.Column(db.Integer, primary_key=True)
 
 
+class ChessMatch(db.Model, MatchMixin):
+    """House-vs-House team fixture. score1/score2 store boards won (0-3)."""
+    __tablename__ = 'chess_matches'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+
+class ChessBoard(db.Model):
+    """One board (1-3) inside a ChessMatch. result is '1-0' or '0-1'; no draws allowed."""
+    __tablename__ = 'chess_boards'
+
+    id = db.Column(db.Integer, primary_key=True)
+    match_id = db.Column(db.Integer, db.ForeignKey('chess_matches.id'), nullable=False, index=True)
+    board_number = db.Column(db.Integer, nullable=False)
+    player1_name = db.Column(db.String(120), nullable=True)
+    player2_name = db.Column(db.String(120), nullable=True)
+    house1_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
+    house2_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
+    result = db.Column(db.String(8), nullable=True)
+    points1 = db.Column(db.Integer, nullable=True)
+    points2 = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='pending')
+    extra = db.Column(db.JSON, nullable=True)
+
+
 class FootballRound1Match(db.Model, MatchMixin):
     __tablename__ = 'football_round1_matches'
 

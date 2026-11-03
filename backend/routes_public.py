@@ -582,6 +582,21 @@ def results_index():
             'locked': _is_event_locked(event)
         })
 
+    chess_events_raw = _rows_to_dicts(
+        core.Event.query.filter_by(event_type='chess').order_by(core.Event.start_time).all()
+    )
+    chess_events = []
+    for event in chess_events_raw:
+        chess_events.append({
+            '_id': event['_id'],
+            'name': event.get('name', 'Chess'),
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location', 'TBD'),
+            'status': event.get('status', 0),
+            'locked': _is_event_locked(event)
+        })
+
     all_events = []
     for event in archery_events:
         all_events.append({
@@ -677,6 +692,18 @@ def results_index():
             'status': event.get('status', 0),
             'locked': event.get('locked', False),
             'href': f"/results/eating/{event['_id']}/"
+        })
+
+    for event in chess_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': "Chess (3 boards)",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/chess/{event['_id']}/"
         })
 
     all_events.sort(key=lambda x: (x.get('name') or '').lower())
@@ -1169,6 +1196,140 @@ def results_general_team_detail(event_id):
         round2_matches=round2_matches,
         round3_matches=round3_matches,
         standings=standings
+    )
+
+
+CHESS_POSITION_ORDER = ('1st', '2nd', '3rd')
+
+
+def _chess_ranking_map_from_event(event):
+    """Normalise chess_final_ranking into {house_id: '1st'|'2nd'|'3rd'}."""
+    stored = event.get('chess_final_ranking') if isinstance(event, dict) else None
+    if isinstance(stored, dict):
+        return {
+            house_id: position
+            for house_id, position in stored.items()
+            if position in CHESS_POSITION_ORDER
+        }
+    if isinstance(stored, list):
+        return {
+            house_id: CHESS_POSITION_ORDER[index]
+            for index, house_id in enumerate(stored[:3])
+            if house_id
+        }
+    return {}
+
+
+def _chess_standings(event_obj_id):
+    """Round-robin standings for the public chess results page."""
+    matches = _rows_to_dicts(
+        core.ChessMatch.query.filter_by(event_id=event_obj_id, round='3')
+        .order_by(core.ChessMatch.match_number).all()
+    )
+    standings = {}
+
+    for match in matches:
+        house1_id = match.get('house1_id')
+        house2_id = match.get('house2_id')
+        for house_id in (house1_id, house2_id):
+            if not house_id:
+                continue
+            if house_id not in standings:
+                standings[house_id] = {
+                    'house_id': house_id,
+                    'team_wins': 0,
+                    'team_losses': 0,
+                    'board_wins': 0,
+                    'board_losses': 0,
+                    'head_to_head_wins': 0
+                }
+
+        if match.get('status') != 'completed':
+            continue
+
+        score1 = match.get('score1') or 0
+        score2 = match.get('score2') or 0
+        if house1_id:
+            standings[house1_id]['board_wins'] += score1
+            standings[house1_id]['board_losses'] += score2
+        if house2_id:
+            standings[house2_id]['board_wins'] += score2
+            standings[house2_id]['board_losses'] += score1
+
+        if match.get('winner_id') == house1_id:
+            standings[house1_id]['team_wins'] += 1
+            standings[house1_id]['head_to_head_wins'] += 1
+            if house2_id:
+                standings[house2_id]['team_losses'] += 1
+        elif match.get('winner_id') == house2_id:
+            standings[house2_id]['team_wins'] += 1
+            standings[house2_id]['head_to_head_wins'] += 1
+            if house1_id:
+                standings[house1_id]['team_losses'] += 1
+
+    ranked = list(standings.values())
+    for row in ranked:
+        row['board_diff'] = row['board_wins'] - row['board_losses']
+        house = _house_by_id(row['house_id'])
+        row['house_name'] = house['name'] if house else row['house_id']
+
+    ranked.sort(key=lambda row: (
+        -row['team_wins'],
+        -row['head_to_head_wins'],
+        -row['board_diff'],
+        -row['board_wins'],
+        row['house_name']
+    ))
+    for index, row in enumerate(ranked, start=1):
+        row['rank'] = index
+    return ranked
+
+
+@core.app.route('/results/chess/<string:event_id>/')
+def results_chess_detail(event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        return redirect(url_for('results_index'))
+
+    event = _event_by_id(event_id)
+    if not event or event.get('event_type') != 'chess':
+        return redirect(url_for('results_index'))
+
+    locked = _is_event_locked(event)
+
+    rounds = []
+    for round_number, label in (
+        ('1', 'Round 1'),
+        ('2', 'Round 2'),
+        ('3', 'Round 3 (Round Robin)')
+    ):
+        matches = _rows_to_dicts(
+            core.ChessMatch.query.filter_by(event_id=event_obj_id, round=round_number)
+            .order_by(core.ChessMatch.match_number).all()
+        )
+        match_ids = [match['_id'] for match in matches]
+        boards = {}
+        if match_ids:
+            rows = core.ChessBoard.query.filter(
+                core.ChessBoard.match_id.in_(match_ids)
+            ).order_by(core.ChessBoard.match_id, core.ChessBoard.board_number).all()
+            for board in _rows_to_dicts(rows):
+                boards.setdefault(board['match_id'], []).append(board)
+
+        for match in matches:
+            match['boards'] = boards.get(match['_id'], [])
+            winner = _house_by_id(match.get('winner_id')) if match.get('winner_id') else None
+            match['winner_name'] = winner['name'] if winner else None
+
+        rounds.append({'label': label, 'matches': matches})
+
+    return render_template(
+        'results_chess_detail.html',
+        event=event,
+        locked=locked,
+        rounds=rounds,
+        standings=_chess_standings(event_obj_id),
+        saved_ranking=_chess_ranking_map_from_event(event)
     )
 
 

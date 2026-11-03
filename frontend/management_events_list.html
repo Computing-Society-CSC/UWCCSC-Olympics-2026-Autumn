@@ -29,6 +29,7 @@
             <button class="filter-btn" data-filter="swimming" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🏊 Swimming</button>
             <button class="filter-btn" data-filter="kayaking" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🛶 Kayaking</button>
             <button class="filter-btn" data-filter="football" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">⚽ Football</button>
+            <button class="filter-btn" data-filter="chess" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">♟️ Chess</button>
         </div>
     </div>
 
@@ -44,6 +45,7 @@
                 {% elif event.event_type == 'swimming' %}#1a7bc2
                 {% elif event.event_type == 'kayaking' %}#0f6c73
                 {% elif event.event_type == 'football' %}#198754
+                {% elif event.event_type == 'chess' %}#7b1fa2
                 {% else %}#6c757d{% endif %}; color: white;">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
                     <span style="font-size: 1.2rem; font-weight: 600; min-width: 0;">{{ event.name }}</span>
@@ -56,6 +58,7 @@
                         {% elif event.event_type == 'swimming' %}🏊 Swimming
                         {% elif event.event_type == 'kayaking' %}🛶 Kayaking
                         {% elif event.event_type == 'football' %}⚽ Football
+                        {% elif event.event_type == 'chess' %}♟️ Chess
                         {% elif event.event_type == 'track_field' %}
                             {% if event.track_field_type == '60m' %}🏃 60m Sprint
                             {% elif event.track_field_type == '200m' %}🏃 200m Sprint
@@ -114,7 +117,7 @@
                     <a href="/{{ key }}/management/matches/edit/{{ event._id }}/" style="background: var(--uwc-blue); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Edit</a>
                     
                     <!-- Winners button for all types except Archery & Darts -->
-                    {% if event.event_type not in ['archery_darts', 'general', 'track_field', 'swimming', 'kayaking', 'football', 'eating'] %}
+                    {% if event.event_type not in ['archery_darts', 'general', 'track_field', 'swimming', 'kayaking', 'football', 'eating', 'chess'] %}
                     <a href="/{{ key }}/management/matches/all/{{ event._id }}/win/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">🏆 Winners</a>
                     {% endif %}
                     
@@ -156,6 +159,12 @@
                     <!-- ========== EATING ========== -->
                     {% elif event.event_type == 'eating' %}
                         <a href="/{{ key }}/management/eating/{{ event._id }}/rankings/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Final Rankings</a>
+
+                    <!-- ========== CHESS ========== -->
+                    {% elif event.event_type == 'chess' %}
+                        <a href="/{{ key }}/management/chess/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
+                        <a href="/{{ key }}/management/chess/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
+                        <a href="/{{ key }}/management/chess/{{ event._id }}/round3/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
                     {% endif %}
                 </div>
                 
@@ -183,6 +192,10 @@
                 {% elif event.event_type == 'football' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
                     ⚽ Combine teams → Split houses → Round robin
+                </div>
+                {% elif event.event_type == 'chess' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    ♟️ 3 boards per fixture · majority advances · no draws
                 </div>
                 {% endif %}
                 

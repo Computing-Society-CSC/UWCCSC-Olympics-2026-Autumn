@@ -343,6 +343,17 @@ def management_create_event(key):
                 'football_rounds': 3
             })
 
+        # Chess: 3 boards per fixture, 12 -> 6 -> 3 -> round robin, no draws
+        elif event_type == 'chess':
+            new_event.update({
+                'category': 'House',
+                'chess_boards_per_match': 3,
+                'chess_rounds': 3,
+                'scoring_system': 'board_win',
+                'points_distribution': 'win_1_loss_0',
+                'tiebreak': 'manual'
+            })
+
         # Eating section
         elif event_type == 'eating':
             new_event.update({
@@ -1521,21 +1532,39 @@ def edit_match(key, event_id):
 
     if request.method == 'POST':
         if 'delete' in request.form:
-            first_id = event.get('manual_1st_player_id')
-            second_id = event.get('manual_2nd_player_id')
-            third_id = event.get('manual_3rd_player_id')
+            # Chess may have equal ranks, so reverse points from the saved rank map.
+            if event.get('event_type') == 'chess':
+                ranking_map = _chess_ranking_map_from_event(event)
+                for house_id, position in ranking_map.items():
+                    points = calculate_event_points(event, position, house_id)
+                    _add_house_points(house_id, -points)
+            else:
+                first_id = event.get('manual_1st_player_id')
+                second_id = event.get('manual_2nd_player_id')
+                third_id = event.get('manual_3rd_player_id')
 
-            if first_id or second_id or third_id:
-                for pid, pos in [(first_id, '1st'), (second_id, '2nd'), (third_id, '3rd')]:
-                    if pid:
-                        player = _player_by_id(pid)
-                        if player:
-                            points = calculate_event_points(event, pos, player['house_id1'])
-                            _add_house_points(player['house_id1'], -points)
+                if first_id or second_id or third_id:
+                    for pid, pos in [(first_id, '1st'), (second_id, '2nd'), (third_id, '3rd')]:
+                        if pid:
+                            player = _player_by_id(pid)
+                            if player:
+                                points = calculate_event_points(event, pos, player['house_id1'])
+                                _add_house_points(player['house_id1'], -points)
 
             event_model = core.db.session.get(core.Event, event_obj_id)
+
+            # Chess boards are linked through chess_matches, so delete the children first.
+            chess_match_ids = [
+                match.id
+                for match in core.ChessMatch.query.filter_by(event_id=event_obj_id).all()
+            ]
+            if chess_match_ids:
+                core.ChessBoard.query.filter(
+                    core.ChessBoard.match_id.in_(chess_match_ids)
+                ).delete(synchronize_session=False)
+
             related_models = [
-                core.MixedTeam, core.MixedFinal, core.GeneralMatch,
+                core.MixedTeam, core.MixedFinal, core.GeneralMatch, core.ChessMatch,
                 core.ArcheryDartsQualifying, core.ArcheryDartsFinal,
                 core.TrackFieldHeat, core.TrackFieldFinal, core.TrackFieldLongJump,
                 core.SwimmingHeat, core.SwimmingFinal, core.KayakingResult,
@@ -2605,3 +2634,597 @@ def management_general_round3(key, event_id):
                          event=event,
                          matches=matches,
                          standings=standings)
+
+
+# ============= Chess (3 boards per fixture) =============
+CHESS_BOARDS_PER_MATCH = 3
+CHESS_RESULTS = ('1-0', '0-1')
+CHESS_PAIRINGS_ROUND3 = [(0, 1), (0, 2), (1, 2)]
+
+
+def _ensure_chess_boards(match):
+    """Make sure every ChessMatch owns exactly three board rows."""
+    existing = {
+        board.board_number
+        for board in core.ChessBoard.query.filter_by(match_id=match.id).all()
+    }
+    for number in range(1, CHESS_BOARDS_PER_MATCH + 1):
+        if number in existing:
+            continue
+        core.db.session.add(core.ChessBoard(
+            match_id=match.id,
+            board_number=number,
+            house1_id=match.house1_id,
+            house2_id=match.house2_id,
+            status='pending'
+        ))
+
+
+def _create_chess_match(event_obj_id, round_num, match_number, house1_id, house2_id):
+    house1 = _house_by_id(house1_id) if house1_id else None
+    house2 = _house_by_id(house2_id) if house2_id else None
+    match = core.ChessMatch()
+    _apply_fields(match, {
+        'event_id': event_obj_id,
+        'round': str(round_num),
+        'match_number': match_number,
+        'house1_id': house1_id,
+        'house2_id': house2_id,
+        'house1_name': house1['name'] if house1 else 'N/A',
+        'house2_name': house2['name'] if house2 else 'N/A',
+        'score1': 0,
+        'score2': 0,
+        'winner_id': None,
+        'status': 'scheduled'
+    })
+
+    # A one-sided fixture is a walkover; a fully empty fixture is a dead slot.
+    if house1_id and not house2_id:
+        match.winner_id = house1_id
+        match.status = 'completed'
+    elif house2_id and not house1_id:
+        match.winner_id = house2_id
+        match.status = 'completed'
+    elif not house1_id and not house2_id:
+        match.status = 'completed'
+
+    core.db.session.add(match)
+    core.db.session.flush()
+    _ensure_chess_boards(match)
+    return match
+
+
+def _chess_boards_by_match(matches):
+    match_ids = [match['_id'] for match in matches]
+    boards = {}
+    if not match_ids:
+        return boards
+    rows = core.ChessBoard.query.filter(
+        core.ChessBoard.match_id.in_(match_ids)
+    ).order_by(core.ChessBoard.match_id, core.ChessBoard.board_number).all()
+    for board in _rows_to_dicts(rows):
+        boards.setdefault(board['match_id'], []).append(board)
+    return boards
+
+
+def _sync_chess_match_result(match):
+    """Recompute score1/score2 and winner from the three board results."""
+    boards = core.ChessBoard.query.filter_by(match_id=match.id).order_by(
+        core.ChessBoard.board_number
+    ).all()
+
+    if not match.house1_id or not match.house2_id:
+        return match.status == 'completed'
+
+    score1 = sum(1 for board in boards if board.result == '1-0')
+    score2 = sum(1 for board in boards if board.result == '0-1')
+    match.score1 = score1
+    match.score2 = score2
+
+    finished = (
+        len(boards) >= CHESS_BOARDS_PER_MATCH
+        and all(board.result in CHESS_RESULTS for board in boards)
+    )
+    if finished:
+        # Three decisive boards can only end 3-0 or 2-1, so there is no team draw.
+        match.winner_id = match.house1_id if score1 > score2 else match.house2_id
+        match.status = 'completed'
+    else:
+        match.winner_id = None
+        match.status = 'pending'
+    return match.status == 'completed'
+
+
+def _save_chess_boards(match, form, form_errors):
+    boards = core.ChessBoard.query.filter_by(match_id=match.id).order_by(
+        core.ChessBoard.board_number
+    ).all()
+    for board in boards:
+        key = f"{match.id}_{board.board_number}"
+        result = (form.get(f'result_{key}') or '').strip()
+
+        if result and result not in CHESS_RESULTS:
+            form_errors[key] = 'Each board must have a winner (1-0 or 0-1). Draws are not allowed.'
+            continue
+
+        board.result = result or None
+        if result == '1-0':
+            board.points1 = 1
+            board.points2 = 0
+            board.status = 'completed'
+        elif result == '0-1':
+            board.points1 = 0
+            board.points2 = 1
+            board.status = 'completed'
+        else:
+            board.points1 = None
+            board.points2 = None
+            board.status = 'pending'
+
+    _sync_chess_match_result(match)
+
+
+def _delete_chess_rounds(event_obj_id, rounds):
+    round_values = [str(value) for value in rounds]
+    matches = core.ChessMatch.query.filter(
+        core.ChessMatch.event_id == event_obj_id,
+        core.ChessMatch.round.in_(round_values)
+    ).all()
+    match_ids = [match.id for match in matches]
+    if not match_ids:
+        return
+    core.ChessBoard.query.filter(core.ChessBoard.match_id.in_(match_ids)).delete(
+        synchronize_session=False
+    )
+    core.ChessMatch.query.filter(core.ChessMatch.id.in_(match_ids)).delete(
+        synchronize_session=False
+    )
+
+
+def _generate_chess_round2(event_obj_id):
+    round1_matches = core.ChessMatch.query.filter_by(
+        event_id=event_obj_id, round='1'
+    ).order_by(core.ChessMatch.match_number).all()
+    winners = [match.winner_id for match in round1_matches if match.winner_id]
+
+    if len(winners) != 6:
+        return False
+
+    _delete_chess_rounds(event_obj_id, [2, 3])
+    for index in range(0, 6, 2):
+        _create_chess_match(event_obj_id, 2, index // 2 + 1, winners[index], winners[index + 1])
+    core.db.session.commit()
+    return True
+
+
+def _generate_chess_round3(event_obj_id):
+    round2_matches = core.ChessMatch.query.filter_by(
+        event_id=event_obj_id, round='2'
+    ).order_by(core.ChessMatch.match_number).all()
+
+    winners = []
+    for match in round2_matches:
+        if match.winner_id and match.winner_id not in winners:
+            winners.append(match.winner_id)
+
+    if len(winners) != 3:
+        return False
+
+    _delete_chess_rounds(event_obj_id, [3])
+    for index, (first, second) in enumerate(CHESS_PAIRINGS_ROUND3, start=1):
+        _create_chess_match(event_obj_id, 3, index, winners[first], winners[second])
+    core.db.session.commit()
+    return True
+
+
+def _chess_standings(event_obj_id):
+    """Round-robin standings for display; final ranking stays a manual decision."""
+    matches = _rows_to_dicts(
+        core.ChessMatch.query.filter_by(event_id=event_obj_id, round='3')
+        .order_by(core.ChessMatch.match_number).all()
+    )
+    standings = {}
+
+    for match in matches:
+        house1_id = match.get('house1_id')
+        house2_id = match.get('house2_id')
+        for house_id in (house1_id, house2_id):
+            if not house_id:
+                continue
+            if house_id not in standings:
+                standings[house_id] = {
+                    'house_id': house_id,
+                    'team_wins': 0,
+                    'team_losses': 0,
+                    'board_wins': 0,
+                    'board_losses': 0,
+                    'head_to_head_wins': 0
+                }
+
+        if match.get('status') != 'completed':
+            continue
+
+        score1 = match.get('score1') or 0
+        score2 = match.get('score2') or 0
+        if house1_id:
+            standings[house1_id]['board_wins'] += score1
+            standings[house1_id]['board_losses'] += score2
+        if house2_id:
+            standings[house2_id]['board_wins'] += score2
+            standings[house2_id]['board_losses'] += score1
+
+        if match.get('winner_id') == house1_id:
+            standings[house1_id]['team_wins'] += 1
+            standings[house1_id]['head_to_head_wins'] += 1
+            if house2_id:
+                standings[house2_id]['team_losses'] += 1
+        elif match.get('winner_id') == house2_id:
+            standings[house2_id]['team_wins'] += 1
+            standings[house2_id]['head_to_head_wins'] += 1
+            if house1_id:
+                standings[house1_id]['team_losses'] += 1
+
+    ranked = list(standings.values())
+    for row in ranked:
+        row['board_diff'] = row['board_wins'] - row['board_losses']
+        house = _house_by_id(row['house_id'])
+        row['house_name'] = house['name'] if house else row['house_id']
+
+    ranked.sort(key=lambda row: (
+        -row['team_wins'],
+        -row['head_to_head_wins'],
+        -row['board_diff'],
+        -row['board_wins'],
+        row['house_name']
+    ))
+    for index, row in enumerate(ranked, start=1):
+        row['suggested_rank'] = index
+    return ranked
+
+
+def _chess_ranking_key(row):
+    """Ranking criteria that decide 1st/2nd/3rd. House name is only display ordering."""
+    return (
+        row['team_wins'],
+        row['head_to_head_wins'],
+        row['board_diff'],
+        row['board_wins'],
+    )
+
+
+def _chess_has_ranking_tie(standings):
+    keys = [_chess_ranking_key(row) for row in standings]
+    return any(
+        keys[index] == keys[index + 1]
+        for index in range(len(keys) - 1)
+    )
+
+
+CHESS_POSITION_ORDER = ('1st', '2nd', '3rd')
+CHESS_POSITIONS = {'1': '1st', '2': '2nd', '3': '3rd'}
+
+
+def _chess_ranking_map_from_event(event):
+    """Normalise stored chess_final_ranking into {house_id: '1st'|'2nd'|'3rd'}."""
+    stored = event.get('chess_final_ranking') if isinstance(event, dict) else None
+    if isinstance(stored, dict):
+        return {
+            house_id: position
+            for house_id, position in stored.items()
+            if position in CHESS_POSITION_ORDER
+        }
+    if isinstance(stored, list):
+        return {
+            house_id: CHESS_POSITION_ORDER[index]
+            for index, house_id in enumerate(stored[:3])
+            if house_id
+        }
+    return {}
+
+
+def _apply_chess_ranking(event_obj_id, ranking_map):
+    """Award points by each House's chosen rank. Equal ranks (e.g. three 1st) are allowed."""
+    event_model = core.db.session.get(core.Event, event_obj_id)
+    if not event_model:
+        return False
+    event = _model_to_dict(event_model)
+
+    old_map = _chess_ranking_map_from_event(event)
+    for house_id, position in old_map.items():
+        points = calculate_event_points(event, position, house_id)
+        _add_house_points(house_id, -points)
+
+    applied = []
+    for house_id, position in ranking_map.items():
+        player = _player_by_house(house_id)
+        if not player:
+            core.db.session.rollback()
+            return False
+        points = calculate_event_points(event, position, house_id)
+        _add_house_points(house_id, points)
+        applied.append((house_id, position, player))
+
+    extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
+    extra['chess_final_ranking'] = ranking_map
+    event_model.extra = extra
+    event_model.status = 2
+
+    # Legacy podium columns are only used for the event list's winner label.
+    ordered = sorted(applied, key=lambda item: CHESS_POSITION_ORDER.index(item[1]))
+    event_model.manual_1st_player_id = ordered[0][2]['_id'] if len(ordered) > 0 else None
+    event_model.manual_2nd_player_id = ordered[1][2]['_id'] if len(ordered) > 1 else None
+    event_model.manual_3rd_player_id = ordered[2][2]['_id'] if len(ordered) > 2 else None
+
+    core.db.session.commit()
+    return True
+
+
+def _save_chess_final_ranking(event_obj_id, ranking_map):
+    return _apply_chess_ranking(event_obj_id, ranking_map)
+
+
+@core.app.route('/<key>/management/chess/<string:event_id>/round1/', methods=['GET', 'POST'])
+@login_required
+def management_chess_round1(key, event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        flash('Invalid event ID', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    event = _event_by_id(event_id)
+    if not event:
+        flash('Event not found', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    if event.get('event_type') != 'chess':
+        flash('This page is only for Chess events', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    houses = _all_houses(core.House.name)
+    matches = _rows_to_dicts(
+        core.ChessMatch.query.filter_by(event_id=event_obj_id, round='1')
+        .order_by(core.ChessMatch.match_number).all()
+    )
+
+    if request.method == 'POST':
+        if not matches:
+            for index in range(1, 7):
+                house1_id = request.form.get(f'match{index}_house1') or None
+                house2_id = request.form.get(f'match{index}_house2') or None
+                if house1_id and house1_id == house2_id:
+                    flash('A House cannot be paired against itself.', 'error')
+                    return redirect(request.url)
+                _create_chess_match(event_obj_id, 1, index, house1_id, house2_id)
+            core.db.session.commit()
+            flash('Round 1 fixtures created. Enter the three board results for each fixture.', 'success')
+            return redirect(url_for('management_chess_round1', key=key, event_id=event_id))
+
+        form_errors = {}
+        match_rows = core.ChessMatch.query.filter_by(
+            event_id=event_obj_id, round='1'
+        ).order_by(core.ChessMatch.match_number).all()
+        for match in match_rows:
+            if not match.house1_id or not match.house2_id:
+                continue
+            _save_chess_boards(match, request.form, form_errors)
+        core.db.session.commit()
+
+        matches = _rows_to_dicts(
+            core.ChessMatch.query.filter_by(event_id=event_obj_id, round='1')
+            .order_by(core.ChessMatch.match_number).all()
+        )
+        if form_errors:
+            flash('Fix the highlighted boards. Every board needs a winner; draws are not allowed.', 'error')
+        elif matches and all(match.get('status') == 'completed' for match in matches):
+            if _generate_chess_round2(event_obj_id):
+                flash('Round 1 complete. Round 2 fixtures generated.', 'success')
+                return redirect(url_for('management_chess_round2', key=key, event_id=event_id))
+            flash('Round 1 complete, but exactly 6 winning Houses are required for Round 2.', 'error')
+        else:
+            flash('Round 1 board results saved.', 'success')
+        return redirect(url_for('management_chess_round1', key=key, event_id=event_id))
+
+    return render_template(
+        'management_chess_round1.html',
+        key=key,
+        event=event,
+        houses=houses,
+        matches=matches,
+        boards=_chess_boards_by_match(matches),
+        board_count=CHESS_BOARDS_PER_MATCH,
+        form_errors={},
+        form_data={}
+    )
+
+
+@core.app.route('/<key>/management/chess/<string:event_id>/round2/', methods=['GET', 'POST'])
+@login_required
+def management_chess_round2(key, event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        flash('Invalid event ID', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    event = _event_by_id(event_id)
+    if not event:
+        flash('Event not found', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    if event.get('event_type') != 'chess':
+        flash('This page is only for Chess events', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    matches = _rows_to_dicts(
+        core.ChessMatch.query.filter_by(event_id=event_obj_id, round='2')
+        .order_by(core.ChessMatch.match_number).all()
+    )
+
+    if not matches:
+        if _generate_chess_round2(event_obj_id):
+            return redirect(url_for('management_chess_round2', key=key, event_id=event_id))
+        flash('Round 2 has not been generated yet. Complete Round 1 first.', 'error')
+        return redirect(url_for('management_chess_round1', key=key, event_id=event_id))
+
+    if request.method == 'POST':
+        form_errors = {}
+        match_rows = core.ChessMatch.query.filter_by(
+            event_id=event_obj_id, round='2'
+        ).order_by(core.ChessMatch.match_number).all()
+        for match in match_rows:
+            if not match.house1_id or not match.house2_id:
+                continue
+            _save_chess_boards(match, request.form, form_errors)
+        core.db.session.commit()
+
+        matches = _rows_to_dicts(
+            core.ChessMatch.query.filter_by(event_id=event_obj_id, round='2')
+            .order_by(core.ChessMatch.match_number).all()
+        )
+        if form_errors:
+            flash('Fix the highlighted boards. Every board needs a winner; draws are not allowed.', 'error')
+        elif matches and all(match.get('status') == 'completed' for match in matches):
+            if _generate_chess_round3(event_obj_id):
+                flash('Round 2 complete. Round 3 round-robin generated.', 'success')
+                return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
+            flash('Round 2 complete, but exactly 3 winning Houses are required for Round 3.', 'error')
+        else:
+            flash('Round 2 board results saved.', 'success')
+        return redirect(url_for('management_chess_round2', key=key, event_id=event_id))
+
+    return render_template(
+        'management_chess_round2.html',
+        key=key,
+        event=event,
+        matches=matches,
+        boards=_chess_boards_by_match(matches),
+        board_count=CHESS_BOARDS_PER_MATCH,
+        form_errors={},
+        form_data={}
+    )
+
+
+@core.app.route('/<key>/management/chess/<string:event_id>/round3/', methods=['GET', 'POST'])
+@login_required
+def management_chess_round3(key, event_id):
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        flash('Invalid event ID', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    event = _event_by_id(event_id)
+    if not event:
+        flash('Event not found', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    if event.get('event_type') != 'chess':
+        flash('This page is only for Chess events', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    matches = _rows_to_dicts(
+        core.ChessMatch.query.filter_by(event_id=event_obj_id, round='3')
+        .order_by(core.ChessMatch.match_number).all()
+    )
+
+    if not matches:
+        if _generate_chess_round3(event_obj_id):
+            return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
+        flash('Round 3 has not been generated yet. Complete Round 2 first.', 'error')
+        return redirect(url_for('management_chess_round2', key=key, event_id=event_id))
+
+    if request.method == 'POST':
+        ranking_fields = [field for field in request.form if field.startswith('rank_')]
+        if ranking_fields:
+            valid_ids = [row['house_id'] for row in _chess_standings(event_obj_id)]
+            ranking_map = {}
+            invalid = False
+
+            for house_id in valid_ids:
+                raw_rank = (request.form.get(f'rank_{house_id}') or '').strip()
+                if raw_rank not in CHESS_POSITIONS:
+                    invalid = True
+                    break
+                ranking_map[house_id] = CHESS_POSITIONS[raw_rank]
+
+            if invalid or len(ranking_map) != len(valid_ids):
+                flash('Choose 1st, 2nd or 3rd for every House. Equal ranks are allowed.', 'error')
+                return redirect(request.url)
+
+            if _save_chess_final_ranking(event_obj_id, ranking_map):
+                flash('Final ranking saved and House points awarded.', 'success')
+            else:
+                flash('Final ranking saved, but House points could not be awarded automatically.', 'error')
+            return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
+
+        form_errors = {}
+        match_rows = core.ChessMatch.query.filter_by(
+            event_id=event_obj_id, round='3'
+        ).order_by(core.ChessMatch.match_number).all()
+        for match in match_rows:
+            if not match.house1_id or not match.house2_id:
+                continue
+            _save_chess_boards(match, request.form, form_errors)
+        core.db.session.commit()
+
+        if form_errors:
+            flash('Fix the highlighted boards. Every board needs a winner; draws are not allowed.', 'error')
+            return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
+
+        matches = _rows_to_dicts(
+            core.ChessMatch.query.filter_by(event_id=event_obj_id, round='3')
+            .order_by(core.ChessMatch.match_number).all()
+        )
+        all_completed = bool(matches) and all(
+            match.get('status') == 'completed' for match in matches
+        )
+        standings = _chess_standings(event_obj_id)
+
+        if all_completed and len(standings) >= 3:
+            if _chess_has_ranking_tie(standings):
+                flash('Round 3 complete. Some Houses are tied; please choose the final ranking manually.', 'info')
+            else:
+                auto_map = {
+                    standings[0]['house_id']: '1st',
+                    standings[1]['house_id']: '2nd',
+                    standings[2]['house_id']: '3rd',
+                }
+                if _save_chess_final_ranking(event_obj_id, auto_map):
+                    flash('Round 3 complete. Final ranking generated automatically and House points awarded.', 'success')
+                else:
+                    flash('Round 3 complete. Final ranking generated, but House points could not be awarded automatically.', 'error')
+        else:
+            flash('Round 3 board results saved.', 'success')
+        return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
+
+    standings = _chess_standings(event_obj_id)
+    all_completed = bool(matches) and all(
+        match.get('status') == 'completed' for match in matches
+    )
+    has_tie = _chess_has_ranking_tie(standings)
+    saved_ranking = _chess_ranking_map_from_event(event)
+
+    # Unique ranking: apply it automatically. Only tied records need a manual choice.
+    if all_completed and len(standings) >= 3 and not has_tie:
+        auto_map = {
+            standings[0]['house_id']: '1st',
+            standings[1]['house_id']: '2nd',
+            standings[2]['house_id']: '3rd',
+        }
+        if saved_ranking != auto_map:
+            _save_chess_final_ranking(event_obj_id, auto_map)
+            saved_ranking = auto_map
+            event = _event_by_id(event_id)
+
+    return render_template(
+        'management_chess_round3.html',
+        key=key,
+        event=event,
+        matches=matches,
+        boards=_chess_boards_by_match(matches),
+        board_count=CHESS_BOARDS_PER_MATCH,
+        standings=standings,
+        all_completed=all_completed,
+        has_tie=has_tie,
+        saved_ranking=saved_ranking,
+        form_errors={},
+        form_data={}
+    )

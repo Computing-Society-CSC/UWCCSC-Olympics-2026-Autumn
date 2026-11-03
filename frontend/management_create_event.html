@@ -47,6 +47,11 @@
                 <div style="font-weight: 600;">Food Eating</div>
                 <div style="font-size: 0.9rem; color: var(--text-light);">Eating Contest</div>
             </button>
+            <button type="button" class="event-type-btn" data-type="chess" style="background: #f8f9fa; border: 2px solid #ddd; border-radius: 12px; padding: 1.5rem; cursor: pointer;">
+                <div style="font-size: 2rem; margin-bottom: 0.5rem;">♟️</div>
+                <div style="font-weight: 600;">Chess</div>
+                <div style="font-size: 0.9rem; color: var(--text-light);">3 Boards per Fixture</div>
+            </button>
         </div>
     </div>
 
@@ -202,6 +207,24 @@
                 </div>
             </div>
 
+            <!-- Chess Fields -->
+            <div id="chessFields" class="type-fields" style="display: none; margin-bottom: 2rem; padding: 1.5rem; background: #f8f9fa; border-radius: 12px;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Chess Settings</h4>
+                <div style="display: grid; gap: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Format</label>
+                        <input type="text" value="12 Houses → 6 fixtures → 3 fixtures → 3-team round robin" readonly style="width: 100%; padding: 0.75rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Boards & Scoring</label>
+                        <input type="text" value="3 boards per fixture · board win = 1, loss = 0 · draws not allowed" readonly style="width: 100%; padding: 0.75rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px;">
+                    </div>
+                    <div style="background: #fff3cd; border-radius: 8px; padding: 1rem; color: #856404;">
+                        <strong>Note:</strong> Category is fixed to House for chess. The final 1st/2nd/3rd order is confirmed manually on the Round 3 page.
+                    </div>
+                </div>
+            </div>
+
             <!-- Submit Button -->
             <button type="submit" style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
                 Create Event
@@ -229,6 +252,11 @@
             
             const type = this.dataset.type;
             eventTypeInput.value = type;
+
+            const categorySelect = document.querySelector('select[name="category"]');
+            if (categorySelect && type === 'chess') {
+                categorySelect.value = 'House';
+            }
             
             typeFields.forEach(field => field.style.display = 'none');
             document.getElementById(type + 'Fields').style.display = 'block';

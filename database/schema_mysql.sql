@@ -470,3 +470,73 @@ SET `house_id1` = 'P3', `name` = 'P3 Domus'
 WHERE `house_id1` IN ('p3', 'P3');
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- =============================================================================
+-- Schema change: 2026-11-03
+-- Add Chess (3-board team matches).
+-- -----------------------------------------------------------------------------
+-- New event_type = 'chess':
+--   12 Houses -> 6 fixtures -> 3 fixtures -> 3-team round robin.
+--   Each fixture plays Board 1 / 2 / 3 against the opposite board.
+--   Board win = 1 point, board loss = 0; draws are not allowed.
+--   The final 1st/2nd/3rd order is stored in events.extra JSON and may contain
+--   equal ranks (for example, all three Houses can be marked 1st).
+-- Both tables use IF NOT EXISTS, so this section is safe to run repeatedly.
+-- =============================================================================
+
+USE `olympics2026`;
+
+-- chess_matches: one House-vs-House fixture. score1/score2 = boards won (0-3).
+CREATE TABLE IF NOT EXISTS `chess_matches` (
+    `id`            INT         NOT NULL AUTO_INCREMENT,
+    `event_id`      INT         NOT NULL,
+    `match_number`  INT         NOT NULL,
+    `round`         VARCHAR(20) NULL,
+    `house1_id`     VARCHAR(8)  NULL,
+    `house2_id`     VARCHAR(8)  NULL,
+    `house1_name`   VARCHAR(80) NULL,
+    `house2_name`   VARCHAR(80) NULL,
+    `score1`        INT         NULL,
+    `score2`        INT         NULL,
+    `left1`         INT         NULL,
+    `left2`         INT         NULL,
+    `winner_id`     VARCHAR(8)  NULL,
+    `set_scores`    JSON        NULL,
+    `status`        VARCHAR(20) NOT NULL DEFAULT 'pending',
+    `extra`         JSON        NULL,
+    PRIMARY KEY (`id`),
+    KEY `ix_chess_matches_event_id` (`event_id`),
+    KEY `ix_chess_matches_house1_id` (`house1_id`),
+    KEY `ix_chess_matches_house2_id` (`house2_id`),
+    KEY `ix_chess_matches_winner_id` (`winner_id`),
+    CONSTRAINT `fk_chess_matches_event` FOREIGN KEY (`event_id`) REFERENCES `events` (`id`),
+    CONSTRAINT `fk_chess_matches_house1` FOREIGN KEY (`house1_id`) REFERENCES `houses` (`id`),
+    CONSTRAINT `fk_chess_matches_house2` FOREIGN KEY (`house2_id`) REFERENCES `houses` (`id`),
+    CONSTRAINT `fk_chess_matches_winner` FOREIGN KEY (`winner_id`) REFERENCES `houses` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- chess_boards: one board (1-3) inside a fixture.
+-- result is '1-0' or '0-1' (no draws); points1/points2 hold the board points.
+-- player1_name / player2_name are optional legacy columns and are not required
+-- by the management UI.
+CREATE TABLE IF NOT EXISTS `chess_boards` (
+    `id`            INT          NOT NULL AUTO_INCREMENT,
+    `match_id`      INT          NOT NULL,
+    `board_number`  INT          NOT NULL,
+    `player1_name`  VARCHAR(120) NULL,
+    `player2_name`  VARCHAR(120) NULL,
+    `house1_id`     VARCHAR(8)   NULL,
+    `house2_id`     VARCHAR(8)   NULL,
+    `result`        VARCHAR(8)   NULL,
+    `points1`       INT          NULL,
+    `points2`       INT          NULL,
+    `status`        VARCHAR(20)  NOT NULL DEFAULT 'pending',
+    `extra`         JSON         NULL,
+    PRIMARY KEY (`id`),
+    KEY `ix_chess_boards_match_id` (`match_id`),
+    KEY `ix_chess_boards_house1_id` (`house1_id`),
+    KEY `ix_chess_boards_house2_id` (`house2_id`),
+    CONSTRAINT `fk_chess_boards_match` FOREIGN KEY (`match_id`) REFERENCES `chess_matches` (`id`),
+    CONSTRAINT `fk_chess_boards_house1` FOREIGN KEY (`house1_id`) REFERENCES `houses` (`id`),
+    CONSTRAINT `fk_chess_boards_house2` FOREIGN KEY (`house2_id`) REFERENCES `houses` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
