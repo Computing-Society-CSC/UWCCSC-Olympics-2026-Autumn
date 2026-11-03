@@ -1,9 +1,11 @@
 # helpers.py - shared helpers and decorators
 from functools import wraps
-from datetime import datetime
+from datetime import datetime, timedelta
 import re
-from flask import redirect, url_for
+from flask import redirect, url_for, g
 from . import core
+
+_UNSET = object()
 
 # ============= Helper functions =============
 def login_required(f):
@@ -48,7 +50,9 @@ def calculate_event_points(event, position, house_id):
         and category == 'House'
         and event.get('event_type') == 'general'
         and event.get('general_type') == 'tug_of_war'
-        and str(event.get('start_time', '')).startswith(core.EVENT_DATES['day1'])
+        and str(event.get('start_time', '')).startswith(
+            get_event_start_date().strftime('%Y-%m-%d')
+        )
     )
     if is_baile_tug_exception:
         return points / 1.5
@@ -58,6 +62,66 @@ def calculate_event_points(event, position, house_id):
 
 def calculate_total_points(house):
     return house.get('points', 0) + house.get('participation_points', 0)
+
+
+def get_configured_start_date():
+    """Return the Day-1 date saved by management, or None when it was never set.
+
+    The result is cached on flask.g: calculate_event_points() calls this once per award,
+    so without caching a rankings page would issue one extra SELECT per award.
+    """
+    try:
+        cached = getattr(g, '_configured_start_date', _UNSET)
+    except RuntimeError:
+        cached = _UNSET
+    if cached is not _UNSET:
+        return cached
+
+    value = None
+    setting = core.db.session.get(core.Setting, 'event_start_date')
+    if setting and setting.value:
+        try:
+            value = datetime.strptime(setting.value.strip(), '%Y-%m-%d').date()
+        except ValueError:
+            value = None
+
+    try:
+        g._configured_start_date = value
+    except RuntimeError:
+        pass
+    return value
+
+
+def clear_event_schedule_cache():
+    """Drop the cached Day-1 value so the next read hits the database again."""
+    try:
+        if getattr(g, '_configured_start_date', _UNSET) is not _UNSET:
+            del g._configured_start_date
+    except RuntimeError:
+        pass
+
+
+def get_event_start_date():
+    """Return the effective Day-1 date: the management setting, else the .env default."""
+    configured = get_configured_start_date()
+    if configured is not None:
+        return configured
+    return datetime.strptime(core.EVENT_DATES['day1'], '%Y-%m-%d').date()
+
+
+def get_event_dates():
+    """Return the six schedule dates.
+
+    When management picked a Day 1 date, day2..day6 are derived from it (Day N = Day 1 + N-1).
+    Otherwise the .env schedule (EVENT_DAY1..EVENT_DAY6) is used unchanged.
+    """
+    configured = get_configured_start_date()
+    if configured is None:
+        return dict(core.EVENT_DATES)
+    return {
+        f'day{i}': (configured + timedelta(days=i - 1)).strftime('%Y-%m-%d')
+        for i in range(1, 7)
+    }
 
 
 def get_release_time():

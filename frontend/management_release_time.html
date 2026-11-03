@@ -10,26 +10,40 @@
     <div class="split-2">
         <!-- Settings form -->
         <div class="card-panel">
-            <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">⏰ Release Time Settings</h3>
+            <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">⏰ Schedule & Release Settings</h3>
             <p style="margin-bottom: 1.5rem; color: var(--text-light);">
-                Final-day results will be hidden until the specified time. Before release, the public
-                House Rankings page only shows Day 1–5 competition points (no participation points).
-                After release, full totals are visible to everyone.
+                Day 1 sets the first competition day; once saved, Day 2–6 are derived automatically
+                (Day N = Day 1 + N-1 days) and the whole six-day schedule follows it. Events are matched to a day
+                by their start_time. Final-day results are hidden until the release time: before release the public
+                House Rankings page only shows Day 1–5 competition points (no participation points); after release,
+                full totals are visible to everyone.
             </p>
-            
+
             <form method="POST">
                 <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Event Start Date (Day 1):</label>
+                    <input type="date" name="event_start_date"
+                           value="{{ start_date }}"
+                           style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; font-family: inherit;">
+                    <small style="color: var(--text-light); display: block; margin-top: 0.25rem;">
+                        Format: YYYY-MM-DD. Saving rebuilds Day 1–6 from this date.
+                        Leave the field empty to drop the override and fall back to the <code>.env</code> schedule
+                        (EVENT_DAY1–EVENT_DAY6).
+                    </small>
+                </div>
+
+                <div style="margin-bottom: 1.5rem;">
                     <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Release Date and Time:</label>
-                    <input type="datetime-local" name="release_time" 
-                           value="{{ current_time.replace(' ', 'T') }}" 
-                           required 
+                    <input type="datetime-local" name="release_time"
+                           value="{{ current_time.replace(' ', 'T') }}"
+                           required
                            style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; font-family: inherit;">
                     <small style="color: var(--text-light); display: block; margin-top: 0.25rem;">Format: YYYY-MM-DD HH:MM</small>
                 </div>
-                
-                <button type="submit" 
+
+                <button type="submit"
                         style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
-                    Update Release Time
+                    Update Schedule Settings
                 </button>
             </form>
         </div>
@@ -37,8 +51,21 @@
         <!-- Current status -->
         <div class="card-panel">
             <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📊 Current Status</h3>
-            
-            <div style="margin-bottom: 2rem;">
+
+            <div style="margin-bottom: 1.5rem;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Day 1 (Start Date):</span>
+                    <span style="font-weight: 600;">
+                        {{ start_date }}
+                        <small style="color: var(--text-light); font-weight: 400;">
+                            ({% if start_from_setting %}saved setting{% else %}.env default{% endif %})
+                        </small>
+                    </span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Day 6 (Final Day):</span>
+                    <span style="font-weight: 600;">{{ final_day }}</span>
+                </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
                     <span style="color: var(--text-light);">Release Time:</span>
                     <span style="font-weight: 600;">{{ current_time }}</span>
@@ -49,24 +76,40 @@
                 </div>
             </div>
 
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem;">
+                {% for day_key, day_value in schedule.items() %}
+                <span style="background: #eef4f9; color: var(--uwc-blue); padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+                    {{ day_key|upper }} · {{ day_value }}
+                </span>
+                {% endfor %}
+            </div>
+
             <!-- Convert the string to a datetime before comparison. -->
             {% set release_datetime = release_time %}
-            
-            <div style="padding: 1.5rem; border-radius: 12px; {% if now >= release_datetime %}background: #d4edda;{% else %}background: #fff3cd;{% endif %}">
-                {% if now >= release_datetime %}
+
+            {% if now >= release_datetime %}
+            <div style="padding: 1.5rem; border-radius: 12px; background: #d4edda;">
                 <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
                     <span style="font-size: 1.5rem;">✅</span>
                     <h4 style="color: #155724; margin: 0;">Results are PUBLIC</h4>
                 </div>
                 <p style="color: #155724; margin: 0;">All final-day results and final rankings are now visible to everyone.</p>
-                {% else %}
+            </div>
+            {% else %}
+            <div style="padding: 1.5rem; border-radius: 12px; background: #fff3cd;">
                 <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
                     <span style="font-size: 1.5rem;">🔒</span>
                     <h4 style="color: #856404; margin: 0;">Results are HIDDEN</h4>
                 </div>
                 <p style="color: #856404; margin: 0;">Final-day results will be revealed at {{ current_time }}.</p>
-                {% endif %}
             </div>
+            {% endif %}
+
+            {% if current_time[0:10] < final_day %}
+            <div style="margin-top: 1rem; padding: 1rem 1.25rem; border-radius: 12px; background: #f8d7da; color: #721c24;">
+                <strong>⚠️ Mismatch:</strong> the release time is earlier than Day 6 ({{ final_day }}). Final-day results would become public before the final day ends.
+            </div>
+            {% endif %}
 
             <div style="margin-top: 2rem;">
                 <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">What this means:</h4>

@@ -132,7 +132,15 @@ def _get_or_create(model, filters):
     return row
 
 
-from .helpers import login_required, calculate_event_points, get_release_time, is_final_day_released
+from .helpers import (
+    login_required,
+    calculate_event_points,
+    get_release_time,
+    is_final_day_released,
+    get_event_dates,
+    get_configured_start_date,
+    clear_event_schedule_cache,
+)
 
 # ============= Management routes =============
 @core.app.route('/<key>/management/')
@@ -1766,28 +1774,63 @@ def management_house_points_breakdown(key):
     )
 
 # ============= Release-time settings =============
+def _save_setting(key, value):
+    """Insert or update a key/value row in the settings table (caller commits)."""
+    setting = core.db.session.get(core.Setting, key)
+    if setting is None:
+        core.db.session.add(core.Setting(key=key, value=value))
+    else:
+        setting.value = value
+
+
 @core.app.route('/<key>/management/release-time/', methods=['GET', 'POST'])
 @login_required
 def management_release_time(key):
     if request.method == 'POST':
         new_time = request.form['release_time'].replace('T', ' ') + ':00'
-        core.RELEASE_TIME = datetime.strptime(new_time, '%Y-%m-%d %H:%M:%S')
-        setting = core.db.session.get(core.Setting, 'release_time')
-        if setting is None:
-            setting = core.Setting(key='release_time', value=new_time)
-            core.db.session.add(setting)
+        start_date_raw = (request.form.get('event_start_date') or '').strip()
+
+        try:
+            parsed_release = datetime.strptime(new_time, '%Y-%m-%d %H:%M:%S')
+        except ValueError:
+            flash('Invalid release date/time; expected YYYY-MM-DD HH:MM.', 'error')
+            return redirect(url_for('management_release_time', key=key))
+
+        parsed_start = None
+        if start_date_raw:
+            try:
+                parsed_start = datetime.strptime(start_date_raw, '%Y-%m-%d')
+            except ValueError:
+                flash('Invalid Day 1 date; expected YYYY-MM-DD.', 'error')
+                return redirect(url_for('management_release_time', key=key))
+
+        core.RELEASE_TIME = parsed_release
+        _save_setting('release_time', parsed_release.strftime('%Y-%m-%d %H:%M:%S'))
+        if parsed_start is not None:
+            _save_setting('event_start_date', parsed_start.strftime('%Y-%m-%d'))
         else:
-            setting.value = new_time
+            # An empty Day 1 field clears the override and restores the .env schedule.
+            existing = core.db.session.get(core.Setting, 'event_start_date')
+            if existing is not None:
+                core.db.session.delete(existing)
         core.db.session.commit()
-        flash(f'Release time updated!', 'success')
+
+        # Do not mutate core.EVENT_DATES: it is the .env fallback used by get_event_dates().
+        clear_event_schedule_cache()
+        flash('Schedule settings updated!', 'success')
         return redirect(url_for('management_release_time', key=key))
 
     release_time = get_release_time()
+    schedule = get_event_dates()
     return render_template('management_release_time.html',
                          key=key,
                          current_time=release_time.strftime('%Y-%m-%d %H:%M:%S'),
                          now=datetime.now(),
-                         release_time=release_time)
+                         release_time=release_time,
+                         start_date=schedule['day1'],
+                         final_day=schedule['day6'],
+                         schedule=schedule,
+                         start_from_setting=get_configured_start_date() is not None)
 
 # ============= House-Based Winners Helper =============
 def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_house_id):

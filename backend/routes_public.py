@@ -4,7 +4,12 @@ from datetime import datetime, timedelta
 import os
 from sqlalchemy import or_
 from . import core
-from .helpers import calculate_total_points, is_final_day_released, calculate_event_points
+from .helpers import (
+    calculate_total_points,
+    is_final_day_released,
+    calculate_event_points,
+    get_event_dates,
+)
 
 
 def _model_to_dict(row):
@@ -106,10 +111,11 @@ def _get_house_logo_lookup():
 
 def _get_public_points_context():
     today = datetime.now().strftime('%Y-%m-%d')
-    final_day = core.EVENT_DATES['day6']
+    schedule = get_event_dates()
+    final_day = schedule['day6']
     is_final_day = today == final_day
     final_day_released = is_final_day_released()
-    event_dates = list(core.EVENT_DATES.values())
+    event_dates = list(schedule.values())
 
     if final_day_released:
         dates = event_dates
@@ -266,7 +272,7 @@ def timetable():
     """Display the configured six-day event timetable."""
     parsed_dates = [
         datetime.strptime(date, '%Y-%m-%d')
-        for date in core.EVENT_DATES.values()
+        for date in get_event_dates().values()
     ]
     event_day_labels = [
         date.strftime('%A, %B ') + str(date.day) + date.strftime(', %Y')
@@ -1432,8 +1438,9 @@ def page_not_found(e):
 
 @core.app.context_processor
 def utility_processor():
-    start_date = datetime.strptime(core.EVENT_DATES['day1'], '%Y-%m-%d')
-    end_date = datetime.strptime(core.EVENT_DATES['day6'], '%Y-%m-%d')
+    schedule = get_event_dates()
+    start_date = datetime.strptime(schedule['day1'], '%Y-%m-%d')
+    end_date = datetime.strptime(schedule['day6'], '%Y-%m-%d')
     if start_date.month == end_date.month and start_date.year == end_date.year:
         event_date_range = (
             f"{start_date.strftime('%B')} {start_date.day}-{end_date.day}, "
