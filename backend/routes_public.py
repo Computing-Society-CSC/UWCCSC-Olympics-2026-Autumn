@@ -91,7 +91,7 @@ def _normalize_house_name(name):
 
 
 def _get_house_logo_lookup():
-    logo_dir = os.path.join(core.app.static_folder, 'house_logos')
+    logo_dir = os.path.join(core.app.static_folder, 'house_logos', 'house-flags-3x2')
     logo_lookup = {}
     if os.path.isdir(logo_dir):
         extension_priority = {'.jpg': 0, '.jpeg': 1, '.png': 2}
@@ -247,6 +247,16 @@ def home():
             'logo_file': house.get('logo_file')
         })
 
+    remaining_houses = []
+    for idx, house in enumerate(houses[3:], start=4):
+        remaining_houses.append({
+            'rank': idx,
+            'name': house['name'],
+            'points': house['total_points'],
+            'color': house.get('color', '#133a55'),
+            'logo_file': house.get('logo_file')
+        })
+
     today_display = datetime.now().strftime('%A, %B %d')
 
     if is_final_day and not final_day_released:
@@ -256,6 +266,7 @@ def home():
 
     return render_template('home.html',
                          top_3_houses=top_3_houses,
+                         remaining_houses=remaining_houses,
                          today_date=today_display,
                          today_events=today_events,
                          flash_message=flash_message,

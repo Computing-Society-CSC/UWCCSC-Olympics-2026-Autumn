@@ -310,7 +310,7 @@
                     <div class="rank-pill">#{{ loop.index }}</div>
                     <div class="house-logo">
                         {% if house.logo_file %}
-                        <img src="{{ url_for('static', filename='house_logos/' ~ house.logo_file) }}" alt="{{ house.name }} logo">
+                        <img src="{{ url_for('static', filename='house_logos/house-flags-3x2/' ~ house.logo_file) }}" alt="{{ house.name }} logo">
                         {% else %}
                         <div class="house-logo-fallback">{{ house.name[:1] }}</div>
                         {% endif %}
