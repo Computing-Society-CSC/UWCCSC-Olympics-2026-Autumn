@@ -267,21 +267,87 @@ def home():
 def about():
     return render_template('about.html', route='about')
 
+# Fixed poster schedule, one entry per day in Day 1..Day 6 order.
+# A day is a flat list of events, one per table column. Wednesday runs four
+# events while every other day runs three, so the table carries four event
+# columns and the other days leave the last one blank.
+# Only the order of the days is fixed here: the printed dates come from the
+# configured Day 1 date, so moving the event does not touch this table.
+TIMETABLE_EVENTS = [
+    [   # Day 1
+        {'name': 'Tug of War', 'time': '3:30 PM', 'venue': 'Field'},
+        {'name': 'Food Eating Contest', 'time': '5:30 PM', 'venue': 'Canteen'},
+        {'name': 'Dodgeball Round 1', 'time': '7:00 PM', 'venue': 'Level 3 Sports Center'},
+    ],
+    [   # Day 2
+        {'name': 'Ultimate Frisbee', 'time': '4:30 PM', 'venue': 'Field'},
+        {'name': 'Badminton', 'time': '4:30 PM', 'venue': 'Level 3 Sports Center'},
+        {'name': 'Darts', 'time': '4:30 PM', 'venue': 'Glasshouse'},
+    ],
+    [   # Day 3
+        {'name': 'Football', 'time': '2:30 PM', 'venue': 'Field'},
+        {'name': 'Kayaking', 'time': '2:30 PM', 'venue': 'Dock'},
+        {'name': 'Tennis Round 1', 'time': '2:30 PM', 'venue': 'Tennis Court'},
+        {'name': 'Table Tennis', 'time': '2:30 PM', 'venue': 'Level 3 Sports Center'},
+    ],
+    [   # Day 4
+        {'name': 'Basketball', 'time': '4:30 PM', 'venue': 'Level 3 Sports Center'},
+        {'name': 'Archery', 'time': '4:30 PM', 'venue': 'Level 4 Sports Center'},
+        {'name': 'Tennis Round 2', 'time': '4:30 PM', 'venue': 'Tennis Court'},
+    ],
+    [   # Day 5
+        {'name': 'Volleyball', 'time': '4:00 PM', 'venue': 'Level 3 Sports Center'},
+        {'name': 'Arm Wrestling', 'time': '5:30 PM', 'venue': 'Canteen'},
+        {'name': 'Speed Chess', 'time': '7:00 PM', 'venue': 'Glasshouse'},
+    ],
+    [   # Day 6
+        {'name': 'Track and Field', 'time': '8:30 AM', 'venue': 'Field'},
+        {'name': 'Swimming', 'time': '2:00 PM', 'venue': 'Level 1 Sports Center'},
+        {'name': 'Dodgeball Round 2', 'time': '7:00 PM', 'venue': 'Level 3 Sports Center'},
+    ],
+]
+
+# Day accent colours, taken from the printed schedule.
+TIMETABLE_ACCENTS = ['#e2647c', '#7cc4bf', '#b5a0ce', '#8298dc', '#ef5f83', '#7cc4bf']
+
+
+def _ordinal_suffix(day):
+    """Return the suffix that turns 9 into '9th' and 22 into '22nd'."""
+    if 11 <= day % 100 <= 13:
+        return 'th'
+    return {1: 'st', 2: 'nd', 3: 'rd'}.get(day % 10, 'th')
+
+
 @core.app.route('/timetable/')
 def timetable():
-    """Display the configured six-day event timetable."""
+    """Display the whole six-day timetable as one table, with days as rows.
+
+    Swapping the axes of the printed grid (days down the side instead of
+    across the top) keeps the page readable on a phone: it scrolls
+    top-to-bottom rather than sideways.
+    """
     parsed_dates = [
         datetime.strptime(date, '%Y-%m-%d')
         for date in get_event_dates().values()
     ]
-    event_day_labels = [
-        date.strftime('%A, %B ') + str(date.day) + date.strftime(', %Y')
-        for date in parsed_dates
-    ]
+    column_count = max((len(day) for day in TIMETABLE_EVENTS), default=0)
+    timetable_days = []
+    for index, date in enumerate(parsed_dates):
+        events = TIMETABLE_EVENTS[index] if index < len(TIMETABLE_EVENTS) else []
+        timetable_days.append({
+            'weekday': date.strftime('%A'),
+            'date': f'{date.day}{_ordinal_suffix(date.day)} {date.strftime("%b")}',
+            'iso_date': date.strftime('%Y-%m-%d'),
+            'accent': TIMETABLE_ACCENTS[index % len(TIMETABLE_ACCENTS)],
+            'events': events,
+            'empty_columns': max(column_count - len(events), 0),
+        })
     return render_template(
         'timetable.html',
         route='timetable',
-        event_day_labels=event_day_labels
+        timetable_days=timetable_days,
+        column_count=column_count,
+        today_iso=datetime.now().strftime('%Y-%m-%d'),
     )
 
 
