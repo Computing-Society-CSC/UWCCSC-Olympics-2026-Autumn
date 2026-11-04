@@ -115,13 +115,13 @@
             display: none;
             flex-direction: column;
             justify-content: center;
-            width: 30px;
-            height: 30px;
+            width: 44px;
+            height: 44px;
             position: relative;
             background: none;
             border: none;
             cursor: pointer;
-            padding: 0;
+            padding: 7px;
         }
 
         .hamburger-line {
@@ -129,7 +129,7 @@
             height: 3px;
             position: absolute;
             top: 50%;
-            left: 0;
+            left: 50%;
             background: #263746;
             border-radius: 2px;
             transition: all 0.3s;
@@ -137,7 +137,7 @@
         }
 
         .hamburger-line:nth-child(1) {
-            transform: translateY(calc(-50% - 5px));
+            transform: translate(-50%, calc(-50% - 5px));
         }
 
         .hamburger-line:nth-child(2) {
@@ -145,15 +145,15 @@
         }
 
         .hamburger-line:nth-child(3) {
-            transform: translateY(calc(-50% + 5px));
+            transform: translate(-50%, calc(-50% + 5px));
         }
 
         .hamburger.active .hamburger-line:nth-child(1) {
-            transform: translateY(-50%) rotate(45deg);
+            transform: translate(-50%, -50%) rotate(45deg);
         }
 
         .hamburger.active .hamburger-line:nth-child(3) {
-            transform: translateY(-50%) rotate(-45deg);
+            transform: translate(-50%, -50%) rotate(-45deg);
         }
 
         .nav-links {
@@ -1082,7 +1082,35 @@
             const navLinks = document.querySelector('.nav-links');
 
             if (hamburger && navLinks) {
+                const nav = hamburger.closest('.nav');
+                let openedByHover = false;
+
+                function closeMenu() {
+                    hamburger.classList.remove('active');
+                    navLinks.classList.remove('active');
+                    hamburger.setAttribute('aria-expanded', 'false');
+                    openedByHover = false;
+                }
+
+                hamburger.addEventListener('pointerenter', function(event) {
+                    if (event.pointerType !== 'mouse') {
+                        return;
+                    }
+
+                    openedByHover = true;
+                    hamburger.classList.add('active');
+                    navLinks.classList.add('active');
+                    hamburger.setAttribute('aria-expanded', 'true');
+                });
+
+                nav.addEventListener('pointerleave', function(event) {
+                    if (event.pointerType === 'mouse' && openedByHover) {
+                        closeMenu();
+                    }
+                });
+
                 hamburger.addEventListener('click', function() {
+                    openedByHover = false;
                     hamburger.classList.toggle('active');
                     navLinks.classList.toggle('active');
 
@@ -1094,18 +1122,14 @@
                 // Close the menu after a navigation link is selected.
                 navLinks.addEventListener('click', function(e) {
                     if (e.target.tagName === 'A') {
-                        hamburger.classList.remove('active');
-                        navLinks.classList.remove('active');
-                        hamburger.setAttribute('aria-expanded', 'false');
+                        closeMenu();
                     }
                 });
 
                 // Close the menu when clicking elsewhere.
                 document.addEventListener('click', function(e) {
                     if (!hamburger.contains(e.target) && !navLinks.contains(e.target)) {
-                        hamburger.classList.remove('active');
-                        navLinks.classList.remove('active');
-                        hamburger.setAttribute('aria-expanded', 'false');
+                        closeMenu();
                     }
                 });
             }

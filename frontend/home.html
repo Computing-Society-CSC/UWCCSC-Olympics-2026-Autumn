@@ -13,6 +13,67 @@
         padding: 0;
     }
 
+    html.home-loading,
+    html.home-loading body {
+        overflow: hidden;
+    }
+
+    html.home-loading .main-content {
+        z-index: 1000;
+    }
+
+    .home-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: #f8f5ed;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.65s ease, visibility 0s linear 0.65s;
+    }
+
+    html.home-loading .home-loader {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition: none;
+    }
+
+    .home-loader.is-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .home-loader-animation {
+        display: block;
+        width: min(96vw, 1120px);
+        max-height: 88vh;
+        object-fit: contain;
+        transition: transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+        transform: scale(1);
+    }
+
+    .home-loader.is-hidden .home-loader-animation {
+        transform: scale(1.18);
+    }
+
+    .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
     .home-highlights {
         position: relative;
         width: 100vw;
@@ -116,7 +177,6 @@
         box-sizing: border-box;
         min-height: 390px;
         padding: clamp(1.4rem, 3vw, 2rem);
-        border: 1px solid rgba(42, 62, 84, 0.08);
         border-radius: 0;
         background: white;
         box-shadow: 0 12px 32px rgba(37, 52, 72, 0.12);
@@ -841,6 +901,16 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
+        .home-loader {
+            transition: none;
+        }
+
+        .home-loader-animation,
+        .home-loader.is-hidden .home-loader-animation {
+            transition: none;
+            transform: none;
+        }
+
         .highlights-progress-step::before {
             transition: none;
         }
@@ -1030,7 +1100,6 @@
 
         .highlight-card {
             min-height: 0;
-            padding: 1rem;
         }
 
         .merch-prices {
@@ -1105,6 +1174,22 @@
 {% endblock %}
 
 {% block content %}
+<div class="home-loader" id="home-loader" role="status" aria-live="polite" aria-label="Loading the UWC CSC Winter Olympics home page">
+    <img
+        class="home-loader-animation"
+        src="{{ url_for('static', filename='motion/winter-olympics-2026-animated.svg') }}"
+        alt=""
+        aria-hidden="true"
+    >
+    <span class="visually-hidden">Loading the UWC CSC Winter Olympics home page</span>
+</div>
+<script>
+    if (!sessionStorage.getItem('uwccsc-home-loader-shown')) {
+        sessionStorage.setItem('uwccsc-home-loader-shown', 'true');
+        document.documentElement.classList.add('home-loading');
+    }
+</script>
+
 <div class="container">
     <div class="olympics-countdown" id="olympics-countdown" role="timer" aria-label="Time remaining until the CSC Olympics begin">
         <div class="countdown-heading">Countdown to the CSC Olympics</div>
@@ -1433,11 +1518,13 @@
                 return;
             }
 
-            setProgress(closestSlideIndex(), Boolean(restartProgress));
+            var currentIndex = closestSlideIndex();
+            setProgress(currentIndex, Boolean(restartProgress));
+            var autoplayDuration = logicalSlideIndex(currentIndex) === 0 ? 12000 : 7000;
             autoplayTimer = window.setTimeout(function() {
                 var index = closestSlideIndex();
                 centerPhysicalSlide(index + 1, true);
-            }, 7000);
+            }, autoplayDuration);
         }
 
         function pauseAutoplay() {
@@ -1609,6 +1696,45 @@
         if (updateCountdown()) {
             window.setInterval(updateCountdown, 1000);
         }
+
+        var loader = document.getElementById('home-loader');
+        if (!document.documentElement.classList.contains('home-loading')) {
+            loader.remove();
+            return;
+        }
+
+        var loadingStartedAt = performance.now();
+        var prefersReducedMotion = reducedMotion.matches;
+        var minimumDisplayTime = prefersReducedMotion ? 0 : 2200;
+        var exitAnimationTime = prefersReducedMotion ? 0 : 700;
+        var loaderHidden = false;
+
+        function hideLoader() {
+            if (!loader || loaderHidden) {
+                return;
+            }
+
+            loaderHidden = true;
+            var elapsed = performance.now() - loadingStartedAt;
+            var remaining = Math.max(0, minimumDisplayTime - elapsed);
+
+            window.setTimeout(function() {
+                loader.classList.add('is-hidden');
+                document.documentElement.classList.remove('home-loading');
+                loader.setAttribute('aria-hidden', 'true');
+                window.setTimeout(function() {
+                    loader.remove();
+                }, exitAnimationTime);
+            }, remaining);
+        }
+
+        if (document.readyState === 'complete') {
+            hideLoader();
+        } else {
+            window.addEventListener('load', hideLoader, { once: true });
+        }
+
+        window.setTimeout(hideLoader, 7000);
 
     })();
 </script>
