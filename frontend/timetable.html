@@ -6,19 +6,23 @@
 <style>
     .timetable-header {
         text-align: center;
-        margin-bottom: 2.5rem;
+        margin-bottom: 2rem;
+        padding: 3rem 2rem;
+        background: linear-gradient(135deg, var(--uwc-blue), var(--uwc-green));
+        border-radius: 24px;
+        color: white;
     }
 
     .timetable-header h1 {
         font-size: 2.5rem;
-        color: var(--uwc-blue);
-        margin-bottom: 0.5rem;
-        font-weight: 700;
+        margin-bottom: 0.9rem;
     }
 
     .timetable-header p {
         font-size: 1.05rem;
-        color: var(--text-light);
+        max-width: 680px;
+        margin: 0 auto;
+        color: rgba(255, 255, 255, 0.94);
     }
 
     /* One table for the whole Games: days down the side, events across.
@@ -54,7 +58,7 @@
     }
 
     .schedule-table thead th.is-events {
-        text-align: center;
+        text-align: left;
     }
 
     .schedule-table th.day-cell {
@@ -98,7 +102,7 @@
 
     .schedule-table td.event-cell {
         padding: 1.1rem 1rem;
-        text-align: center;
+        text-align: left;
         vertical-align: middle;
         border-bottom: 1px solid #e6ebef;
         border-left: 1px solid #e6ebef;
@@ -143,12 +147,20 @@
 
     /* Phones: the same table reflows into one card per day. */
     @media (max-width: 820px) {
+        .timetable-header {
+            margin-bottom: 1.25rem;
+            padding: 1.75rem 1rem;
+            border-radius: 18px;
+        }
+
         .timetable-header h1 {
-            font-size: 1.9rem;
+            font-size: clamp(1.6rem, 7vw, 2rem);
+            line-height: 1.2;
         }
 
         .timetable-header p {
             font-size: 0.95rem;
+            line-height: 1.5;
         }
 
         .schedule-card {
@@ -266,7 +278,7 @@
 
 {% block content %}
 <div class="timetable-header">
-    <h1>🗓️ Event Schedule</h1>
+    <h1>Event Schedule</h1>
     <p>Complete timetable for UWC CSC Winter Olympics 2026 · {{ event_date_range }}</p>
 </div>
 

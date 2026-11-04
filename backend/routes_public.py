@@ -293,7 +293,6 @@ def home():
         today_events = _events_on_day(today, include_completed=False)
     else:
         today_events = _events_on_day(today)
-
     return render_template('home.html',
                          top_3_houses=top_3_houses,
                          remaining_houses=remaining_houses,
