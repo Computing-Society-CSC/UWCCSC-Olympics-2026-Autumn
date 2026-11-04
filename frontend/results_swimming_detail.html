@@ -8,7 +8,13 @@
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }}</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">Swimming advancement overview</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if is_relay %}
+                4×50m mixed relay advancement overview
+                {% else %}
+                Swimming advancement overview
+                {% endif %}
+            </p>
         </div>
         <div>
             <a href="/results/" class="btn btn-secondary">Back to Results</a>

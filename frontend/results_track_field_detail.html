@@ -11,8 +11,6 @@
             <p style="color: var(--text-light); margin-top: 0.5rem;">
                 {% if event.track_field_type == '800m' %}
                 800m single-race results
-                {% elif event.track_field_type == '400m' %}
-                400m heats results with final rankings decided by the fastest 3 overall times
                 {% else %}
                 Track & Field advancement overview
                 {% endif %}
@@ -29,7 +27,7 @@
     </div>
     {% endif %}
 
-    {% if event.track_field_type in ['400m', '800m'] %}
+    {% if event.track_field_type in ['800m'] %}
         {% set podium_source = heats_ranked %}
     {% else %}
         {% set podium_source = finals_ranked %}
@@ -114,7 +112,7 @@
         {% endif %}
     </div>
 
-    {% if event.track_field_type not in ['400m', '800m'] %}
+    {% if event.track_field_type != '800m' %}
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
         <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.25rem; box-shadow: var(--shadow-subtle);">
             <h3 style="margin-bottom: 0.75rem; color: var(--uwc-blue);">Heat Winners</h3>
@@ -146,9 +144,9 @@
     </div>
     {% endif %}
 
-    {% if event.track_field_type in ['400m', '800m'] %}
+    {% if event.track_field_type == '800m' %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Final Rankings{% if event.track_field_type == '800m' %} (Single Race){% else %} (Across All Heats){% endif %}</h3>
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Final Rankings (Single Race)</h3>
         {% if heats_ranked %}
         <div class="table-scroll">
         <table>

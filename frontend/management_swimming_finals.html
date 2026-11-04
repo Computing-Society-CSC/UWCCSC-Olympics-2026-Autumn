@@ -6,7 +6,13 @@
     <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Finals</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">Top 6 houses compete in finals</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if is_relay %}
+                Top 6 relay teams compete in finals
+                {% else %}
+                Top 6 houses compete in finals
+                {% endif %}
+            </p>
         </div>
         <div class="page-actions">
             <a href="/{{ key }}/management/swimming/{{ event._id }}/round1/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Round 1</a>

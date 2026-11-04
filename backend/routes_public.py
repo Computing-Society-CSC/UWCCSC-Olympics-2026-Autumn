@@ -456,7 +456,7 @@ def _compute_track_field_qualifiers(heats):
 
 
 def _track_field_has_finals(track_field_type):
-    return track_field_type not in ['400m', '800m', 'long_jump']
+    return track_field_type not in ['800m', 'long_jump']
 
 
 def _compute_general_standings(round3_matches, general_type):
@@ -569,20 +569,32 @@ def results_index():
         })
 
     swimming_events_raw = _rows_to_dicts(
-        core.Event.query.filter_by(event_type='swimming').order_by(core.Event.start_time).all()
+        core.Event.query
+        .filter(core.Event.event_type.in_(['swimming', 'swimming_relay']))
+        .order_by(core.Event.start_time)
+        .all()
     )
 
     swimming_events = []
+    swimming_relay_events = []
     for event in swimming_events_raw:
-        swimming_events.append({
+        is_relay = (
+            event.get('event_type') == 'swimming_relay'
+            or event.get('swimming_type') == 'relay'
+        )
+        row = {
             '_id': event['_id'],
-            'name': event.get('name', 'Swimming'),
+            'name': event.get('name', 'Swimming Relay' if is_relay else 'Swimming'),
             'start_time': event.get('start_time'),
             'end_time': event.get('end_time'),
             'location': event.get('location', 'TBD'),
             'status': event.get('status', 0),
             'locked': _is_event_locked(event)
-        })
+        }
+        if is_relay:
+            swimming_relay_events.append(row)
+        else:
+            swimming_events.append(row)
 
     kayaking_events_raw = _rows_to_dicts(
         core.Event.query.filter_by(event_type='kayaking').order_by(core.Event.start_time).all()
@@ -719,6 +731,18 @@ def results_index():
         all_events.append({
             'name': event['name'],
             'type_label': "Swimming",
+            'start_time': event.get('start_time'),
+            'end_time': event.get('end_time'),
+            'location': event.get('location'),
+            'status': event.get('status', 0),
+            'locked': event.get('locked', False),
+            'href': f"/results/swimming/{event['_id']}/"
+        })
+
+    for event in swimming_relay_events:
+        all_events.append({
+            'name': event['name'],
+            'type_label': "Swimming Relay",
             'start_time': event.get('start_time'),
             'end_time': event.get('end_time'),
             'location': event.get('location'),
@@ -982,7 +1006,7 @@ def results_swimming_detail(event_id):
         return redirect(url_for('results_index'))
 
     event = _event_by_id(event_id)
-    if not event or event.get('event_type') != 'swimming':
+    if not event or event.get('event_type') not in ('swimming', 'swimming_relay'):
         return redirect(url_for('results_index'))
 
     locked = _is_event_locked(event)
@@ -1034,7 +1058,9 @@ def results_swimming_detail(event_id):
         qualifiers=qualifiers,
         finals=finals,
         finals_ranked=finals_ranked,
-        color_map=color_map
+        color_map=color_map,
+        is_relay=event.get('event_type') == 'swimming_relay'
+        or event.get('swimming_type') == 'relay'
     )
 
 
@@ -1127,16 +1153,10 @@ def results_football_detail(event_id):
     )
 
     for m in round1_matches:
-        team1_names = []
-        team2_names = []
-        for hid in m.get('team1_houses', []):
-            house = house_map.get(hid) if hid else None
-            team1_names.append(house['name'] if house else 'N/A')
-        for hid in m.get('team2_houses', []):
-            house = house_map.get(hid) if hid else None
-            team2_names.append(house['name'] if house else 'N/A')
-        m['team1_names'] = team1_names
-        m['team2_names'] = team2_names
+        h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
+        h2 = house_map.get(m.get('house2_id')) if m.get('house2_id') else None
+        m['house1_name'] = h1['name'] if h1 else 'N/A'
+        m['house2_name'] = h2['name'] if h2 else 'N/A'
 
     for m in round2_matches:
         h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
@@ -1158,7 +1178,15 @@ def results_football_detail(event_id):
             continue
         for h in [h1, h2]:
             if h not in standings:
-                standings[h] = {'house_id': h, 'wins': 0, 'diff': 0, 'points_for': 0}
+                standings[h] = {
+                    'house_id': h,
+                    'points': 0,
+                    'wins': 0,
+                    'draws': 0,
+                    'losses': 0,
+                    'diff': 0,
+                    'points_for': 0
+                }
 
         if m.get('score1') is None or m.get('score2') is None:
             continue
@@ -1168,16 +1196,26 @@ def results_football_detail(event_id):
         standings[h2]['points_for'] += s2
         standings[h1]['diff'] += s1 - s2
         standings[h2]['diff'] += s2 - s1
+        # Rulebook Round 3: win 3, draw 1, loss 0.
         if s1 > s2:
+            standings[h1]['points'] += 3
             standings[h1]['wins'] += 1
+            standings[h2]['losses'] += 1
         elif s2 > s1:
+            standings[h2]['points'] += 3
             standings[h2]['wins'] += 1
+            standings[h1]['losses'] += 1
+        else:
+            standings[h1]['points'] += 1
+            standings[h2]['points'] += 1
+            standings[h1]['draws'] += 1
+            standings[h2]['draws'] += 1
 
     standings_list = list(standings.values())
     for row in standings_list:
         house = house_map.get(row['house_id'])
         row['house_name'] = house['name'] if house else row['house_id']
-    standings_list.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
+    standings_list.sort(key=lambda x: (-x['points'], -x['diff'], -x['points_for'], x['house_name']))
 
     return render_template(
         'results_football_detail.html',

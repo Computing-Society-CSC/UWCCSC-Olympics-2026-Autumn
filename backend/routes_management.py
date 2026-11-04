@@ -132,6 +132,32 @@ def _get_or_create(model, filters):
     return row
 
 
+def _default_event_category(event_type, general_type=None, track_field_type=None,
+                            swimming_type=None, archery_darts_type=None):
+    """Return the rulebook category for a sport.
+
+    The 2026 rulebook colour-codes the events list (p.4-5): orange =
+    individual, blue = team, green = house. The management form still submits a
+    category and managers may override it; this helper only supplies the default
+    so a forgotten dropdown cannot move an event into the wrong point band.
+    """
+    if event_type == 'general':
+        if general_type in ('basketball', 'frisbee', 'volleyball'):
+            return 'Team'
+        if general_type in ('dodgeball', 'tug_of_war'):
+            return 'House'
+        return 'Individual'
+    if event_type == 'archery_darts':
+        return 'House' if archery_darts_type == 'archery' else 'Individual'
+    if event_type == 'track_field':
+        return 'Team' if track_field_type == '4x100m' else 'Individual'
+    if event_type == 'swimming':
+        return 'Team' if swimming_type == 'relay' else 'Individual'
+    if event_type in ('football', 'chess', 'swimming_relay'):
+        return 'Team'
+    return 'Individual'
+
+
 from .helpers import (
     login_required,
     calculate_event_points,
@@ -279,6 +305,7 @@ def management_events_list(key):
             'location': event.get('location', 'TBD'),
             'event_type': event.get('event_type', 'general'),
             'mixed_type': event.get('mixed_type'),
+            'swimming_type': event.get('swimming_type'),
             'archery_darts_type': event.get('archery_darts_type'),
             'general_type': event.get('general_type'),
             'track_field_type': event.get('track_field_type'),
@@ -307,7 +334,6 @@ def management_create_event(key):
             'status': status,
             'location': location,
             'event_type': event_type,
-            'category': request.form.get('category', 'Team'),
             'manual_1st_player_id': None,
             'manual_2nd_player_id': None,
             'manual_3rd_player_id': None,
@@ -335,10 +361,20 @@ def management_create_event(key):
                 'track_field_type': track_field_type
             })
 
-        # Swimming section
+        # Swimming section: one event type, with individual/relay as a format.
         elif event_type == 'swimming':
+            swimming_type = request.form.get('swimming_type', 'individual')
+            if swimming_type not in ('individual', 'relay'):
+                swimming_type = 'individual'
             new_event.update({
-                'swimming_rounds': 2
+                'swimming_rounds': 2,
+                'swimming_type': swimming_type
+            })
+        # Legacy separate relay type remains readable after the merge.
+        elif event_type == 'swimming_relay':
+            new_event.update({
+                'swimming_rounds': 2,
+                'swimming_type': 'relay'
             })
         # Kayaking section
         elif event_type == 'kayaking':
@@ -354,7 +390,6 @@ def management_create_event(key):
         # Chess: 3 boards per fixture, 12 -> 6 -> 3 -> round robin, no draws
         elif event_type == 'chess':
             new_event.update({
-                'category': 'House',
                 'chess_boards_per_match': 3,
                 'chess_rounds': 3,
                 'scoring_system': 'board_win',
@@ -373,6 +408,19 @@ def management_create_event(key):
                     'items_not_revealed_until_competition': True
                 }
             })
+
+        # Category defaults to the rulebook band for the chosen sport; the
+        # management form can still submit a deliberate override.
+        category = (request.form.get('category') or '').strip()
+        if not category:
+            category = _default_event_category(
+                event_type,
+                new_event.get('general_type'),
+                new_event.get('track_field_type'),
+                new_event.get('swimming_type'),
+                new_event.get('archery_darts_type'),
+            )
+        new_event['category'] = category
 
         _create_event_from_data(new_event)
         flash('Event created successfully!', 'success')
@@ -571,7 +619,7 @@ def _generate_track_field_finals(event_obj_id, qualifiers):
 
 
 def _track_field_has_finals(track_field_type):
-    return track_field_type not in ['400m', '800m', 'long_jump']
+    return track_field_type not in ['800m', 'long_jump']
 
 
 @core.app.route('/<key>/management/track-field/<string:event_id>/heats/', methods=['GET', 'POST'])
@@ -714,7 +762,7 @@ def management_track_field_heats(key, event_id):
         })
 
     if _track_field_all_times_complete(heats):
-        if event.get('track_field_type') in ['400m', '800m']:
+        if event.get('track_field_type') == '800m':
             if len(rankings) >= 3:
                 top3 = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])[:3]
                 _apply_house_winners(event_obj_id, top3[0]['house_id'], top3[1]['house_id'], top3[2]['house_id'])
@@ -951,7 +999,7 @@ def management_swimming_round1(key, event_id):
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    if event.get('event_type') != 'swimming':
+    if event.get('event_type') not in ('swimming', 'swimming_relay'):
         flash('This page is only for Swimming events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
@@ -1005,7 +1053,9 @@ def management_swimming_round1(key, event_id):
                          event=event,
                          houses=houses,
                          heats=heats,
-                         qualifiers=qualifiers)
+                         qualifiers=qualifiers,
+                         is_relay=event.get('event_type') == 'swimming_relay'
+                         or event.get('swimming_type') == 'relay')
 
 
 @core.app.route('/<key>/management/swimming/<string:event_id>/finals/', methods=['GET', 'POST'])
@@ -1021,7 +1071,7 @@ def management_swimming_finals(key, event_id):
         flash('Event not found', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    if event.get('event_type') != 'swimming':
+    if event.get('event_type') not in ('swimming', 'swimming_relay'):
         flash('This page is only for Swimming events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
@@ -1082,7 +1132,9 @@ def management_swimming_finals(key, event_id):
                          key=key,
                          event=event,
                          finals=finals,
-                         rankings=rankings)
+                         rankings=rankings,
+                         is_relay=event.get('event_type') == 'swimming_relay'
+                         or event.get('swimming_type') == 'relay')
 
 # ============= Kayaking (House-Based) =============
 def _ensure_kayaking_results(event_obj_id):
@@ -1200,49 +1252,86 @@ def management_kayaking_results(key, event_id):
                          rankings=rankings)
 
 # ============= Football (House-Based) =============
+def _football_penalties(match):
+    extra = match.get('extra')
+    if not isinstance(extra, dict):
+        return None, None
+    return extra.get('penalty1'), extra.get('penalty2')
+
+
+def _football_parse_score(raw, default=None):
+    raw = (raw or '').strip()
+    if raw == '':
+        return default
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise ValueError('Scores must be whole numbers.')
+    if value < 0:
+        raise ValueError('Scores cannot be negative.')
+    return value
+
+
+def _football_set_penalties(row, penalty1, penalty2):
+    extra = dict(row.extra) if isinstance(row.extra, dict) else {}
+    if penalty1 is None or penalty2 is None:
+        extra.pop('penalty1', None)
+        extra.pop('penalty2', None)
+    else:
+        extra['penalty1'] = penalty1
+        extra['penalty2'] = penalty2
+    row.extra = extra or None
+
+
 def _generate_football_round2(event_obj_id):
+    """Pair the six Round 1 winners: 1v2, 3v4, 5v6."""
     round1 = _rows_to_dicts(
-        core.FootballRound1Match.query.filter_by(event_id=event_obj_id).order_by(core.FootballRound1Match.match_number).all()
+        core.FootballRound1Match.query.filter_by(event_id=event_obj_id)
+        .order_by(core.FootballRound1Match.match_number).all()
     )
-    matches = []
-    for m in round1:
-        winner_team = m.get('winner_team')
-        if winner_team == 1:
-            houses = m.get('team1_houses', [])
-        elif winner_team == 2:
-            houses = m.get('team2_houses', [])
-        else:
-            continue
-        if len(houses) != 2:
-            continue
-        matches.append({
+    winners = [m.get('winner_id') for m in round1 if m.get('winner_id')]
+    if len(winners) != 6:
+        return False
+    if core.FootballRound2Match.query.filter_by(event_id=event_obj_id).count() != 0:
+        return False
+    for index in range(0, 6, 2):
+        house1 = _house_by_id(winners[index])
+        house2 = _house_by_id(winners[index + 1])
+        row = core.FootballRound2Match()
+        _apply_fields(row, {
             'event_id': event_obj_id,
             'round': 2,
-            'match_number': m.get('match_number'),
-            'house1_id': houses[0],
-            'house2_id': houses[1],
+            'match_number': index // 2 + 1,
+            'house1_id': winners[index],
+            'house2_id': winners[index + 1],
+            'house1_name': house1['name'] if house1 else 'N/A',
+            'house2_name': house2['name'] if house2 else 'N/A',
             'score1': None,
             'score2': None,
             'winner_id': None,
             'status': 'scheduled'
         })
-    if matches and core.FootballRound2Match.query.filter_by(event_id=event_obj_id).count() == 0:
-        for data in matches:
-            row = core.FootballRound2Match()
-            _apply_fields(row, data)
-            core.db.session.add(row)
-        core.db.session.commit()
-        return True
-    return False
+        core.db.session.add(row)
+    core.db.session.commit()
+    return True
 
 
-def _generate_football_round3(event_obj_id, winners):
+def _generate_football_round3(event_obj_id):
+    round2 = _rows_to_dicts(
+        core.FootballRound2Match.query.filter_by(event_id=event_obj_id)
+        .order_by(core.FootballRound2Match.match_number).all()
+    )
+    winners = []
+    for m in round2:
+        if m.get('winner_id') and m['winner_id'] not in winners:
+            winners.append(m['winner_id'])
     if len(winners) != 3:
         return False
     if core.FootballRound3Match.query.filter_by(event_id=event_obj_id).count() != 0:
         return False
-    pairs = [(0, 1), (0, 2), (1, 2)]
-    for idx, (a, b) in enumerate(pairs, start=1):
+    for idx, (a, b) in enumerate([(0, 1), (0, 2), (1, 2)], start=1):
+        house1 = _house_by_id(winners[a])
+        house2 = _house_by_id(winners[b])
         row = core.FootballRound3Match()
         _apply_fields(row, {
             'event_id': event_obj_id,
@@ -1250,6 +1339,8 @@ def _generate_football_round3(event_obj_id, winners):
             'match_number': idx,
             'house1_id': winners[a],
             'house2_id': winners[b],
+            'house1_name': house1['name'] if house1 else 'N/A',
+            'house2_name': house2['name'] if house2 else 'N/A',
             'score1': None,
             'score2': None,
             'winner_id': None,
@@ -1269,7 +1360,15 @@ def _football_standings(round3_matches):
             continue
         for h in [h1, h2]:
             if h not in standings:
-                standings[h] = {'house_id': h, 'wins': 0, 'diff': 0, 'points_for': 0}
+                standings[h] = {
+                    'house_id': h,
+                    'points': 0,
+                    'wins': 0,
+                    'draws': 0,
+                    'losses': 0,
+                    'diff': 0,
+                    'points_for': 0
+                }
 
         if m.get('score1') is None or m.get('score2') is None:
             continue
@@ -1279,17 +1378,43 @@ def _football_standings(round3_matches):
         standings[h2]['points_for'] += s2
         standings[h1]['diff'] += s1 - s2
         standings[h2]['diff'] += s2 - s1
+        # Rulebook Round 3: win 3, draw 1, loss 0, ranked by points.
         if s1 > s2:
+            standings[h1]['points'] += 3
             standings[h1]['wins'] += 1
+            standings[h2]['losses'] += 1
         elif s2 > s1:
+            standings[h2]['points'] += 3
             standings[h2]['wins'] += 1
+            standings[h1]['losses'] += 1
+        else:
+            standings[h1]['points'] += 1
+            standings[h2]['points'] += 1
+            standings[h1]['draws'] += 1
+            standings[h2]['draws'] += 1
 
     ranked = list(standings.values())
     for row in ranked:
         house = _house_by_id(row['house_id'])
         row['house_name'] = house['name'] if house else row['house_id']
-    ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
+    ranked.sort(key=lambda x: (-x['points'], -x['diff'], -x['points_for'], x['house_name']))
     return ranked
+
+
+def _football_decide(row, score1, score2, penalty1, penalty2, allow_draw=False):
+    """Return (winner_id, penalty1, penalty2) for one football match."""
+    if score1 > score2:
+        return row.house1_id, None, None
+    if score2 > score1:
+        return row.house2_id, None, None
+    if allow_draw:
+        return None, None, None
+    if penalty1 is None or penalty2 is None:
+        raise ValueError('A tied knockout match needs a penalty shootout score.')
+    if penalty1 == penalty2:
+        raise ValueError('Penalty shootout scores cannot be tied.')
+    winner = row.house1_id if penalty1 > penalty2 else row.house2_id
+    return winner, penalty1, penalty2
 
 
 @core.app.route('/<key>/management/football/<string:event_id>/round1/', methods=['GET', 'POST'])
@@ -1311,89 +1436,117 @@ def management_football_round1(key, event_id):
 
     houses = _all_houses(core.House.id)
     matches = _rows_to_dicts(
-        core.FootballRound1Match.query.filter_by(event_id=event_obj_id).order_by(core.FootballRound1Match.match_number).all()
+        core.FootballRound1Match.query.filter_by(event_id=event_obj_id)
+        .order_by(core.FootballRound1Match.match_number).all()
     )
 
     if request.method == 'POST':
         if not matches:
             used = []
             created = []
-            for i in range(1, 4):
-                t1h1 = request.form.get(f'match{i}_t1_house1')
-                t1h2 = request.form.get(f'match{i}_t1_house2')
-                t2h1 = request.form.get(f'match{i}_t2_house1')
-                t2h2 = request.form.get(f'match{i}_t2_house2')
-                for h in [t1h1, t1h2, t2h1, t2h2]:
-                    if h:
-                        used.append(h)
-                team1_houses = [t1h1, t1h2]
-                team2_houses = [t2h1, t2h2]
-                created.append({
+            for i in range(1, 7):
+                house1_id = (request.form.get(f'match{i}_house1') or '').strip()
+                house2_id = (request.form.get(f'match{i}_house2') or '').strip()
+                if not house1_id or not house2_id:
+                    flash(f'Match {i}: select both houses.', 'error')
+                    return redirect(request.url)
+                used.extend([house1_id, house2_id])
+                created.append((i, house1_id, house2_id))
+            if len(set(used)) != 12:
+                flash('Each of the 12 houses must appear exactly once in Round 1.', 'error')
+                return redirect(request.url)
+            for i, house1_id, house2_id in created:
+                house1 = _house_by_id(house1_id)
+                house2 = _house_by_id(house2_id)
+                row = core.FootballRound1Match()
+                _apply_fields(row, {
                     'event_id': event_obj_id,
                     'round': 1,
                     'match_number': i,
-                    'team1_houses': team1_houses,
-                    'team2_houses': team2_houses,
+                    'house1_id': house1_id,
+                    'house2_id': house2_id,
+                    'house1_name': house1['name'] if house1 else 'N/A',
+                    'house2_name': house2['name'] if house2 else 'N/A',
                     'score1': None,
                     'score2': None,
-                    'winner_team': None,
+                    'winner_id': None,
                     'status': 'scheduled'
                 })
-            if len(set(used)) != len(used):
-                flash('Each house can only be used once in Round 1 combinations.', 'error')
-                return redirect(request.url)
-            for data in created:
-                row = core.FootballRound1Match()
-                _apply_fields(row, data)
                 core.db.session.add(row)
             core.db.session.commit()
-            flash('Round 1 combinations saved!', 'success')
+            flash('Round 1 matchups saved!', 'success')
             return redirect(url_for('management_football_round1', key=key, event_id=event_id))
 
+        parsed = []
         for m in matches:
             match_id = str(m['_id'])
-            s1 = request.form.get(f'score1_{match_id}', '')
-            s2 = request.form.get(f'score2_{match_id}', '')
-            if s1 == '' or s2 == '':
+            raw1 = (request.form.get(f'score1_{match_id}', '') or '').strip()
+            raw2 = (request.form.get(f'score2_{match_id}', '') or '').strip()
+            # A completely untouched match stays pending; a blank box counts as 0.
+            if raw1 == '' and raw2 == '':
                 continue
-            s1 = int(s1)
-            s2 = int(s2)
-            if s1 == s2:
-                flash('Scores cannot be tied.', 'error')
+            try:
+                score1 = _football_parse_score(raw1, default=0)
+                score2 = _football_parse_score(raw2, default=0)
+            except ValueError as exc:
+                flash(str(exc), 'error')
                 return redirect(request.url)
-            winner_team = 1 if s1 > s2 else 2
-            row = core.db.session.get(core.FootballRound1Match, int(match_id))
+            penalty1 = penalty2 = None
+            if score1 == score2:
+                pen_raw1 = (request.form.get(f'pen1_{match_id}', '') or '').strip()
+                pen_raw2 = (request.form.get(f'pen2_{match_id}', '') or '').strip()
+                if pen_raw1 != '' or pen_raw2 != '':
+                    try:
+                        penalty1 = _football_parse_score(pen_raw1, default=0)
+                        penalty2 = _football_parse_score(pen_raw2, default=0)
+                    except ValueError as exc:
+                        flash(str(exc), 'error')
+                        return redirect(request.url)
+            parsed.append((m, score1, score2, penalty1, penalty2))
+
+        for m, score1, score2, penalty1, penalty2 in parsed:
+            row = core.db.session.get(core.FootballRound1Match, int(m['_id']))
             if row is None:
                 continue
-            row.score1 = s1
-            row.score2 = s2
-            _apply_fields(row, {'winner_team': winner_team, 'status': 'completed'})
+            try:
+                winner_id, penalty1, penalty2 = _football_decide(
+                    row, score1, score2, penalty1, penalty2
+                )
+            except ValueError as exc:
+                core.db.session.rollback()
+                flash(str(exc), 'error')
+                return redirect(request.url)
+            row.score1 = score1
+            row.score2 = score2
+            row.winner_id = winner_id
+            row.status = 'completed'
+            _football_set_penalties(row, penalty1, penalty2)
         core.db.session.commit()
 
-        matches = _rows_to_dicts(core.FootballRound1Match.query.filter_by(event_id=event_obj_id).all())
-        if all(m.get('winner_team') in [1, 2] for m in matches):
-            _generate_football_round2(event_obj_id)
-            flash('Round 1 completed! Round 2 generated.', 'success')
-            return redirect(url_for('management_football_round2', key=key, event_id=event_id))
+        matches = _rows_to_dicts(
+            core.FootballRound1Match.query.filter_by(event_id=event_obj_id)
+            .order_by(core.FootballRound1Match.match_number).all()
+        )
+        if len(matches) == 6 and all(m.get('winner_id') for m in matches):
+            if _generate_football_round2(event_obj_id):
+                flash('Round 1 completed! Round 2 generated.', 'success')
+                return redirect(url_for('management_football_round2', key=key, event_id=event_id))
 
         flash('Round 1 scores updated!', 'success')
         return redirect(url_for('management_football_round1', key=key, event_id=event_id))
 
     for m in matches:
-        m['team1_names'] = []
-        m['team2_names'] = []
-        for hid in m.get('team1_houses', []):
-            house = _house_by_id(hid) if hid else None
-            m['team1_names'].append(house['name'] if house else 'N/A')
-        for hid in m.get('team2_houses', []):
-            house = _house_by_id(hid) if hid else None
-            m['team2_names'].append(house['name'] if house else 'N/A')
+        house1 = _house_by_id(m.get('house1_id')) if m.get('house1_id') else None
+        house2 = _house_by_id(m.get('house2_id')) if m.get('house2_id') else None
+        m['house1_name'] = house1['name'] if house1 else 'N/A'
+        m['house2_name'] = house2['name'] if house2 else 'N/A'
+        m['penalty1'], m['penalty2'] = _football_penalties(m)
 
     return render_template('management_football_round1.html',
-                         key=key,
-                         event=event,
-                         houses=houses,
-                         matches=matches)
+                           key=key,
+                           event=event,
+                           houses=houses,
+                           matches=matches)
 
 
 @core.app.route('/<key>/management/football/<string:event_id>/round2/', methods=['GET', 'POST'])
@@ -1414,50 +1567,80 @@ def management_football_round2(key, event_id):
         return redirect(url_for('management_events_list', key=key))
 
     matches = _rows_to_dicts(
-        core.FootballRound2Match.query.filter_by(event_id=event_obj_id).order_by(core.FootballRound2Match.match_number).all()
+        core.FootballRound2Match.query.filter_by(event_id=event_obj_id)
+        .order_by(core.FootballRound2Match.match_number).all()
     )
 
     if request.method == 'POST':
+        parsed = []
         for m in matches:
             match_id = str(m['_id'])
-            s1 = request.form.get(f'score1_{match_id}', '')
-            s2 = request.form.get(f'score2_{match_id}', '')
-            if s1 == '' or s2 == '':
+            raw1 = (request.form.get(f'score1_{match_id}', '') or '').strip()
+            raw2 = (request.form.get(f'score2_{match_id}', '') or '').strip()
+            # A completely untouched match stays pending; a blank box counts as 0.
+            if raw1 == '' and raw2 == '':
                 continue
-            s1 = int(s1)
-            s2 = int(s2)
-            if s1 == s2:
-                flash('Scores cannot be tied.', 'error')
+            try:
+                score1 = _football_parse_score(raw1, default=0)
+                score2 = _football_parse_score(raw2, default=0)
+            except ValueError as exc:
+                flash(str(exc), 'error')
                 return redirect(request.url)
-            winner_id = m['house1_id'] if s1 > s2 else m['house2_id']
-            row = core.db.session.get(core.FootballRound2Match, int(match_id))
+            penalty1 = penalty2 = None
+            if score1 == score2:
+                pen_raw1 = (request.form.get(f'pen1_{match_id}', '') or '').strip()
+                pen_raw2 = (request.form.get(f'pen2_{match_id}', '') or '').strip()
+                if pen_raw1 != '' or pen_raw2 != '':
+                    try:
+                        penalty1 = _football_parse_score(pen_raw1, default=0)
+                        penalty2 = _football_parse_score(pen_raw2, default=0)
+                    except ValueError as exc:
+                        flash(str(exc), 'error')
+                        return redirect(request.url)
+            parsed.append((m, score1, score2, penalty1, penalty2))
+
+        for m, score1, score2, penalty1, penalty2 in parsed:
+            row = core.db.session.get(core.FootballRound2Match, int(m['_id']))
             if row is None:
                 continue
-            row.score1 = s1
-            row.score2 = s2
+            try:
+                winner_id, penalty1, penalty2 = _football_decide(
+                    row, score1, score2, penalty1, penalty2
+                )
+            except ValueError as exc:
+                core.db.session.rollback()
+                flash(str(exc), 'error')
+                return redirect(request.url)
+            row.score1 = score1
+            row.score2 = score2
             row.winner_id = winner_id
             row.status = 'completed'
+            _football_set_penalties(row, penalty1, penalty2)
         core.db.session.commit()
 
-        matches = _rows_to_dicts(core.FootballRound2Match.query.filter_by(event_id=event_obj_id).all())
-        winners = [m.get('winner_id') for m in matches if m.get('winner_id')]
-        if len(winners) == 3 and _generate_football_round3(event_obj_id, winners):
-            flash('Round 2 completed! Round 3 generated.', 'success')
-            return redirect(url_for('management_football_round3', key=key, event_id=event_id))
+        matches = _rows_to_dicts(
+            core.FootballRound2Match.query.filter_by(event_id=event_obj_id)
+            .order_by(core.FootballRound2Match.match_number).all()
+        )
+        if len(matches) == 3 and all(m.get('winner_id') for m in matches):
+            if _generate_football_round3(event_obj_id):
+                flash('Round 2 completed! Round 3 generated.', 'success')
+                return redirect(url_for('management_football_round3', key=key, event_id=event_id))
 
         flash('Round 2 scores updated!', 'success')
         return redirect(url_for('management_football_round2', key=key, event_id=event_id))
 
     for m in matches:
-        h1 = _house_by_id(m.get('house1_id')) if m.get('house1_id') else None
-        h2 = _house_by_id(m.get('house2_id')) if m.get('house2_id') else None
-        m['house1_name'] = h1['name'] if h1 else 'N/A'
-        m['house2_name'] = h2['name'] if h2 else 'N/A'
+        house1 = _house_by_id(m.get('house1_id')) if m.get('house1_id') else None
+        house2 = _house_by_id(m.get('house2_id')) if m.get('house2_id') else None
+        m['house1_name'] = house1['name'] if house1 else 'N/A'
+        m['house2_name'] = house2['name'] if house2 else 'N/A'
+        m['penalty1'], m['penalty2'] = _football_penalties(m)
 
     return render_template('management_football_round2.html',
-                         key=key,
-                         event=event,
-                         matches=matches)
+                           key=key,
+                           event=event,
+                           matches=matches)
 
 
 @core.app.route('/<key>/management/football/<string:event_id>/round3/', methods=['GET', 'POST'])
@@ -1478,54 +1661,68 @@ def management_football_round3(key, event_id):
         return redirect(url_for('management_events_list', key=key))
 
     matches = _rows_to_dicts(
-        core.FootballRound3Match.query.filter_by(event_id=event_obj_id).order_by(core.FootballRound3Match.match_number).all()
+        core.FootballRound3Match.query.filter_by(event_id=event_obj_id)
+        .order_by(core.FootballRound3Match.match_number).all()
     )
 
     if request.method == 'POST':
+        parsed = []
         for m in matches:
             match_id = str(m['_id'])
-            s1 = request.form.get(f'score1_{match_id}', '')
-            s2 = request.form.get(f'score2_{match_id}', '')
-            if s1 == '' or s2 == '':
+            raw1 = (request.form.get(f'score1_{match_id}', '') or '').strip()
+            raw2 = (request.form.get(f'score2_{match_id}', '') or '').strip()
+            # A completely untouched match stays pending; a blank box counts as 0.
+            if raw1 == '' and raw2 == '':
                 continue
-            s1 = int(s1)
-            s2 = int(s2)
-            winner_id = None
-            if s1 > s2:
-                winner_id = m['house1_id']
-            elif s2 > s1:
-                winner_id = m['house2_id']
-            row = core.db.session.get(core.FootballRound3Match, int(match_id))
+            try:
+                score1 = _football_parse_score(raw1, default=0)
+                score2 = _football_parse_score(raw2, default=0)
+            except ValueError as exc:
+                flash(str(exc), 'error')
+                return redirect(request.url)
+            parsed.append((m, score1, score2))
+
+        for m, score1, score2 in parsed:
+            row = core.db.session.get(core.FootballRound3Match, int(m['_id']))
             if row is None:
                 continue
-            row.score1 = s1
-            row.score2 = s2
-            row.winner_id = winner_id
+            row.score1 = score1
+            row.score2 = score2
+            row.winner_id = None
+            if score1 > score2:
+                row.winner_id = row.house1_id
+            elif score2 > score1:
+                row.winner_id = row.house2_id
             row.status = 'completed'
         core.db.session.commit()
 
-        matches = _rows_to_dicts(core.FootballRound3Match.query.filter_by(event_id=event_obj_id).all())
+        matches = _rows_to_dicts(
+            core.FootballRound3Match.query.filter_by(event_id=event_obj_id)
+            .order_by(core.FootballRound3Match.match_number).all()
+        )
         standings = _football_standings(matches)
-        if len(standings) >= 3 and all(m.get('score1') is not None for m in matches):
-            _apply_house_winners(event_obj_id, standings[0]['house_id'], standings[1]['house_id'], standings[2]['house_id'])
+        if len(standings) >= 3 and all(m.get('score1') is not None and m.get('score2') is not None
+                                       for m in matches):
+            _apply_house_winners(event_obj_id, standings[0]['house_id'],
+                                 standings[1]['house_id'], standings[2]['house_id'])
             flash('Round 3 completed! Winners updated.', 'success')
         else:
             flash('Round 3 scores updated!', 'success')
         return redirect(url_for('management_football_round3', key=key, event_id=event_id))
 
     for m in matches:
-        h1 = _house_by_id(m.get('house1_id')) if m.get('house1_id') else None
-        h2 = _house_by_id(m.get('house2_id')) if m.get('house2_id') else None
-        m['house1_name'] = h1['name'] if h1 else 'N/A'
-        m['house2_name'] = h2['name'] if h2 else 'N/A'
+        house1 = _house_by_id(m.get('house1_id')) if m.get('house1_id') else None
+        house2 = _house_by_id(m.get('house2_id')) if m.get('house2_id') else None
+        m['house1_name'] = house1['name'] if house1 else 'N/A'
+        m['house2_name'] = house2['name'] if house2 else 'N/A'
 
     standings = _football_standings(matches)
 
     return render_template('management_football_round3.html',
-                         key=key,
-                         event=event,
-                         matches=matches,
-                         standings=standings)
+                           key=key,
+                           event=event,
+                           matches=matches,
+                           standings=standings)
 
 # ============= Edit event =============
 @core.app.route('/<key>/management/matches/edit/<string:event_id>/', methods=['GET', 'POST'])

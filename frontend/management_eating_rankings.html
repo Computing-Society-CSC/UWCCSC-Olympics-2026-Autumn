@@ -4,112 +4,228 @@
 <div class="container">
     <div class="page-header">
         <div>
-            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Final Rankings</h1>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Final Standings</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
-                Managers can now submit the final house ranking directly.
+                Final ranking = sum of the three challenge rounds (Rulebook p.41).
             </p>
         </div>
         <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
     </div>
 
-    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem;">
-        <p style="color: #856404; margin: 0;">
-            <strong>Note:</strong> Upload the final standings directly. Round-by-round ties do not need to be entered.
-        </p>
+    <div class="round-nav">
+        {% for r in rounds %}
+        <a href="/{{ key }}/management/eating/{{ event._id }}/round{{ r }}/" class="round-chip">Round {{ r }}</a>
+        {% endfor %}
+        <span class="round-chip active">Final Standings</span>
     </div>
 
-    <form method="POST">
-        <div class="card-panel">
-            <div class="table-wrap">
-            <table style="width: 100%; border-collapse: collapse;">
-                <thead>
-                    <tr style="border-bottom: 2px solid var(--uwc-green);">
-                        <th style="padding: 1rem 0.5rem; text-align: left;">Rank</th>
-                        <th style="padding: 1rem 0.5rem; text-align: left;">Award</th>
-                        <th style="padding: 1rem 0.5rem; text-align: left;">House</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for i in range(1, 13) %}
-                    <tr style="border-bottom: 1px solid #eee;">
-                        <td style="padding: 1rem 0.5rem; font-weight: 600;">#{{ i }}</td>
-                        <td style="padding: 1rem 0.5rem;">
-                            {% if i == 1 %}Gold medal
-                            {% elif i == 2 %}Silver medal
-                            {% elif i == 3 %}Bronze medal
-                            {% else %}Placement only{% endif %}
-                        </td>
-                        <td style="padding: 1rem 0.5rem;">
-                            <select name="rank_{{ i }}" class="house-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
-                                <option value="">Select House</option>
-                                {% for house_id in house_order %}
-                                    {% for house in houses %}
-                                        {% if house._id == house_id %}
-                                        <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
-                                            {{ house._id }} - {{ house.name }}
-                                        </option>
-                                        {% endif %}
-                                    {% endfor %}
-                                {% endfor %}
-                                {% for house in houses %}
-                                    {% if house._id not in house_order %}
-                                    <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
-                                        {{ house._id }} - {{ house.name }}
-                                    </option>
-                                    {% endif %}
-                                {% endfor %}
-                            </select>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            </div>
-
-            <div style="margin-top: 2rem;">
-                <button type="submit" style="width: 100%; background: #dc3545; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
-                    ✅ Save Final Rankings
-                </button>
-            </div>
-        </div>
-    </form>
-
-    {% if rankings %}
-    <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
-        <h3 style="margin-bottom: 1.5rem;">📋 Current Final Standings</h3>
-        <div style="display: grid; gap: 1rem;">
-            {% for row in rankings %}
-            <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.1); border-radius: 8px;">
-                <div style="width: 40px; height: 40px; background: {% if row.rank == 1 %}#FFD700{% elif row.rank == 2 %}#C0C0C0{% elif row.rank == 3 %}#CD7F32{% else %}rgba(255,255,255,0.2){% endif %}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: {% if row.rank <= 3 %}#000{% else %}#fff{% endif %};">
-                    {{ row.rank }}
-                </div>
-                <div style="flex: 1;">
-                    <div style="font-weight: 600;">{{ row.house_name }}</div>
-                    <div style="font-size: 0.9rem;">
-                        {% if row.rank == 1 %}1st place
-                        {% elif row.rank == 2 %}2nd place
-                        {% elif row.rank == 3 %}3rd place
-                        {% else %}Final placement{% endif %}
-                    </div>
-                </div>
-                <div style="font-size: 1rem; font-weight: 600;">
-                    {% if row.rank <= 3 %}Medal winner{% else %}Placed{% endif %}
-                </div>
-            </div>
-            {% endfor %}
-        </div>
+    {% if not all_rounds_complete %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem;">
+        <p style="color: #856404; margin: 0;">
+            <strong>Incomplete:</strong> enter all three rounds to let the cumulative ranking award points automatically.
+            You may still upload a manual final ranking below.
+        </p>
     </div>
     {% endif %}
 
-    <div style="margin-top: 1.5rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem;">
-        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">💡 Tips</h4>
-        <ul style="color: var(--text-light); margin-left: 1.5rem;">
-            <li>Each house should appear exactly once in the final standings.</li>
-            <li>The top 3 houses will receive the event's 1st/2nd/3rd competition points automatically.</li>
-            <li>If you update the order later, the house totals will be recalculated automatically.</li>
-        </ul>
+    {% if has_override %}
+    <div class="override-banner">
+        <p>
+            A <strong>manual final ranking</strong> is currently overriding the 3-round totals.
+        </p>
+        <form method="POST" style="margin: 0;">
+            <input type="hidden" name="action" value="clear_override">
+            <button type="submit" class="clear-btn">Use 3-round totals instead</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="card-panel" style="margin-bottom: 2rem;">
+        <h3 style="color: var(--uwc-blue); margin-bottom: 1rem;">📊 Cumulative Standings</h3>
+        {% if rankings %}
+        <div class="table-wrap standings-wrap">
+        <table class="standings-table">
+            <thead>
+                <tr>
+                    <th style="text-align: left;">Rank</th>
+                    <th style="text-align: left;">House</th>
+                    {% for r in rounds %}
+                    <th style="text-align: center;">R{{ r }}</th>
+                    {% endfor %}
+                    <th style="text-align: right;">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rankings %}
+                <tr class="{% if row.rank <= 3 %}top-row{% endif %}">
+                    <td style="font-weight: 700; white-space: nowrap;">
+                        {% if row.rank == 1 %}🥇{% elif row.rank == 2 %}🥈{% elif row.rank == 3 %}🥉{% endif %}
+                        #{{ row.rank }}
+                    </td>
+                    <td style="font-weight: 600;">{{ row.house_name }}</td>
+                    {% for r in rounds %}
+                    {% set detail = row.rounds.get(r) %}
+                    <td style="text-align: center;">
+                        {% if detail %}
+                            {{ detail.points }}{% if detail.status == 'dq' %} <span class="dq-text">DQ</span>{% endif %}
+                        {% else %}—{% endif %}
+                    </td>
+                    {% endfor %}
+                    <td style="text-align: right; font-weight: 700; color: var(--uwc-green);">{{ row.total_points }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p style="color: var(--text-light); margin: 0;">No round results yet. Start with Round 1.</p>
+        {% endif %}
+    </div>
+
+    <div class="card-panel">
+        <h3 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Manual Final Ranking (optional)</h3>
+        <p style="color: var(--text-light); margin-bottom: 1.5rem;">
+            Only use this to break a tie or apply a CORE decision. It overrides the 3-round totals and
+            determines which houses receive 1st/2nd/3rd competition points.
+        </p>
+        <form method="POST">
+            <div class="override-list">
+                {% for i in range(1, 13) %}
+                <div class="override-row">
+                    <div class="override-rank">
+                        <span class="rank-num">#{{ i }}</span>
+                        <span class="rank-award">
+                            {% if i == 1 %}Gold
+                            {% elif i == 2 %}Silver
+                            {% elif i == 3 %}Bronze
+                            {% else %}Placement{% endif %}
+                        </span>
+                    </div>
+                    <select name="rank_{{ i }}" class="house-select override-select">
+                        <option value="">Select House</option>
+                        {% for house_id in house_order %}
+                            {% for house in houses %}
+                                {% if house._id == house_id %}
+                                <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
+                                    {{ house._id }} - {{ house.name }}
+                                </option>
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
+                        {% for house in houses %}
+                            {% if house._id not in house_order %}
+                            <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
+                                {{ house._id }} - {{ house.name }}
+                            </option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="save-override">
+                ✅ Save Manual Final Ranking
+            </button>
+        </form>
     </div>
 </div>
+
+<style>
+    .round-nav {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+    }
+    .round-chip {
+        padding: 0.5rem 1.1rem;
+        border-radius: 999px;
+        text-decoration: none;
+        font-weight: 600;
+        background: #eef3f6;
+        color: var(--uwc-blue);
+        font-size: 0.95rem;
+    }
+    .round-chip.active { background: var(--uwc-green); color: #fff; }
+
+    .override-banner {
+        background: #e8f4f8;
+        border-radius: var(--border-radius-card);
+        padding: 1rem;
+        margin-bottom: 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+    .override-banner p { color: var(--uwc-blue); margin: 0; }
+    .clear-btn {
+        background: #dc3545;
+        color: #fff;
+        border: none;
+        padding: 0.6rem 1.25rem;
+        border-radius: 999px;
+        cursor: pointer;
+        font-weight: 600;
+    }
+
+    .standings-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .standings-table { width: 100%; border-collapse: collapse; }
+    .standings-table th {
+        padding: 0.7rem 0.5rem;
+        border-bottom: 2px solid var(--uwc-green);
+        white-space: nowrap;
+    }
+    .standings-table td {
+        padding: 0.7rem 0.5rem;
+        border-bottom: 1px solid #eee;
+    }
+    .standings-table tr.top-row { background: #f7fbf7; }
+    .dq-text { color: #dc3545; font-size: 0.8rem; }
+
+    .override-list { margin-bottom: 1.5rem; }
+    .override-row {
+        display: grid;
+        grid-template-columns: 110px minmax(0, 1fr);
+        gap: 0.75rem;
+        align-items: center;
+        padding: 0.65rem 0;
+        border-bottom: 1px solid #eee;
+    }
+    .override-rank { line-height: 1.2; }
+    .rank-num { display: block; font-weight: 700; color: var(--uwc-blue); }
+    .rank-award { font-size: 0.8rem; color: var(--text-light); }
+    .override-select {
+        width: 100%;
+        padding: 0.65rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        background: #fff;
+        font-size: 1rem;
+    }
+
+    .save-override {
+        width: 100%;
+        background: #dc3545;
+        color: #fff;
+        padding: 1rem;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.05rem;
+        cursor: pointer;
+    }
+
+    @media (max-width: 600px) {
+        .override-row {
+            grid-template-columns: 76px minmax(0, 1fr);
+            gap: 0.5rem;
+        }
+        .override-select { font-size: 16px; padding: 0.7rem; }
+        .standings-table th, .standings-table td { padding: 0.55rem 0.4rem; font-size: 0.9rem; }
+    }
+</style>
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {

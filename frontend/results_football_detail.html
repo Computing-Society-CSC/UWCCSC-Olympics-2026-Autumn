@@ -3,12 +3,30 @@
 
 {% block title %}Results - {{ event.name }} - UWC CSC Winter Olympics 2026{% endblock %}
 
+{% macro match_card(m) %}
+<div class="fb-match">
+    <div class="fb-team">
+        <span class="fb-name">{{ m.house1_name }}</span>
+        <strong class="fb-score">{% if locked %}TBD{% else %}{{ m.score1 if m.score1 is not none else '-' }}{% endif %}</strong>
+    </div>
+    <div class="fb-team">
+        <span class="fb-name">{{ m.house2_name }}</span>
+        <strong class="fb-score">{% if locked %}TBD{% else %}{{ m.score2 if m.score2 is not none else '-' }}{% endif %}</strong>
+    </div>
+    {% if not locked and m.penalty1 is not none %}
+    <div class="fb-pens">Penalties: {{ m.penalty1 }} – {{ m.penalty2 }}</div>
+    {% endif %}
+</div>
+{% endmacro %}
+
 {% block content %}
 <div class="container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }}</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">Football advancement overview</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                12 houses → 6 → 3 · 7v7 · 15 minutes per match
+            </p>
         </div>
         <div>
             <a href="/results/" class="btn btn-secondary">Back to Results</a>
@@ -30,7 +48,7 @@
                 <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
                 <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
                 <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
-                    W: {{ row.wins }} · Diff: {{ row.diff }}
+                    {{ row.points }} pts · W{{ row.wins }} D{{ row.draws }} L{{ row.losses }}
                 </div>
             </div>
             {% endfor %}
@@ -38,27 +56,14 @@
     </div>
     {% endif %}
 
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 1 (House Pairs)</h3>
+    <div class="card-panel" style="margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 1 (12 houses → 6 winners)</h3>
         {% if round1_matches %}
-        <div style="display: grid; gap: 1rem;">
+        <div class="fb-grid">
             {% for m in round1_matches %}
-            <div style="border: 1px solid #eee; border-radius: 12px; padding: 1rem;">
-                <div style="font-weight: 700; margin-bottom: 0.5rem;">Match {{ m.match_number }}</div>
-                <div class="score-row">
-                    <div style="min-width: 0;">
-                        <div style="font-weight: 600;">Team 1</div>
-                        <div style="color: var(--text-light);">{{ m.team1_names|join(' + ') }}</div>
-                    </div>
-                    <span class="score-value">{% if locked %}TBD{% else %}{{ m.score1 if m.score1 is not none else '-' }}{% endif %}</span>
-                </div>
-                <div class="score-row">
-                    <div style="min-width: 0;">
-                        <div style="font-weight: 600;">Team 2</div>
-                        <div style="color: var(--text-light);">{{ m.team2_names|join(' + ') }}</div>
-                    </div>
-                    <span class="score-value">{% if locked %}TBD{% else %}{{ m.score2 if m.score2 is not none else '-' }}{% endif %}</span>
-                </div>
+            <div class="fb-card">
+                <div class="fb-title">Match {{ m.match_number }}</div>
+                {{ match_card(m) }}
             </div>
             {% endfor %}
         </div>
@@ -67,20 +72,14 @@
         {% endif %}
     </div>
 
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 2 (Knockout)</h3>
+    <div class="card-panel" style="margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 2 (6 houses → 3 winners)</h3>
         {% if round2_matches %}
-        <div style="display: grid; gap: 1rem;">
+        <div class="fb-grid">
             {% for m in round2_matches %}
-            <div style="border: 1px solid #eee; border-radius: 12px; padding: 1rem;">
-                <div class="score-row">
-                    <div style="min-width: 0; font-weight: 600;">{{ m.house1_name }}</div>
-                    <span class="score-value">{% if locked %}TBD{% else %}{{ m.score1 if m.score1 is not none else '-' }}{% endif %}</span>
-                </div>
-                <div class="score-row">
-                    <div style="min-width: 0; font-weight: 600;">{{ m.house2_name }}</div>
-                    <span class="score-value">{% if locked %}TBD{% else %}{{ m.score2 if m.score2 is not none else '-' }}{% endif %}</span>
-                </div>
+            <div class="fb-card">
+                <div class="fb-title">Match {{ m.match_number }}</div>
+                {{ match_card(m) }}
             </div>
             {% endfor %}
         </div>
@@ -89,20 +88,14 @@
         {% endif %}
     </div>
 
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+    <div class="card-panel" style="margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 3 (Round Robin)</h3>
         {% if round3_matches %}
-        <div style="display: grid; gap: 1rem;">
+        <div class="fb-grid">
             {% for m in round3_matches %}
-            <div style="border: 1px solid #eee; border-radius: 12px; padding: 1rem;">
-                <div class="score-row">
-                    <div style="min-width: 0; font-weight: 600;">{{ m.house1_name }}</div>
-                    <span class="score-value">{% if locked %}TBD{% else %}{{ m.score1 if m.score1 is not none else '-' }}{% endif %}</span>
-                </div>
-                <div class="score-row">
-                    <div style="min-width: 0; font-weight: 600;">{{ m.house2_name }}</div>
-                    <span class="score-value">{% if locked %}TBD{% else %}{{ m.score2 if m.score2 is not none else '-' }}{% endif %}</span>
-                </div>
+            <div class="fb-card">
+                <div class="fb-title">Match {{ m.match_number }}</div>
+                {{ match_card(m) }}
             </div>
             {% endfor %}
         </div>
@@ -111,7 +104,7 @@
         {% endif %}
     </div>
 
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
+    <div class="card-panel">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Final Standings</h3>
         {% if standings %}
         <div class="table-scroll">
@@ -120,9 +113,12 @@
                 <tr>
                     <th style="width: 80px;">Rank</th>
                     <th>House</th>
-                    <th style="width: 120px;">Wins</th>
-                    <th style="width: 120px;">Point Diff</th>
-                    <th style="width: 120px;">Points For</th>
+                    <th style="width: 70px;">Pts</th>
+                    <th style="width: 60px;">W</th>
+                    <th style="width: 60px;">D</th>
+                    <th style="width: 60px;">L</th>
+                    <th style="width: 90px;">Diff</th>
+                    <th style="width: 90px;">GF</th>
                 </tr>
             </thead>
             <tbody>
@@ -130,7 +126,10 @@
                 <tr>
                     <td>#{{ loop.index }}</td>
                     <td>{{ row.house_name }}</td>
+                    <td style="font-weight: 700;">{{ row.points }}</td>
                     <td>{{ row.wins }}</td>
+                    <td>{{ row.draws }}</td>
+                    <td>{{ row.losses }}</td>
                     <td>{{ row.diff }}</td>
                     <td>{{ row.points_for }}</td>
                 </tr>
@@ -143,4 +142,37 @@
         {% endif %}
     </div>
 </div>
+
+<style>
+    .fb-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+        gap: 1rem;
+    }
+    .fb-card {
+        border: 1px solid #eee;
+        border-radius: 12px;
+        padding: 1rem;
+    }
+    .fb-title {
+        font-weight: 700;
+        color: var(--uwc-blue);
+        margin-bottom: 0.5rem;
+    }
+    .fb-team {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.3rem 0;
+    }
+    .fb-name { font-weight: 600; min-width: 0; }
+    .fb-score { font-variant-numeric: tabular-nums; }
+    .fb-pens {
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px dashed #eee;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+</style>
 {% endblock %}

@@ -6,7 +6,13 @@
     <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 1</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">Fastest 6 houses qualify for finals</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if is_relay %}
+                4×50m mixed relay · fastest 6 houses qualify for finals
+                {% else %}
+                Fastest 6 houses qualify for finals
+                {% endif %}
+            </p>
         </div>
         <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
     </div>

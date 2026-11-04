@@ -6,37 +6,128 @@
     <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 2</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">Winning combined teams split into houses · 3 winners advance</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                6 houses → 3 winners · 7v7 · 15 minutes · half pitch, 2m × 3m goals
+            </p>
         </div>
         <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
     </div>
 
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.5rem; color: var(--uwc-blue);">
+        <strong>Round 2 rules:</strong> each advancing house plays as its own team (no mixed-house players from this round on) ·
+        at least 3 female players on the field · when an all-girls house plays a mixed house, the all-girls house uses the
+        small goal, scores double, and has no goalkeeper · tied matches go to penalties.
+        <strong>Blank score boxes count as 0.</strong>
+    </div>
+
     {% if not matches %}
-    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
-        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Round 2 Not Ready</h4>
-        <p style="color: var(--text-light); margin: 0;">Complete Round 1 to generate Round 2 matchups.</p>
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
+        <h4 style="color: #856404; margin-bottom: 0.5rem;">Round 2 Not Ready</h4>
+        <p style="color: #856404; margin: 0;">Complete all six Round 1 matches to generate Round 2.</p>
     </div>
     {% else %}
     <form method="POST">
         <div class="card-panel">
             {% for m in matches %}
-            <div class="match-row">
-                <div style="text-align: right; font-weight: 600;">{{ m.house1_name }}</div>
-                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 if m.score1 is not none else 0 }}" min="0"
-                       {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
-                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 if m.score2 is not none else 0 }}" min="0"
-                       {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
-                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <div style="font-weight: 600;">{{ m.house2_name }}</div>
+            <div class="match-card">
+                <div class="match-title">
+                    Match {{ m.match_number }}
+                    {% if m.winner_id %}<span class="winner-tag">Winner: {{ m.house1_name if m.winner_id == m.house1_id else m.house2_name }}</span>{% endif %}
+                </div>
+                <div class="team-row">
+                    <span class="team-name">{{ m.house1_name }}</span>
+                    <input type="number" min="0" name="score1_{{ m._id }}"
+                           value="{{ m.score1 if m.score1 is not none else '' }}" placeholder="0">
+                </div>
+                <div class="team-row">
+                    <span class="team-name">{{ m.house2_name }}</span>
+                    <input type="number" min="0" name="score2_{{ m._id }}"
+                           value="{{ m.score2 if m.score2 is not none else '' }}" placeholder="0">
+                </div>
+                <div class="pen-row">
+                    <span>Penalties (only if tied)</span>
+                    <input type="number" min="0" name="pen1_{{ m._id }}"
+                           value="{{ m.penalty1 if m.penalty1 is not none else '' }}" placeholder="–">
+                    <span>:</span>
+                    <input type="number" min="0" name="pen2_{{ m._id }}"
+                           value="{{ m.penalty2 if m.penalty2 is not none else '' }}" placeholder="–">
+                </div>
+                {% if m.penalty1 is not none %}
+                <div class="saved-pens">Saved shootout: {{ m.penalty1 }} – {{ m.penalty2 }}</div>
+                {% endif %}
             </div>
             {% endfor %}
 
-            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer; margin-top: 1rem;">
                 ✅ Save Round 2 Scores
             </button>
         </div>
     </form>
     {% endif %}
 </div>
+
+<style>
+    .match-card {
+        border: 1px solid #eee;
+        border-radius: 12px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        background: #fff;
+    }
+    .match-title {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        font-weight: 700;
+        color: var(--uwc-blue);
+        margin-bottom: 0.5rem;
+    }
+    .winner-tag {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #155724;
+        background: #d4edda;
+        border-radius: 999px;
+        padding: 0.15rem 0.6rem;
+    }
+    .team-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.35rem 0;
+    }
+    .team-name { font-weight: 600; min-width: 0; }
+    .team-row input {
+        width: 72px;
+        padding: 0.5rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        text-align: center;
+        font-size: 1rem;
+    }
+    .pen-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.6rem;
+        padding-top: 0.6rem;
+        border-top: 1px dashed #eee;
+        color: var(--text-light);
+        font-size: 0.9rem;
+    }
+    .pen-row input {
+        width: 56px;
+        padding: 0.4rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        text-align: center;
+    }
+    .pen-row span:first-child { flex: 1; }
+    .saved-pens { font-size: 0.85rem; color: #155724; margin-top: 0.35rem; }
+    @media (max-width: 560px) {
+        .team-row input { width: 64px; }
+    }
+</style>
 {% endblock %}

@@ -42,7 +42,9 @@
                 {% elif event.event_type == 'eating' %}#dc3545
                 {% elif event.event_type == 'general' %}#6c757d
                 {% elif event.event_type == 'track_field' %}#0B7FCF
+                {% elif event.event_type == 'swimming' and event.swimming_type == 'relay' %}#0f5c8c
                 {% elif event.event_type == 'swimming' %}#1a7bc2
+                {% elif event.event_type == 'swimming_relay' %}#0f5c8c
                 {% elif event.event_type == 'kayaking' %}#0f6c73
                 {% elif event.event_type == 'football' %}#198754
                 {% elif event.event_type == 'chess' %}#7b1fa2
@@ -55,12 +57,15 @@
                             {% elif event.archery_darts_type == 'darts' %}🎯 Darts
                             {% else %}🎯 Archery & Darts{% endif %}
                         {% elif event.event_type == 'eating' %}🍽️ Food Eating
+                        {% elif event.event_type == 'swimming' and event.swimming_type == 'relay' %}🏊‍♂️ Swimming Relay
                         {% elif event.event_type == 'swimming' %}🏊 Swimming
+                        {% elif event.event_type == 'swimming_relay' %}🏊‍♂️ Swimming Relay
                         {% elif event.event_type == 'kayaking' %}🛶 Kayaking
                         {% elif event.event_type == 'football' %}⚽ Football
                         {% elif event.event_type == 'chess' %}♟️ Chess
                         {% elif event.event_type == 'track_field' %}
                             {% if event.track_field_type == '60m' %}🏃 60m Sprint
+                            {% elif event.track_field_type == '125m' %}🏃 125m Sprint
                             {% elif event.track_field_type == '200m' %}🏃 200m Sprint
                             {% elif event.track_field_type == '400m' %}🏃 400m Sprint
                             {% elif event.track_field_type == '800m' %}🏃 800m Sprint
@@ -117,7 +122,7 @@
                     <a href="/{{ key }}/management/matches/edit/{{ event._id }}/" style="background: var(--uwc-blue); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Edit</a>
                     
                     <!-- Winners button for all types except Archery & Darts -->
-                    {% if event.event_type not in ['archery_darts', 'general', 'track_field', 'swimming', 'kayaking', 'football', 'eating', 'chess'] %}
+                    {% if event.event_type not in ['archery_darts', 'general', 'track_field', 'swimming', 'swimming_relay', 'kayaking', 'football', 'eating', 'chess'] %}
                     <a href="/{{ key }}/management/matches/all/{{ event._id }}/win/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">🏆 Winners</a>
                     {% endif %}
                     
@@ -135,14 +140,14 @@
                     <!-- ========== TRACK & FIELD ========== -->
                     {% elif event.event_type == 'track_field' %}
                         <a href="/{{ key }}/management/track-field/{{ event._id }}/heats/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Heats</a>
-                        {% if event.track_field_type not in ['400m', '800m', 'long_jump'] %}
+                        {% if event.track_field_type not in ['800m', 'long_jump'] %}
                         <a href="/{{ key }}/management/track-field/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
                         {% elif event.track_field_type == 'long_jump' %}
                         <a href="/{{ key }}/management/track-field/{{ event._id }}/long-jump/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Long Jump</a>
                         {% endif %}
 
-                    <!-- ========== SWIMMING ========== -->
-                    {% elif event.event_type == 'swimming' %}
+                    <!-- ========== SWIMMING & RELAY ========== -->
+                    {% elif event.event_type in ['swimming', 'swimming_relay'] %}
                         <a href="/{{ key }}/management/swimming/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
                         <a href="/{{ key }}/management/swimming/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
 
@@ -158,7 +163,10 @@
 
                     <!-- ========== EATING ========== -->
                     {% elif event.event_type == 'eating' %}
-                        <a href="/{{ key }}/management/eating/{{ event._id }}/rankings/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Final Rankings</a>
+                        <a href="/{{ key }}/management/eating/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
+                        <a href="/{{ key }}/management/eating/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
+                        <a href="/{{ key }}/management/eating/{{ event._id }}/round3/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
+                        <a href="/{{ key }}/management/eating/{{ event._id }}/rankings/" style="background: var(--uwc-blue); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Standings</a>
 
                     <!-- ========== CHESS ========== -->
                     {% elif event.event_type == 'chess' %}
@@ -175,15 +183,23 @@
                 </div>
                 {% elif event.event_type == 'eating' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
-                    🍽️ Direct final ranking upload
+                    🍽️ 3 challenge rounds · 12–1 points each · cumulative final ranking
                 </div>
                 {% elif event.event_type == 'track_field' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
-                    🏃 400m/800m rank by heats only · other sprints use finals
+                    🏃 800m straight final · all other sprints use heats + finals
+                </div>
+                {% elif event.event_type == 'swimming' and event.swimming_type == 'relay' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🏊‍♂️ 4×50m mixed relay · Round 1 → Finals (Top 6 qualify)
                 </div>
                 {% elif event.event_type == 'swimming' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
                     🏊 Round 1 → Finals (Top 6 qualify)
+                </div>
+                {% elif event.event_type == 'swimming_relay' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🏊‍♂️ 4×50m mixed relay · Round 1 → Finals (Top 6 qualify)
                 </div>
                 {% elif event.event_type == 'kayaking' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
@@ -191,7 +207,7 @@
                 </div>
                 {% elif event.event_type == 'football' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
-                    ⚽ Combine teams → Split houses → Round robin
+                    ⚽ 12 → 6 → 3 · 7v7 · 15 min · penalties if tied
                 </div>
                 {% elif event.event_type == 'chess' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">

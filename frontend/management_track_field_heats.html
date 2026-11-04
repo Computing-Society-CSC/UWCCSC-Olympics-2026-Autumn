@@ -1,4 +1,4 @@
-﻿<!-- templates/management_track_field_heats.html -->
+<!-- templates/management_track_field_heats.html -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -9,10 +9,8 @@
             <p style="color: var(--text-light); margin-top: 0.5rem;">
                 {% if event.track_field_type == '800m' %}
                 Single 800m race (all houses run together, no finals)
-                {% elif event.track_field_type == '400m' %}
-                3 heats x 4 lanes, with final rankings decided by the fastest 3 times overall
                 {% else %}
-                Track & Field heats (3 heats x 4 lanes)
+                Track & Field heats (3 heats x 4 lanes) · top 6 advance to the final
                 {% endif %}
             </p>
         </div>
@@ -22,7 +20,7 @@
     <form method="POST">
         <div class="card-panel">
             <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.</div>
-            {% set short_sprint = event.track_field_type in ['60m','200m'] %}
+            {% set short_sprint = event.track_field_type in ['60m','125m','200m'] %}
             {% if event.track_field_type == '800m' %}
             <div style="margin-bottom: 1.5rem;">
                 <h3 style="margin-bottom: 0.75rem; color: var(--uwc-blue);">800m Race</h3>
@@ -112,9 +110,9 @@
         </div>
     </form>
 
-    {% if event.track_field_type in ['400m', '800m'] and rankings %}
+    {% if event.track_field_type == '800m' and rankings %}
     <div style="margin-top: 2rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
-        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Current Rankings{% if event.track_field_type == '800m' %} (Single Race, No Finals){% else %} (No Finals){% endif %}</h4>
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Current Rankings (Single Race, No Finals)</h4>
         <ol style="margin: 0; padding-left: 1.5rem;">
             {% for r in rankings %}
             <li>{{ r.house_name }} — {{ r.time_display }}</li>
@@ -123,7 +121,7 @@
     </div>
     {% endif %}
 
-    {% if event.track_field_type not in ['400m', '800m', 'long_jump'] and qualifiers %}
+    {% if event.track_field_type not in ['800m', 'long_jump'] and qualifiers %}
     <div style="margin-top: 2rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
         <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Finals Qualifiers</h4>
         <div style="margin-bottom: 0.75rem;">Heat winners:</div>

@@ -26,6 +26,23 @@ schema in `database/schema_mysql.sql`.
   - **Round 3**: Round Robin Finals (3 matches)
 - Automatic bracket generation
 
+### 1b. Sport Formats (2026 Rulebook)
+
+- **Track & Field**: 60m, 125m, 400m, 800m, 4×100m relay, long jump
+  - 60m / 125m / 400m / 4×100m use heats + finals; 800m is a single race without finals
+- **Swimming**: 50m freestyle, 50m breaststroke, and the 4×50m mixed relay
+- **Football**: 12 houses → 6 → 3 → 3-house round robin · 7v7 · 15 minutes; knockout ties go to penalties; Round 3 uses win 3 / draw 1 / loss 0
+- **Food Eating**: three challenge rounds, 12–1 points per round, cumulative final ranking
+- **Category**: Individual / Team / House is auto-selected from the sport and can still be overridden
+
+Category mapping from the 2026 rulebook events list (p.4–5 colour legend):
+
+| Category | Sports |
+| --- | --- |
+| Individual | Track and Field, Swimming, Tennis, Badminton, Long Jump, Table Tennis, Food Eating, Arm Wrestling, Darts, Kayaking |
+| Team | Track and Field Relay, Swimming Relay, Basketball, Volleyball, Football, Frisbee, Speed Chess |
+| House | Archery, Tug of War, Dodgeball |
+
 ### 2. Scoring System
 
 - Real-time score upload
