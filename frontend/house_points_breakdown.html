@@ -223,31 +223,6 @@
         margin-top: 0.15rem;
     }
 
-    .table-wrap {
-        overflow-x: auto;
-    }
-
-    .breakdown-table {
-        width: 100%;
-        border-collapse: collapse;
-    }
-
-    .breakdown-table th {
-        text-align: left;
-        padding: 0.8rem 0.75rem;
-        border-bottom: 1px solid rgba(19, 58, 85, 0.12);
-        color: var(--text-light);
-        font-size: 0.82rem;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-    }
-
-    .breakdown-table td {
-        padding: 0.9rem 0.75rem;
-        border-bottom: 1px solid rgba(19, 58, 85, 0.08);
-        vertical-align: top;
-    }
-
     .entry-title {
         color: var(--uwc-blue);
         font-weight: 600;
@@ -260,11 +235,51 @@
         margin-top: 0.18rem;
     }
 
-    .points-cell {
-        text-align: right;
-        white-space: nowrap;
-        color: var(--uwc-green);
+    .recent-result {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1rem;
+        padding: 1rem 1.1rem;
+        background: #f8f9fa;
+        border: 1px solid rgba(19, 58, 85, 0.08);
+        border-radius: 14px;
+    }
+
+    .recent-result-label {
+        margin-bottom: 0.35rem;
+        color: var(--text-light);
+        font-size: 0.72rem;
         font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    .recent-result-points {
+        min-width: 104px;
+        padding-left: 1rem;
+        border-left: 1px solid rgba(19, 58, 85, 0.1);
+        color: var(--uwc-green);
+        text-align: right;
+    }
+
+    .recent-result-points strong,
+    .recent-result-points span {
+        display: block;
+    }
+
+    .recent-result-points strong {
+        font-size: 1.5rem;
+        line-height: 1.1;
+    }
+
+    .recent-result-points span {
+        margin-top: 0.2rem;
+        color: var(--text-light);
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
     }
 
     .empty-state {
@@ -274,20 +289,138 @@
 
     @media (max-width: 760px) {
         .breakdown-container {
-            padding: 0 1rem 2rem;
+            padding: 0 0 2rem;
         }
 
         .hero-section {
-            padding: 2.2rem 1.2rem;
+            margin-bottom: 1.25rem;
+            padding: 1.75rem 1rem;
+            border-radius: 18px;
         }
 
         .hero-section h1 {
-            font-size: 2rem;
+            font-size: clamp(1.6rem, 7vw, 2rem);
+            line-height: 1.2;
+        }
+
+        .hero-section p {
+            font-size: 0.95rem;
+            line-height: 1.5;
         }
 
         .house-card {
             padding: 1rem;
         }
+
+        .house-header {
+            display: grid;
+            gap: 0.9rem;
+        }
+
+        .house-meta {
+            min-width: 0;
+            gap: 0.65rem;
+        }
+
+        .rank-pill {
+            flex: 0 0 42px;
+            width: 42px;
+            height: 42px;
+            border-radius: 13px;
+        }
+
+        .house-logo {
+            flex: 0 0 52px;
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+        }
+
+        .house-logo img {
+            width: 40px;
+            height: 40px;
+        }
+
+        .house-name {
+            font-size: 1.2rem;
+            overflow-wrap: anywhere;
+        }
+
+        .house-id {
+            font-size: 0.78rem;
+            overflow-wrap: anywhere;
+        }
+
+        .totals {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.45rem;
+        }
+
+        .total-card {
+            min-width: 0;
+            padding: 0.65rem 0.5rem;
+            border-radius: 11px;
+        }
+
+        .total-card span {
+            font-size: 0.62rem;
+            letter-spacing: 0.02em;
+        }
+
+        .total-card strong {
+            font-size: 1.05rem;
+            overflow-wrap: anywhere;
+        }
+
+        .recent-result {
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+        }
+
+        .recent-result-points {
+            padding: 0.75rem 0 0;
+            border-top: 1px solid rgba(19, 58, 85, 0.1);
+            border-left: 0;
+            text-align: left;
+        }
+
+        .empty-state {
+            font-size: 0.92rem;
+        }
+    }
+
+    @media (max-width: 380px) {
+        .house-card {
+            padding: 0.8rem;
+        }
+
+        .house-meta {
+            gap: 0.45rem;
+        }
+
+        .rank-pill {
+            flex-basis: 36px;
+            width: 36px;
+            height: 36px;
+            font-size: 0.95rem;
+        }
+
+        .house-logo {
+            flex-basis: 44px;
+            width: 44px;
+            height: 44px;
+        }
+
+        .house-logo img {
+            width: 34px;
+            height: 34px;
+        }
+
+        .total-card span {
+            font-size: 0.57rem;
+        }
+
     }
 </style>
 {% endblock %}
@@ -336,44 +469,29 @@
                 </div>
             </div>
 
-            {% if house.entries %}
-            <div class="table-wrap">
-                <table class="breakdown-table">
-                    <thead>
-                        <tr>
-                            <th>Source</th>
-                            <th>Detail</th>
-                            <th>Date / Place</th>
-                            <th style="text-align: right;">Points</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for entry in house.entries %}
-                        <tr>
-                            <td>
-                                <div class="entry-title">{{ entry.event_name }}</div>
-                                <div class="entry-meta">{{ entry.category }} · {{ entry.position }}</div>
-                            </td>
-                            <td>
-                                {% if entry.player_name %}
-                                <div>{{ entry.player_name }}</div>
-                                {% endif %}
-                                <div class="entry-muted">{{ entry.event_type|replace('_', ' ')|title }}</div>
-                            </td>
-                            <td>
-                                {% if entry.start_time %}
-                                <div>{{ entry.start_time }}</div>
-                                {% endif %}
-                                <div class="entry-muted">{{ entry.location }}</div>
-                            </td>
-                            <td class="points-cell">{{ entry.points }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            {% if house.latest_result %}
+            <div class="recent-result">
+                <div>
+                    <div class="recent-result-label">Most recent result</div>
+                    <div class="entry-title">{{ house.latest_result.event_name }}</div>
+                    {% for award in house.latest_result.awards %}
+                    <div class="entry-meta">{{ award.player_name }} · {{ award.position }}</div>
+                    {% endfor %}
+                    <div class="entry-muted">
+                        {% if house.latest_result.start_time %}
+                        {{ house.latest_result.start_time.strftime('%b %d, %Y · %H:%M') }} ·
+                        {% endif %}
+                        {{ house.latest_result.location }}
+                    </div>
+                </div>
+                <div class="recent-result-points">
+                    {% set recent_points = house.latest_result.points %}
+                    <strong>+{{ recent_points|int if recent_points == recent_points|int else recent_points }}</strong>
+                    <span>Points earned</span>
+                </div>
             </div>
             {% else %}
-            <div class="empty-state">No visible point contributions for this house yet.</div>
+            <div class="empty-state">No released event result for this house yet.</div>
             {% endif %}
         </section>
         {% endfor %}

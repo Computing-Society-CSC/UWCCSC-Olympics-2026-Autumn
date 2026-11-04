@@ -187,6 +187,7 @@ def _build_public_house_points_breakdown():
             house_rows[house_id]['points'] += points
             house_rows[house_id]['entries'].append({
                 'type': 'event',
+                'event_id': event.get('_id'),
                 'event_name': event.get('name', 'Unnamed Event'),
                 'event_type': event.get('event_type', 'general'),
                 'category': category,
@@ -217,6 +218,35 @@ def _build_public_house_points_breakdown():
             entry.get('start_time') or '',
             entry.get('event_name') or ''
         ))
+
+        event_entries = [entry for entry in row['entries'] if entry['type'] == 'event']
+        if event_entries:
+            latest_entry = max(event_entries, key=lambda entry: (
+                str(entry.get('start_time') or ''),
+                str(entry.get('event_id') or '')
+            ))
+            latest_event_entries = [
+                entry for entry in event_entries
+                if entry.get('event_id') == latest_entry.get('event_id')
+            ]
+            row['latest_result'] = {
+                'event_name': latest_entry['event_name'],
+                'event_type': latest_entry['event_type'],
+                'category': latest_entry['category'],
+                'start_time': latest_entry['start_time'],
+                'location': latest_entry['location'],
+                'points': sum(entry['points'] for entry in latest_event_entries),
+                'awards': [
+                    {
+                        'player_name': entry['player_name'],
+                        'position': entry['position']
+                    }
+                    for entry in latest_event_entries
+                ]
+            }
+        else:
+            row['latest_result'] = None
+
         row['total_points'] = row['points'] + row['participation_points']
         ranked.append(row)
 

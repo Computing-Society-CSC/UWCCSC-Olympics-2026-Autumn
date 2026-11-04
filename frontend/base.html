@@ -44,10 +44,11 @@
         body {
             font-family: 'Zalando Sans Expanded', sans-serif;
             font-weight: 400;
-            background: radial-gradient(1200px 800px at 10% -10%, rgba(124, 196, 191, 0.2), transparent 60%),
-                        radial-gradient(900px 700px at 90% 0%, rgba(181, 160, 206, 0.2), transparent 55%),
-                        radial-gradient(900px 700px at 8% 72%, rgba(253, 78, 122, 0.055), transparent 58%),
-                        radial-gradient(900px 700px at 92% 68%, rgba(165, 107, 236, 0.075), transparent 58%),
+            background: 
+                        radial-gradient(1100px 760px at 100% 0%, rgba(255, 64, 112, 0.54), transparent 62%),
+                        radial-gradient(900px 700px at 8% 72%, rgba(130, 152, 220, 0.34), transparent 60%),
+                        radial-gradient(900px 700px at 92% 72%, rgba(168, 85, 247, 0.4), transparent 60%),
+                        radial-gradient(900px 700px at 100% 48%, rgba(66, 87, 143, 0.18), transparent 60%),
                         var(--background-light);
             color: var(--text-dark);
             line-height: 1.7;
@@ -67,21 +68,25 @@
 
         /* Navigation bar */
         .nav {
-            background: linear-gradient(120deg, var(--uwc-green) 0%, var(--uwc-blue) 100%);
+            background: rgba(255, 255, 255, 0.78);
+            -webkit-backdrop-filter: blur(14px);
+            backdrop-filter: blur(18px);
             position: sticky;
             top: 0;
             z-index: 100;
-            box-shadow: 0 8px 24px rgba(50, 109, 107, 0.24);
-            border-bottom: 1px solid rgba(255,255,255,0.12);
+            isolation: isolate;
+            box-shadow: 0 6px 24px rgba(41, 51, 70, 0.1);
+            border-bottom: 1px solid rgba(41, 51, 70, 0.08);
         }
 
         .nav-container {
             max-width: 1280px;
             margin: 0 auto;
-            padding: 1rem 2rem;
+            padding: 0.25rem 1.5rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            position: relative;
         }
 
         .logo {
@@ -89,13 +94,13 @@
             align-items: center;
             gap: 1rem;
             text-decoration: none;
-            color: white;
+            color: #263746;
             font-weight: 600;
-            font-size: 1.3rem;
+            font-size: 1.4rem;
         }
 
         .logo img {
-            height: 80px;
+            height: 88px;
             width: auto;
             border-radius: 6px;
         }
@@ -125,7 +130,7 @@
             position: absolute;
             top: 50%;
             left: 0;
-            background: white;
+            background: #263746;
             border-radius: 2px;
             transition: all 0.3s;
             transform-origin: center;
@@ -159,7 +164,7 @@
 
         .nav-links a {
             text-decoration: none;
-            color: white;
+            color: #263746;
             font-weight: 500;
             font-size: 1rem;
             padding: 0.5rem 0;
@@ -170,7 +175,7 @@
 
         .nav-links a:hover,
         .nav-links a:focus {
-            opacity: 0.9;
+            opacity: 2;
             outline: none;
         }
 
@@ -181,7 +186,7 @@
             bottom: -4px;
             width: 100%;
             height: 2px;
-            background: rgba(255,255,255,0.85);
+            background: currentColor;
             transform: scaleX(0);
             transform-origin: left;
             transition: transform 0.2s ease;
@@ -199,14 +204,14 @@
 
         /* Management-only link styles */
         .management-link {
-            background: rgba(255,255,255,0.2);
+            background: rgba(38, 55, 70, 0.08);
             padding: 0.5rem 1rem !important;
             border-radius: 30px;
             border-bottom: none !important;
         }
 
         .management-link:hover {
-            background: rgba(255,255,255,0.3);
+            background: rgba(38, 55, 70, 0.14);
         }
 
         .management-link::after {
@@ -634,7 +639,7 @@
             }
 
             .nav-container {
-                position: relative;
+                z-index: 2;
             }
 
             .nav-links {
@@ -642,17 +647,23 @@
                 top: 100%;
                 left: 0;
                 right: 0;
-                background-color: var(--uwc-green);
+                max-height: calc(100vh - 96px);
+                overflow-y: auto;
+                background: rgba(248, 250, 253, 0.82);
+                -webkit-backdrop-filter: blur(28px) saturate(145%);
+                backdrop-filter: blur(28px) saturate(145%);
                 flex-direction: column;
                 gap: 0;
-                padding: 1rem 2rem;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-                transform: translateY(-100%);
+                padding: 0.25rem 1.5rem 0.75rem;
+                box-shadow: 0 10px 24px rgba(66, 87, 143, 0.2);
+                transform: translateY(-0.5rem);
                 opacity: 0;
                 visibility: hidden;
-                transition: all 0.3s ease;
-                border-top: 1px solid rgba(255,255,255,0.1);
-                z-index: 100;
+                transition: transform 0.3s ease, opacity 0.3s ease, visibility 0.3s ease;
+                border: 1px solid rgba(66, 87, 143, 0.16);
+                border-top: 0;
+                border-radius: 0 0 16px 16px;
+                z-index: 1;
             }
 
             .nav-links.active {
@@ -662,8 +673,8 @@
             }
 
             .nav-links a {
-                padding: 1rem 0;
-                border-bottom: 1px solid rgba(255,255,255,0.1);
+                padding: 0.8rem 0;
+                border-bottom: 1px solid rgba(41, 51, 70, 0.1);
                 width: 100%;
                 text-align: center;
             }
@@ -932,16 +943,16 @@
 
         @media (max-width: 480px) {
             .nav-container {
-                padding: 0.65rem 0.9rem;
+                padding: 0.2rem 0.9rem;
             }
 
             .logo {
-                font-size: 1.05rem;
+                font-size: 1rem;
                 gap: 0.6rem;
             }
 
             .logo img {
-                height: 36px;
+                height: 48px;
             }
 
             .main-content {
