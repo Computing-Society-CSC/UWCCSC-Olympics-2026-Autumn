@@ -13,6 +13,67 @@
         padding: 0;
     }
 
+    html.home-loading,
+    html.home-loading body {
+        overflow: hidden;
+    }
+
+    html.home-loading .main-content {
+        z-index: 1000;
+    }
+
+    .home-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: #f8f5ed;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.65s ease, visibility 0s linear 0.65s;
+    }
+
+    html.home-loading .home-loader {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transition: none;
+    }
+
+    .home-loader.is-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .home-loader-animation {
+        display: block;
+        width: min(96vw, 1120px);
+        max-height: 88vh;
+        object-fit: contain;
+        transition: transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+        transform: scale(1);
+    }
+
+    .home-loader.is-hidden .home-loader-animation {
+        transform: scale(1.18);
+    }
+
+    .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
     .welcome-section {
         position: relative;
         padding: 3.5rem 2.5rem;
@@ -41,6 +102,9 @@
     .welcome-content {
         position: relative;
         z-index: 2;
+    }
+
+    .welcome-details {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -77,6 +141,56 @@
         font-weight: 500;
     }
 
+    .olympics-countdown {
+        width: 100%;
+        margin: 0 0 2rem;
+        padding: 0.9rem 1rem;
+        background: rgba(19, 58, 85, 0.055);
+        border: 1px solid rgba(19, 58, 85, 0.08);
+        border-radius: var(--border-radius-card);
+        color: #263746;
+    }
+
+    .countdown-clock {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(0.35rem, 2vw, 1rem);
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(1.7rem, 4vw, 2.5rem);
+        font-weight: 300;
+        line-height: 1.1;
+    }
+
+    .countdown-heading {
+        margin-bottom: 0.4rem;
+        color: #263746;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .countdown-unit {
+        display: grid;
+        justify-items: center;
+        gap: 0.2rem;
+    }
+
+    .countdown-separator {
+        align-self: start;
+        padding-top: 0.02em;
+        color: rgba(38, 55, 70, 0.55);
+        font-weight: 300;
+    }
+
+    .countdown-label {
+        font-size: 0.65rem;
+        font-weight: 300;
+        letter-spacing: 0.08em;
+        line-height: 1;
+        text-transform: lowercase;
+    }
+
     .welcome-logo {
         height: 170px;
         width: auto;
@@ -96,45 +210,121 @@
     .podium {
         display: grid;
         grid-template-columns: 1fr 1.2fr 1fr;
+        grid-template-areas: "second first third";
         gap: 1.5rem;
         margin-bottom: 3rem;
         align-items: flex-end;
     }
 
     .podium-item {
+        min-width: 0;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+    }
+
+    .podium-item::before {
+        content: "";
+        position: absolute;
+        top: 64px;
+        left: 10%;
+        right: 10%;
+        height: 72px;
+        background: radial-gradient(
+            ellipse,
+            color-mix(in srgb, var(--podium-medal) 24%, transparent),
+            transparent 72%
+        );
+        filter: blur(16px);
+        pointer-events: none;
+    }
+
+    .podium-card {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
         background: white;
         border-radius: var(--border-radius-card);
-        padding: 2rem 1.5rem;
+        padding: 1.25rem 1rem;
         text-align: center;
         box-shadow: var(--shadow-subtle);
         transition: all 0.3s;
-        border-top: 4px solid transparent;
         position: relative;
         overflow: hidden;
     }
 
-    
+    .podium-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(
+            90deg,
+            transparent,
+            color-mix(in srgb, var(--podium-medal) 68%, white),
+            var(--podium-medal),
+            color-mix(in srgb, var(--podium-medal) 68%, white),
+            transparent
+        );
+        box-shadow: 0 0 14px color-mix(in srgb, var(--podium-medal) 60%, transparent);
+    }
 
     .podium-mark {
-        width: 100%;
-        min-height: 112px;
-        margin: 0 auto 1.5rem;
+        width: 120px;
+        height: 100px;
+        margin: 0 auto 0.75rem;
+        position: relative;
         display: grid;
         place-items: center;
     }
 
+    .podium-mark::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: radial-gradient(
+            circle,
+            color-mix(in srgb, var(--podium-color, #133a55) 42%, transparent),
+            color-mix(in srgb, var(--podium-color, #133a55) 18%, transparent) 48%,
+            transparent 76%
+        );
+        filter: blur(12px);
+        transform: scale(1.2);
+    }
+
+    .podium-mark.ikhaya::before {
+        background: conic-gradient(
+            #e53935,
+            #fb8c00,
+            #fdd835,
+            #43a047,
+            #1e88e5,
+            #8e24aa,
+            #e53935
+        );
+        filter: blur(12px);
+        opacity: 0.5;
+    }
+
     .podium-mark img {
-        width: 78px;
-        height: 78px;
+        width: 100%;
+        height: 100%;
         object-fit: contain;
-        filter: drop-shadow(0 8px 16px rgba(19, 58, 85, 0.12));
-        align-self: center;
+        position: relative;
+        z-index: 1;
     }
 
     .podium-fallback {
-        width: 78px;
-        height: 78px;
-        border-radius: 22px;
+        width: 100%;
+        height: 100%;
+        border-radius: 16px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -142,26 +332,43 @@
         font-size: 1.9rem;
         font-weight: 700;
         background: linear-gradient(145deg, var(--podium-color, #133a55), color-mix(in srgb, var(--podium-color, #133a55) 70%, #0f2236));
+        position: relative;
+        z-index: 1;
     }
 
 
     .podium-item.rank-1 {
-        border-top-color: var(--accent-gold);
-        padding: 2.5rem 1.5rem;
+        grid-area: first;
+        --podium-medal: var(--accent-gold);
     }
 
     .podium-item.rank-2 {
-        border-top-color: #c0c6d0;
+        grid-area: second;
+        --podium-medal: #c0c6d0;
     }
 
     .podium-item.rank-3 {
-        border-top-color: #c78b5b;
+        grid-area: third;
+        --podium-medal: #c78b5b;
+    }
+
+    .podium-item.rank-1 .podium-card {
+        min-height: 230px;
+    }
+
+    .podium-item.rank-2 .podium-card {
+        min-height: 200px;
+    }
+
+    .podium-item.rank-3 .podium-card {
+        min-height: 170px;
     }
 
     .podium-rank {
         font-size: 0.9rem;
         color: var(--text-light);
-        margin-bottom: 1rem;
+        font-weight: 700;
+        margin-top: 0.25rem;
     }
 
     .podium-name {
@@ -175,16 +382,55 @@
         font-size: 2.5rem;
         font-weight: 700;
         color: var(--uwc-green);
-        margin-bottom: 0.5rem;
+        margin-bottom: 0;
     }
 
-    .podium-label {
-        font-size: 0.9rem;
+    .remaining-standings {
+        display: grid;
+        gap: 0.65rem;
+        margin: -1.5rem 0 3rem;
+    }
+
+    .standing-row {
+        display: grid;
+        grid-template-columns: 2.5rem 5rem minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.75rem 1rem;
+        background: white;
+        border-radius: 12px;
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .standing-rank {
         color: var(--text-light);
-        background: var(--background-light);
-        padding: 0.25rem 1rem;
-        border-radius: 30px;
-        display: inline-block;
+        font-size: 1rem;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    .standing-flag {
+        width: 5rem;
+        aspect-ratio: 3 / 2;
+        object-fit: cover;
+        border-radius: 6px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    .standing-name {
+        min-width: 0;
+        color: var(--uwc-blue);
+        font-size: 1.2rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .standing-points {
+        color: var(--uwc-green);
+        font-size: 1.1rem;
+        font-family: inherit;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
     }
 
     .podium-accent {
@@ -351,12 +597,8 @@
             gap: 1rem;
         }
 
-        .podium-item {
-            padding: 1.5rem 1rem;
-        }
-
-        .podium-item.rank-1 {
-            padding: 1.75rem 1rem;
+        .podium-card {
+            padding: 1.25rem 0.75rem;
         }
 
         .podium-name {
@@ -367,30 +609,22 @@
             font-size: 2rem;
         }
 
-        .podium-mark {
-            width: 88px;
-            height: 88px;
-        }
-
-        .podium-mark img,
-        .podium-fallback {
-            width: 62px;
-            height: 62px;
-        }
-
         .nav-cards {
             gap: 1rem;
         }
     }
 
     @media (max-width: 768px) {
-        /* .main-content already provides horizontal padding. */
-        .container {
+        .main-content .container {
             padding-left: 0;
             padding-right: 0;
         }
 
         .welcome-content {
+            text-align: center;
+        }
+
+        .welcome-details {
             flex-direction: column;
             text-align: center;
             gap: 1rem;
@@ -407,8 +641,33 @@
         }
 
         .podium {
-            grid-template-columns: 1fr;
-            gap: 1rem;
+            grid-template-columns: 1fr 1.2fr 1fr;
+            gap: 0.6rem;
+        }
+
+        .podium-card {
+            padding: 1rem 0.15rem;
+        }
+
+        .podium-rank {
+            font-size: 0.8rem;
+            line-height: 1.25;
+        }
+
+        .podium-name {
+            font-size: 1.1rem;
+            line-height: 1.2;
+            overflow-wrap: anywhere;
+        }
+
+        .podium-points {
+            font-size: 1.6rem;
+            line-height: 1.15;
+        }
+
+        .podium-mark {
+            width: 84px;
+            height: 70px;
         }
 
         .nav-cards {
@@ -416,16 +675,6 @@
             max-width: 400px;
             margin-left: auto;
             margin-right: auto;
-        }
-
-        .podium-mark {
-            min-height: 92px;
-        }
-
-        .podium-mark img,
-        .podium-fallback {
-            width: 64px;
-            height: 64px;
         }
 
         .schedule-grid {
@@ -437,24 +686,73 @@
             align-items: flex-start;
         }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+        .home-loader {
+            transition: none;
+        }
+
+        .home-loader-animation,
+        .home-loader.is-hidden .home-loader-animation {
+            transition: none;
+            transform: none;
+        }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
+<div class="home-loader" id="home-loader" role="status" aria-live="polite" aria-label="Loading the UWC CSC Winter Olympics home page">
+    <img
+        class="home-loader-animation"
+        src="{{ url_for('static', filename='motion/winter-olympics-2026-animated.svg') }}"
+        alt=""
+        aria-hidden="true"
+    >
+    <span class="visually-hidden">Loading the UWC CSC Winter Olympics home page</span>
+</div>
+<script>
+    if (!sessionStorage.getItem('uwccsc-home-loader-shown')) {
+        sessionStorage.setItem('uwccsc-home-loader-shown', 'true');
+        document.documentElement.classList.add('home-loading');
+    }
+</script>
+
 <div class="container">
-    <!-- Welcome area with UWC_LOGO.png on the right -->
-    <div class="welcome-section fade-up">
+    <div class="olympics-countdown" id="olympics-countdown" role="timer" aria-label="Time remaining until the CSC Olympics begin">
+        <div class="countdown-heading">Countdown to the CSC Olympics</div>
+        <div class="countdown-clock" aria-hidden="true">
+            <div class="countdown-unit">
+                <span id="countdown-days">00</span>
+                <span class="countdown-label">days</span>
+            </div>
+            <span class="countdown-separator">:</span>
+            <div class="countdown-unit">
+                <span id="countdown-hours">00</span>
+                <span class="countdown-label">hours</span>
+            </div>
+            <span class="countdown-separator">:</span>
+            <div class="countdown-unit">
+                <span id="countdown-minutes">00</span>
+                <span class="countdown-label">minutes</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="welcome-section">
         <div class="welcome-overlay"></div>
         <div class="welcome-content">
-            <!-- Text content on the left -->
-            <div class="welcome-text">
-                <h1>United by competition,<br>inspired by each other</h1>
-                <div class="welcome-subhead">{{ event_date_range }} · UWC Changshu China</div>
-                <div class="welcome-badge">12 houses · 100+ athletes</div>
-            </div>
+            <div class="welcome-details">
+                <!-- Text content on the left -->
+                <div class="welcome-text">
+                    <h1>United by competition,<br>inspired by each other</h1>
+                    <div class="welcome-subhead">{{ event_date_range }} · UWC Changshu China</div>
+                    <div class="welcome-badge">12 houses · 100+ athletes</div>
+                </div>
 
-            <!-- UWC logo on the right, using UWC_LOGO.png -->
-            <img src="{{ url_for('static', filename='UWC_LOGO.png') }}" alt="UWC Changshu China Logo" class="welcome-logo" onerror="this.style.display='none'">
+                <!-- UWC logo on the right, using UWC_LOGO.png -->
+                <img src="{{ url_for('static', filename='UWC_LOGO.png') }}" alt="UWC Changshu China Logo" class="welcome-logo" onerror="this.style.display='none'">
+            </div>
         </div>
     </div>
 
@@ -465,30 +763,49 @@
     <!-- Top-three house display -->
 
     <!-- Top three houses -->
-    <div class="section-title">🏆 House Standings · Podium</div>
+    <div class="section-title">House Standings</div>
     <div class="podium fade-up">
         {% for house in top_3_houses %}
         <div class="podium-item rank-{{ loop.index }}" style="--podium-color: {{ house.color }};">
-            <div class="podium-mark">
+            <div class="podium-mark{% if house.name == 'Ikhaya' %} ikhaya{% endif %}">
                 {% if house.logo_file %}
-                <img src="{{ url_for('static', filename='house_logos/' ~ house.logo_file) }}" alt="{{ house.name }} logo">
+                <img src="{{ url_for('static', filename='house_logos/house-flags-3x2/' ~ house.logo_file) }}" alt="{{ house.name }} logo">
                 {% else %}
                 <div class="podium-fallback">{{ house.name[:1] }}</div>
                 {% endif %}
             </div>
-            <div class="podium-rank">
-                {% if loop.index == 1 %}🥇 1st place
-                {% elif loop.index == 2 %}🥈 2nd place
-                {% else %}🥉 3rd place
-                {% endif %}
+            <div class="podium-card">
+                <div class="podium-name">{{ house.name }}</div>
+                {% set hp = house.points %}
+                <div class="podium-points">{{ hp|int if hp == hp|int else hp }}</div>
+                <div class="podium-rank">
+                    {% if loop.index == 1 %}1st place
+                    {% elif loop.index == 2 %}2nd place
+                    {% else %}3rd place
+                    {% endif %}
+                </div>
             </div>
-            <div class="podium-name">{{ house.name }}</div>
-            {% set hp = house.points %}
-            <div class="podium-points">{{ hp|int if hp == hp|int else hp }}</div>
-            <div class="podium-label">Total Points</div>
         </div>
         {% endfor %}
     </div>
+
+    {% if remaining_houses %}
+    <div class="remaining-standings" aria-label="Other house standings">
+        {% for house in remaining_houses %}
+        <div class="standing-row">
+            <div class="standing-rank">{{ house.rank }}</div>
+            {% if house.logo_file %}
+            <img class="standing-flag" src="{{ url_for('static', filename='house_logos/house-flags-3x2/' ~ house.logo_file) }}" alt="{{ house.name }} flag">
+            {% else %}
+            <div class="standing-flag" role="img" aria-label="{{ house.name }} flag unavailable"></div>
+            {% endif %}
+            <div class="standing-name">{{ house.name }}</div>
+            {% set hp = house.points %}
+            <div class="standing-points">{{ hp|int if hp == hp|int else hp }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
 
     <!-- Today's events -->
     <div class="today-schedule fade-up">
@@ -514,4 +831,78 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block js_script %}
+<script>
+    (function() {
+        var countdownDays = document.getElementById('countdown-days');
+        var countdownHours = document.getElementById('countdown-hours');
+        var countdownMinutes = document.getElementById('countdown-minutes');
+        var countdownBanner = document.getElementById('olympics-countdown');
+        var olympicsStart = new Date('2026-11-09T15:00:00+08:00').getTime();
+
+        function updateCountdown() {
+            var millisecondsRemaining = olympicsStart - Date.now();
+            if (millisecondsRemaining <= 0) {
+                countdownBanner.remove();
+                return false;
+            }
+
+            var remainingMinutes = Math.ceil(millisecondsRemaining / 60000);
+            var days = Math.floor(remainingMinutes / 1440);
+            var hours = Math.floor((remainingMinutes % 1440) / 60);
+            var minutes = remainingMinutes % 60;
+
+            countdownDays.textContent = String(days).padStart(2, '0');
+            countdownHours.textContent = String(hours).padStart(2, '0');
+            countdownMinutes.textContent = String(minutes).padStart(2, '0');
+            return true;
+        }
+
+        if (updateCountdown()) {
+            window.setInterval(updateCountdown, 1000);
+        }
+
+        var loader = document.getElementById('home-loader');
+        if (!document.documentElement.classList.contains('home-loading')) {
+            loader.remove();
+            return;
+        }
+
+        var loadingStartedAt = performance.now();
+        var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var minimumDisplayTime = reducedMotion ? 0 : 2200;
+        var exitAnimationTime = reducedMotion ? 0 : 700;
+        var loaderHidden = false;
+
+        function hideLoader() {
+            if (!loader || loaderHidden) {
+                return;
+            }
+
+            loaderHidden = true;
+            var elapsed = performance.now() - loadingStartedAt;
+            var remaining = Math.max(0, minimumDisplayTime - elapsed);
+
+            window.setTimeout(function() {
+                loader.classList.add('is-hidden');
+                document.documentElement.classList.remove('home-loading');
+                loader.setAttribute('aria-hidden', 'true');
+                window.setTimeout(function() {
+                    loader.remove();
+                }, exitAnimationTime);
+            }, remaining);
+        }
+
+        if (document.readyState === 'complete') {
+            hideLoader();
+        } else {
+            window.addEventListener('load', hideLoader, { once: true });
+        }
+
+        // Never leave the page covered if an external asset stalls.
+        window.setTimeout(hideLoader, 7000);
+    })();
+</script>
 {% endblock %}

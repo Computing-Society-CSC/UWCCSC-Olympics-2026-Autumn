@@ -548,7 +548,7 @@
 
                         <div class="logo-stage">
                             {% if house.logo_file %}
-                            <img src="{{ url_for('static', filename='house_logos/' ~ house.logo_file) }}" alt="{{ house.name }} logo">
+                            <img src="{{ url_for('static', filename='house_logos/house-flags-3x2/' ~ house.logo_file) }}" alt="{{ house.name }} logo">
                             {% else %}
                             <div class="logo-fallback" aria-hidden="true">{{ house.name[:1] }}</div>
                             <span class="sr-only">{{ house.name }} logo unavailable</span>
