@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="UWC Changshu China Computing Society Winter Olympics 2026 - United by competition, inspired by each other">
-    <meta name="theme-color" content="#1a4b6d">
+    <meta name="theme-color" content="#42578f">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Zalando+Sans+Expanded:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
@@ -23,25 +23,31 @@
         }
 
         :root {
-            --uwc-blue: #133a55;
-            --uwc-green: #1f7a5b;
-            --text-dark: #333333;
-            --text-light: #666666;
-            --background-light: #f3f5f7;
+            --palette-teal: #7cc4bf;
+            --palette-lavender: #b5a0ce;
+            --palette-periwinkle: #8298dc;
+            --palette-pink: #ef5f83;
+            --uwc-blue: #42578f;
+            --uwc-green: #326d6b;
+            --text-dark: #293346;
+            --text-light: #626d80;
+            --background-light: #f7f5fa;
             --card-white: #ffffff;
-            --shadow-subtle: 0 5px 20px rgba(0, 0, 0, 0.08);
-            --shadow-hover: 0 10px 30px rgba(0, 0, 0, 0.12);
+            --shadow-subtle: 0 5px 20px rgba(66, 87, 143, 0.09);
+            --shadow-hover: 0 10px 30px rgba(66, 87, 143, 0.15);
             --border-radius-card: 16px;
             --accent-gold: #f3b41b;
-            --accent-coral: #ff6b4a;
-            --accent-ice: #5bbad5;
+            --accent-coral: #cc416a;
+            --accent-ice: var(--palette-teal);
         }
 
         body {
             font-family: 'Zalando Sans Expanded', sans-serif;
             font-weight: 400;
-            background: radial-gradient(1200px 800px at 10% -10%, rgba(91, 186, 213, 0.15), transparent 60%),
-                        radial-gradient(900px 700px at 90% 0%, rgba(243, 180, 27, 0.18), transparent 55%),
+            background: radial-gradient(1200px 800px at 10% -10%, rgba(124, 196, 191, 0.2), transparent 60%),
+                        radial-gradient(900px 700px at 90% 0%, rgba(181, 160, 206, 0.2), transparent 55%),
+                        radial-gradient(900px 700px at 8% 72%, rgba(253, 78, 122, 0.055), transparent 58%),
+                        radial-gradient(900px 700px at 92% 68%, rgba(165, 107, 236, 0.075), transparent 58%),
                         var(--background-light);
             color: var(--text-dark);
             line-height: 1.7;
@@ -61,11 +67,11 @@
 
         /* Navigation bar */
         .nav {
-            background: linear-gradient(120deg, #1f7a5b 0%, #1a4b6d 100%);
+            background: linear-gradient(120deg, var(--uwc-green) 0%, var(--uwc-blue) 100%);
             position: sticky;
             top: 0;
             z-index: 100;
-            box-shadow: 0 8px 24px rgba(19, 58, 85, 0.25);
+            box-shadow: 0 8px 24px rgba(50, 109, 107, 0.24);
             border-bottom: 1px solid rgba(255,255,255,0.12);
         }
 
@@ -103,9 +109,10 @@
         .hamburger {
             display: none;
             flex-direction: column;
-            justify-content: space-around;
+            justify-content: center;
             width: 30px;
             height: 30px;
+            position: relative;
             background: none;
             border: none;
             cursor: pointer;
@@ -115,22 +122,33 @@
         .hamburger-line {
             width: 30px;
             height: 3px;
+            position: absolute;
+            top: 50%;
+            left: 0;
             background: white;
             border-radius: 2px;
             transition: all 0.3s;
             transform-origin: center;
         }
 
-        .hamburger.active .hamburger-line:nth-child(1) {
-            transform: rotate(45deg) translate(7px, 7px);
+        .hamburger-line:nth-child(1) {
+            transform: translateY(calc(-50% - 5px));
         }
 
-        .hamburger.active .hamburger-line:nth-child(2) {
-            opacity: 0;
+        .hamburger-line:nth-child(2) {
+            display: none;
+        }
+
+        .hamburger-line:nth-child(3) {
+            transform: translateY(calc(-50% + 5px));
+        }
+
+        .hamburger.active .hamburger-line:nth-child(1) {
+            transform: translateY(-50%) rotate(45deg);
         }
 
         .hamburger.active .hamburger-line:nth-child(3) {
-            transform: rotate(-45deg) translate(7px, -7px);
+            transform: translateY(-50%) rotate(-45deg);
         }
 
         .nav-links {
@@ -969,7 +987,7 @@
             </button>
             <div class="nav-links">
                 <a href="/" class="{% if request.path == '/' %}active{% endif %}">Home</a>
-                <a href="/houses_status/" class="{% if request.path == '/houses_status/' %}active{% endif %}">House Rankings</a>
+                <a href="/breakdown/" class="{% if request.path in ['/breakdown/', '/house-points-breakdown/'] %}active{% endif %}">Breakdown</a>
                 <a href="/timetable/" class="{% if request.path == '/timetable/' %}active{% endif %}">Schedule</a>
                 <a href="/results/" class="{% if request.path.startswith('/results') %}active{% endif %}">Results</a>
                 <a href="/about/" class="{% if request.path == '/about/' %}active{% endif %}">About</a>
@@ -1016,7 +1034,7 @@
                 <h3>Quick Links</h3>
                 <div class="footer-links">
                     <a href="/">Home</a>
-                    <a href="/houses_status/">House Rankings</a>
+                    <a href="/breakdown/">Breakdown</a>
                     <a href="/timetable/">Schedule</a>
                     <a href="/results/">Results</a>
                     <a href="/about/">About</a>

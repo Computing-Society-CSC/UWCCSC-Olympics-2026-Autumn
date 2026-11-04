@@ -43,11 +43,11 @@ schema in `database/schema_mysql.sql`.
 - **Total Points** = Competition Points + Participation Points
 - **Anti-tampering**: Points automatically deducted when matches are deleted
 
-### 4. House Rankings
+### 4. House Points Breakdown
 
-- Real-time ranking updates
-- Visual progress bars
-- Detailed points breakdown display
+- View each house's competition and participation points
+- See which event results contribute to each house's total
+- Access the breakdown from the home page and site navigation
 - Final-day results hiding mechanism
 
 ### 5. Time Control (**3rd Generation Improvement**)

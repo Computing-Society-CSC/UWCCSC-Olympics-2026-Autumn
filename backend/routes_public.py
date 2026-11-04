@@ -362,32 +362,7 @@ def timetable():
     )
 
 
-@core.app.route('/houses_status/')
-def houses_status():
-    ranked_rows, context = _build_public_house_points_breakdown()
-    house_rankings = []
-    color_map = {}
-    for idx, row in enumerate(ranked_rows, start=1):
-        house_rankings.append({
-            'rank': idx,
-            'name': row['name'],
-            'house_id': row['house_id'],
-            'points': row['points'],
-            'participation_points': row['participation_points'],
-            'total_points': row['total_points'],
-            'logo_file': row.get('logo_file')
-        })
-        color_map[row['name']] = row['color']
-
-    return render_template('houses_status.html',
-                         house_rankings=house_rankings,
-                         color_map=color_map,
-                         flash_message=context['flash_message'],
-                         show_participation=context['show_participation'],
-                         is_final_day=context['is_final_day'],
-                         final_day_released=context['final_day_released'])
-
-
+@core.app.route('/breakdown/')
 @core.app.route('/house-points-breakdown/')
 def house_points_breakdown():
     houses, context = _build_public_house_points_breakdown()

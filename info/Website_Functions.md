@@ -6,8 +6,9 @@
   - Match name, description, start/end times
   - Tournament bracket visualization with rounds
   - Rankings (1st, 2nd, 3rd place winners)
-- **House Rankings**: Real-time display of house standings with points and colors
-  - **Note**: The Olympics lasts for three days. To create suspense and surprise, house rankings will only be displayed publicly during the first two days. On the third day, rankings will be hidden until the final announcement.
+- **House Points Breakdown**: Displays house totals and the event results contributing to each total
+  - Accessible from the home page and the public navigation
+  - **Note**: The Olympics lasts for three days. To create suspense and surprise, house points will only be displayed publicly during the first two days. On the third day, points will be hidden until the final announcement.
 - **Timetable**: Organized schedule of matches grouped by date
 - **About Page**: General information about the Olympics
 
