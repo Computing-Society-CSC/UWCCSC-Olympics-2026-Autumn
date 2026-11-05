@@ -35,7 +35,7 @@
 - Create `homepage.html` with match listings and status indicators
 - Design `match_view.html` for detailed match information
 - Implement `houses_status.html` with real-time rankings display
-  - **Note**: Implement logic to hide rankings on Day 3 (surprise element)
+  - **Note**: Implement logic to hide Day 6 results/rankings until the release time (surprise element)
 - Create `timetable.html` with organized schedule by date. **Wait until the timetable is available.**
 - Design `about.html` with Olympics information
 - Implement responsive design for all public pages
@@ -44,7 +44,7 @@
 - Create routes for public pages in `routes.py`:
   - `/` - Homepage
   - `/match/<int:match_id>` - Match details
-  - `/houses` - House rankings (with Day 3 hiding logic). **To preserve the surprise, show the public only the first two days' rankings; see `Website_Functions.md`.**
+  - `/houses` - House rankings (with Day 6 hiding logic). **To preserve the surprise, show the public only the first five days' rankings; see `Website_Functions.md`.**
   - `/timetable` - Schedule
   - `/about` - About page
 - Implement database queries for match listings
@@ -139,10 +139,10 @@
 
 ## Key Technical Requirements
 
-### 1. Day 3 Ranking Hiding Logic
-- Implement date-based logic to check if current day is Day 3
-- If Day 3, display "Rankings hidden until final announcement" message
-- Management view still shows actual rankings. **On Day 3, clearly separate the public ranking from the real ranking visible to managers.**
+### 1. Day 6 Ranking Hiding Logic
+- Implement date-based logic to check if the current day is Day 6
+- Until the release time, hide Day 6 event results and show "Results hidden until final announcement"
+- Management view still shows actual rankings. **Clearly separate the public ranking from the real ranking visible to managers.**
 - Use server-side date checking to prevent client-side manipulation
 
 ### 2. Real-time Updates
@@ -160,7 +160,7 @@
 ### Technical Risks:
 1. **Database performance**: Implement caching for frequently accessed data
 2. **Real-time updates scalability**: Use efficient polling if WebSockets prove complex
-3. **Day 3 hiding bypass**: Implement server-side validation, not just client-side
+3. **Day 6 hiding bypass**: Implement server-side validation, not just client-side
 4. **Mobile compatibility**: Extensive testing on various devices
 
 ### Project Risks:

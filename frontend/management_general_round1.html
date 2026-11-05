@@ -1,4 +1,4 @@
-﻿<!-- templates/management_general_round1.html -->
+<!-- templates/management_general_round1.html -->
 {% extends "base.html" %}
 
 {% block content %}
@@ -93,6 +93,13 @@
                 <div style="font-weight: 600;">{{ m.house2_name }}</div>
             </div>
             {% endfor %}
+
+            {% if has_later_rounds %}
+            <label style="display:flex;gap:.6rem;align-items:flex-start;margin-top:1rem;padding:.85rem;background:#fff3cd;border-radius:10px;color:#856404;font-size:.9rem;">
+                <input type="checkbox" name="rebuild_later" value="1" style="margin-top:.2rem;">
+                <span><strong>Upload scores and rebuild later rounds</strong> — Round 2/3 fixtures and results will be cleared and regenerated from the new winners.</span>
+            </label>
+            {% endif %}
 
             <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
                 ✅ Save Round 1 Scores

@@ -540,3 +540,128 @@ CREATE TABLE IF NOT EXISTS `chess_boards` (
     CONSTRAINT `fk_chess_boards_house1` FOREIGN KEY (`house1_id`) REFERENCES `houses` (`id`),
     CONSTRAINT `fk_chess_boards_house2` FOREIGN KEY (`house2_id`) REFERENCES `houses` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =============================================================================
+-- Schema change: 2026-11-05
+-- Fixes for info/Known_Issues_2026.md (P0-3 / P1-7 / P1-20 / P3-30 / P3-31)
+-- -----------------------------------------------------------------------------
+-- 1) events.gender: explicit Male / Female / Mixed value for individual events.
+--    It replaces the old "match the word male in the event name" check when
+--    applying the B3/C5 placement multiplier.
+-- 2) players.medals: removed because medals are not tracked in this system.
+-- 3) houses.points: removed; rankings are recomputed from event results.
+-- 4) events.mixed_type: unused legacy column.
+-- 5) football_round1_matches.team1_houses / team2_houses: unused after the
+--    12 -> 6 -> 3 football redesign.
+-- 6) mixed_teams / mixed_finals: unused legacy tables.
+--
+-- The checks below make this section safe to run on both a fresh schema and an
+-- existing database (ADD/DROP COLUMN are skipped when already applied).
+-- =============================================================================
+
+USE `olympics2026`;
+
+-- 1) events.gender
+SET @has_gender := (
+    SELECT COUNT(*)
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'events'
+      AND COLUMN_NAME = 'gender'
+);
+SET @sql := IF(
+    @has_gender = 0,
+    'ALTER TABLE `events` ADD COLUMN `gender` VARCHAR(10) NULL AFTER `category`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 2) players.medals
+SET @has_medals := (
+    SELECT COUNT(*)
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'players'
+      AND COLUMN_NAME = 'medals'
+);
+SET @sql := IF(
+    @has_medals > 0,
+    'ALTER TABLE `players` DROP COLUMN `medals`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 3) houses.points
+SET @has_house_points := (
+    SELECT COUNT(*)
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'houses'
+      AND COLUMN_NAME = 'points'
+);
+SET @sql := IF(
+    @has_house_points > 0,
+    'ALTER TABLE `houses` DROP COLUMN `points`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 4) events.mixed_type
+SET @has_mixed_type := (
+    SELECT COUNT(*)
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'events'
+      AND COLUMN_NAME = 'mixed_type'
+);
+SET @sql := IF(
+    @has_mixed_type > 0,
+    'ALTER TABLE `events` DROP COLUMN `mixed_type`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 5) football_round1_matches.team1_houses / team2_houses
+SET @has_team1_houses := (
+    SELECT COUNT(*)
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'football_round1_matches'
+      AND COLUMN_NAME = 'team1_houses'
+);
+SET @sql := IF(
+    @has_team1_houses > 0,
+    'ALTER TABLE `football_round1_matches` DROP COLUMN `team1_houses`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has_team2_houses := (
+    SELECT COUNT(*)
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'football_round1_matches'
+      AND COLUMN_NAME = 'team2_houses'
+);
+SET @sql := IF(
+    @has_team2_houses > 0,
+    'ALTER TABLE `football_round1_matches` DROP COLUMN `team2_houses`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 6) mixed_teams / mixed_finals
+DROP TABLE IF EXISTS `mixed_finals`;
+DROP TABLE IF EXISTS `mixed_teams`;

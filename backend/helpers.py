@@ -18,8 +18,12 @@ def login_required(f):
     return decorated_function
 
 
-def calculate_points(category, position, house_id, event_name=None):
-    """Calculate points, including the girls' house bonus."""
+def calculate_points(category, position, house_id, event_name=None, gender=None):
+    """Calculate points, including the girls' house bonus.
+
+    ``gender`` is the event's explicit Male/Female/Mixed value. Legacy events
+    without it fall back to the old event-name check.
+    """
     points_table = {
         'Individual': {'1st': 25, '2nd': 20, '3rd': 15},
         'Team': {'1st': 50, '2nd': 45, '3rd': 40},
@@ -30,38 +34,25 @@ def calculate_points(category, position, house_id, event_name=None):
     if house_id in ['B3', 'C5']:
         if category in ['Team', 'House']:
             multiplier = 1.5
-        elif category == 'Individual' and event_name and re.search(r'\bmale\b', event_name.lower()):
-            multiplier = 1.5
+        elif category == 'Individual':
+            if gender:
+                is_male_event = gender == 'Male'
+            else:
+                is_male_event = bool(event_name and re.search(r'\bmale\b', event_name.lower()))
+            if is_male_event:
+                multiplier = 1.5
     return base_points * multiplier
 
 
 def calculate_event_points(event, position, house_id):
-    """Calculate points with event-specific exceptions."""
+    """Calculate points with the event's explicit category and gender."""
     if not event:
         return calculate_points('Individual', position, house_id)
 
     category = event.get('category', 'Individual')
     event_name = event.get('name')
-    points = calculate_points(category, position, house_id, event_name)
-
-    is_baile_tug_exception = (
-        house_id == 'B3'
-        and position == '2nd'
-        and category == 'House'
-        and event.get('event_type') == 'general'
-        and event.get('general_type') == 'tug_of_war'
-        and str(event.get('start_time', '')).startswith(
-            get_event_start_date().strftime('%Y-%m-%d')
-        )
-    )
-    if is_baile_tug_exception:
-        return points / 1.5
-
-    return points
-
-
-def calculate_total_points(house):
-    return house.get('points', 0) + house.get('participation_points', 0)
+    gender = event.get('gender')
+    return calculate_points(category, position, house_id, event_name, gender)
 
 
 def get_configured_start_date():
@@ -101,19 +92,11 @@ def clear_event_schedule_cache():
         pass
 
 
-def get_event_start_date():
-    """Return the effective Day-1 date: the management setting, else the .env default."""
-    configured = get_configured_start_date()
-    if configured is not None:
-        return configured
-    return datetime.strptime(core.EVENT_DATES['day1'], '%Y-%m-%d').date()
-
-
 def get_event_dates():
     """Return the six schedule dates.
 
     When management picked a Day 1 date, day2..day6 are derived from it (Day N = Day 1 + N-1).
-    Otherwise the .env schedule (EVENT_DAY1..EVENT_DAY6) is used unchanged.
+    Otherwise the built-in default schedule in config.py is used.
     """
     configured = get_configured_start_date()
     if configured is None:
@@ -132,6 +115,19 @@ def get_release_time():
         except:
             pass
     return core.RELEASE_TIME
+
+
+def get_event_start_time():
+    """Return the stored opening time (HH:MM) for the countdown."""
+    setting = core.db.session.get(core.Setting, 'event_start_time')
+    value = (setting.value or '').strip() if setting else ''
+    if value:
+        try:
+            datetime.strptime(value, '%H:%M')
+            return value
+        except ValueError:
+            pass
+    return '15:00'
 
 
 def is_final_day_released():

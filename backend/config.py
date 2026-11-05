@@ -86,18 +86,20 @@ DATABASE_URL_SAFE = DATABASE_URL_MASKED if not get_env('DATABASE_URL') else mask
 
 
 # ============= Event schedule =============
-# Six schedule dates used to determine each event's day.
+# Default six-day schedule. The real schedule is stored in the MySQL `settings`
+# table (`event_start_date`) and edited from the management Release Time page;
+# these values are only fallbacks for a brand-new database.
 EVENT_DATES = {
-    'day1': get_env('EVENT_DAY1', '2026-11-09'),
-    'day2': get_env('EVENT_DAY2', '2026-11-10'),
-    'day3': get_env('EVENT_DAY3', '2026-11-11'),
-    'day4': get_env('EVENT_DAY4', '2026-11-12'),
-    'day5': get_env('EVENT_DAY5', '2026-11-13'),
-    'day6': get_env('EVENT_DAY6', '2026-11-14'),
+    'day1': '2026-11-09',
+    'day2': '2026-11-10',
+    'day3': '2026-11-11',
+    'day4': '2026-11-12',
+    'day5': '2026-11-13',
+    'day6': '2026-11-14',
 }
 
-# Final-day results unlock time (the management setting can override this default).
-THIRD_DAY_RELEASE_TIME = get_env('THIRD_DAY_RELEASE_TIME', '2026-11-14 20:00:00')
+# Final-day results unlock time fallback (the management setting overrides it).
+THIRD_DAY_RELEASE_TIME = '2026-11-14 20:00:00'
 
 try:
     RELEASE_TIME = datetime.strptime(THIRD_DAY_RELEASE_TIME, '%Y-%m-%d %H:%M:%S')

@@ -1619,7 +1619,7 @@
         var countdownHours = document.getElementById('countdown-hours');
         var countdownMinutes = document.getElementById('countdown-minutes');
         var countdownBanner = document.getElementById('olympics-countdown');
-        var olympicsStart = new Date('2026-11-09T15:00:00+08:00').getTime();
+        var olympicsStart = new Date('{{ event_start_iso }}').getTime();
         var podium = document.querySelector('.podium');
         var podiumAnimationKey = 'uwccsc-podium-animation-shown';
 

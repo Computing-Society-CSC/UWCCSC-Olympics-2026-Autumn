@@ -45,7 +45,7 @@
                            value="{{ m.score2 if m.score2 is not none else '' }}" placeholder="0">
                 </div>
                 <div class="pen-row">
-                    <span>Penalties (only if tied)</span>
+                    <span>Penalties (total only; 5 rounds then sudden death)</span>
                     <input type="number" min="0" name="pen1_{{ m._id }}"
                            value="{{ m.penalty1 if m.penalty1 is not none else '' }}" placeholder="–">
                     <span>:</span>
@@ -58,6 +58,13 @@
             </div>
             {% endfor %}
 
+            {% if has_later_rounds %}
+            <label class="rebuild-option">
+                <input type="checkbox" name="rebuild_later" value="1">
+                <span><strong>Upload scores and rebuild later rounds</strong> — Round 3 fixtures and results will be cleared and regenerated from the new winners.</span>
+            </label>
+            {% endif %}
+
             <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer; margin-top: 1rem;">
                 ✅ Save Round 2 Scores
             </button>
@@ -67,6 +74,19 @@
 </div>
 
 <style>
+    .rebuild-option {
+        display: flex;
+        gap: 0.6rem;
+        align-items: flex-start;
+        margin-top: 1rem;
+        padding: 0.85rem;
+        background: #fff3cd;
+        border-radius: 10px;
+        color: #856404;
+        font-size: 0.9rem;
+    }
+    .rebuild-option input { margin-top: 0.2rem; }
+
     .match-card {
         border: 1px solid #eee;
         border-radius: 12px;

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="container">
     <div class="page-header">
-        <h1 style="color: var(--uwc-blue);">Set Results Release Time</h1>
+        <h1 style="color: var(--uwc-blue);">Schedule & Release Time</h1>
         <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Dashboard</a>
     </div>
 
@@ -12,7 +12,8 @@
         <div class="card-panel">
             <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">⏰ Schedule & Release Settings</h3>
             <p style="margin-bottom: 1.5rem; color: var(--text-light);">
-                Day 1 sets the first competition day; once saved, Day 2–6 are derived automatically
+                The schedule is stored in the database and edited on this page, not in <code>.env</code>.
+                Day 1 sets the first competition day; Day 2–6 are derived automatically
                 (Day N = Day 1 + N-1 days) and the whole six-day schedule follows it. Events are matched to a day
                 by their start_time. Final-day results are hidden until the release time: before release the public
                 House Rankings page only shows Day 1–5 competition points (no participation points); after release,
@@ -27,8 +28,18 @@
                            style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; font-family: inherit;">
                     <small style="color: var(--text-light); display: block; margin-top: 0.25rem;">
                         Format: YYYY-MM-DD. Saving rebuilds Day 1–6 from this date.
-                        Leave the field empty to drop the override and fall back to the <code>.env</code> schedule
-                        (EVENT_DAY1–EVENT_DAY6).
+                        Leave the field empty to clear the database setting and fall back to the built-in default
+                        ({{ schedule.day1 }}).
+                    </small>
+                </div>
+
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Opening Time (countdown):</label>
+                    <input type="time" name="event_start_time"
+                           value="{{ start_time }}"
+                           style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; font-family: inherit;">
+                    <small style="color: var(--text-light); display: block; margin-top: 0.25rem;">
+                        HH:MM, Asia/Shanghai time. Used by the home-page countdown.
                     </small>
                 </div>
 
@@ -58,13 +69,17 @@
                     <span style="font-weight: 600;">
                         {{ start_date }}
                         <small style="color: var(--text-light); font-weight: 400;">
-                            ({% if start_from_setting %}saved setting{% else %}.env default{% endif %})
+                            ({% if start_from_setting %}saved in database{% else %}built-in default{% endif %})
                         </small>
                     </span>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
                     <span style="color: var(--text-light);">Day 6 (Final Day):</span>
                     <span style="font-weight: 600;">{{ final_day }}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Opening Time:</span>
+                    <span style="font-weight: 600;">{{ start_time }}</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
                     <span style="color: var(--text-light);">Release Time:</span>

@@ -16,6 +16,15 @@
         </div>
     </div>
 
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.5rem; color: var(--uwc-blue);">
+        <strong>Score entry:</strong>
+        {% if event.archery_darts_type == 'darts' %}
+        enter the final remaining 301 score (0 = the player checked out; a bust returns to the previous score).
+        {% else %}
+        enter the final set points (first to 6 points wins; e.g. 6–4).
+        {% endif %}
+    </div>
+
     {% if qualifiers %}
     <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
         <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">🏆 Qualified Houses (Top 4)</h4>

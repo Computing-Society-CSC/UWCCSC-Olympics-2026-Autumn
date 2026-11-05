@@ -29,9 +29,8 @@ def _parse_event_id(event_id):
 
 
 def _add_house_points(house_id, points):
-    house = core.db.session.get(core.House, house_id)
-    if house:
-        house.points = (house.points or 0) + points
+    """Deprecated no-op: rankings are recomputed from event results."""
+    return
 
 
 def _get_eating_final_results(event_obj_id):

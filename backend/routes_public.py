@@ -5,10 +5,10 @@ import os
 from sqlalchemy import or_
 from . import core
 from .helpers import (
-    calculate_total_points,
     is_final_day_released,
     calculate_event_points,
     get_event_dates,
+    get_event_start_time,
 )
 
 
@@ -413,7 +413,13 @@ def house_points_breakdown():
 
 
 def _is_event_locked(event):
-    return False
+    """Hide only final-day (Day 6) results until the release time."""
+    if not event or is_final_day_released():
+        return False
+    start_time = event.get('start_time')
+    if not start_time:
+        return False
+    return str(start_time)[:10] == get_event_dates()['day6']
 
 
 def _format_track_time(total_seconds):
@@ -1531,22 +1537,22 @@ def autocomplete_players():
     return jsonify([p.name for p in players])
 
 
-# ============= Debug routes =============
-@core.app.route('/debug/check-event/<string:event_id>')
-def debug_check_event(event_id):
-    try:
-        event = _event_by_id(event_id)
-        if event:
-            return {
-                'id': str(event['_id']),
-                'name': event.get('name'),
-                'event_type': event.get('event_type'),
-                'mixed_type': event.get('mixed_type'),
-                'status': event.get('status')
-            }
-        return {'error': 'Event not found'}
-    except Exception as e:
-        return {'error': str(e)}
+# ============= Debug routes (only when DEBUG=true) =============
+if core.DEBUG:
+    @core.app.route('/debug/check-event/<string:event_id>')
+    def debug_check_event(event_id):
+        try:
+            event = _event_by_id(event_id)
+            if event:
+                return {
+                    'id': str(event['_id']),
+                    'name': event.get('name'),
+                    'event_type': event.get('event_type'),
+                    'status': event.get('status')
+                }
+            return {'error': 'Event not found'}
+        except Exception as e:
+            return {'error': str(e)}
 
 
 # ============= Error handling =============
@@ -1570,7 +1576,11 @@ def utility_processor():
             f"{start_date.strftime('%B')} {start_date.day} - "
             f"{end_date.strftime('%B')} {end_date.day}, {end_date.year}"
         )
-    return dict(now=datetime.now, event_date_range=event_date_range)
+    return dict(
+        now=datetime.now,
+        event_date_range=event_date_range,
+        event_start_iso=f"{schedule['day1']}T{get_event_start_time()}:00+08:00",
+    )
 
 @core.app.before_request
 def track_client_ip():

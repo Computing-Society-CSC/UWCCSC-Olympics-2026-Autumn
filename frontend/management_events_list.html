@@ -109,6 +109,12 @@
                         {% elif event.status == 1 %}🔥 In Progress
                         {% else %}✅ Completed{% endif %}
                     </span>
+
+                    {% if event.gender and event.gender != 'Mixed' %}
+                    <span style="background: #e8f4f8; color: var(--uwc-blue); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">
+                        {{ event.gender }}
+                    </span>
+                    {% endif %}
                     
                     {% if event.winner %}
                     <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">

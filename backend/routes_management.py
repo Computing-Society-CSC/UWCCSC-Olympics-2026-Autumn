@@ -86,9 +86,9 @@ def _create_event_from_data(data):
         end_time=data['end_time'],
         status=data['status'],
         category=data.get('category', 'Individual'),
+        gender=data.get('gender') or 'Mixed',
         location=data.get('location', 'TBD'),
         event_type=data.get('event_type', 'general'),
-        mixed_type=data.get('mixed_type'),
         archery_darts_type=data.get('archery_darts_type'),
         general_type=data.get('general_type'),
         track_field_type=data.get('track_field_type'),
@@ -105,9 +105,11 @@ def _create_event_from_data(data):
 
 
 def _add_house_points(house_id, points):
-    house = core.db.session.get(core.House, house_id)
-    if house:
-        house.points = (house.points or 0) + points
+    """Deprecated no-op: rankings are recomputed from event results.
+
+    Kept as a no-op so the existing award/reversal call sites stay unchanged.
+    """
+    return
 
 
 def _apply_fields(row, data):
@@ -162,6 +164,7 @@ from .helpers import (
     login_required,
     calculate_event_points,
     get_release_time,
+    get_event_start_time,
     is_final_day_released,
     get_event_dates,
     get_configured_start_date,
@@ -263,30 +266,9 @@ def _build_house_points_breakdown():
     return ranked_houses
 
 # ============= Event list =============
-@core.app.route('/<key>/management/events/', methods=['GET', 'POST'])
+@core.app.route('/<key>/management/events/', methods=['GET'])
 @login_required
 def management_events_list(key):
-    if request.method == 'POST':
-        start_time = _parse_form_datetime(request.form['start_time'])
-        end_time = _parse_form_datetime(request.form['end_time'])
-
-        new_event = {
-            'name': request.form['name'],
-            'start_time': start_time,
-            'end_time': end_time,
-            'status': int(request.form['status']),
-            'category': request.form.get('category', 'Individual'),
-            'location': request.form.get('location', 'TBD'),
-            'event_type': 'general',
-            'manual_1st_player_id': None,
-            'manual_2nd_player_id': None,
-            'manual_3rd_player_id': None,
-            'created_at': datetime.utcnow()
-        }
-        _create_event_from_data(new_event)
-        flash('Match created successfully!', 'success')
-        return redirect(url_for('management_events_list', key=key))
-
     events = _rows_to_dicts(core.Event.query.order_by(core.Event.start_time.desc()).all())
     events_summary = []
     for event in events:
@@ -304,7 +286,7 @@ def management_events_list(key):
             'end_time': event['end_time'],
             'location': event.get('location', 'TBD'),
             'event_type': event.get('event_type', 'general'),
-            'mixed_type': event.get('mixed_type'),
+            'gender': event.get('gender'),
             'swimming_type': event.get('swimming_type'),
             'archery_darts_type': event.get('archery_darts_type'),
             'general_type': event.get('general_type'),
@@ -326,6 +308,9 @@ def management_create_event(key):
         status = int(request.form['status'])
         location = request.form.get('location', 'TBD')
         event_type = request.form['event_type']
+        gender = (request.form.get('gender') or 'Mixed').strip()
+        if gender not in ('Male', 'Female', 'Mixed'):
+            gender = 'Mixed'
 
         new_event = {
             'name': name,
@@ -334,6 +319,7 @@ def management_create_event(key):
             'status': status,
             'location': location,
             'event_type': event_type,
+            'gender': gender,
             'manual_1st_player_id': None,
             'manual_2nd_player_id': None,
             'manual_3rd_player_id': None,
@@ -1283,6 +1269,43 @@ def _football_set_penalties(row, penalty1, penalty2):
     row.extra = extra or None
 
 
+def _reverse_podium_points(event_obj_id):
+    """Remove the 1st/2nd/3rd points a completed event awarded."""
+    event_model = core.db.session.get(core.Event, event_obj_id)
+    if not event_model:
+        return
+    event = _model_to_dict(event_model)
+    old_places = [
+        (event.get('manual_1st_player_id'), '1st'),
+        (event.get('manual_2nd_player_id'), '2nd'),
+        (event.get('manual_3rd_player_id'), '3rd'),
+    ]
+    for old_id, position in old_places:
+        if not old_id:
+            continue
+        old_player = _player_by_id(old_id)
+        if not old_player:
+            continue
+        _add_house_points(
+            old_player['house_id1'],
+            -calculate_event_points(event, position, old_player['house_id1'])
+        )
+    event_model.manual_1st_player_id = None
+    event_model.manual_2nd_player_id = None
+    event_model.manual_3rd_player_id = None
+    event_model.status = 0
+
+
+def _football_reset_later_rounds(event_obj_id, from_round):
+    """Delete rounds after ``from_round`` and clear their podium points."""
+    if from_round <= 2:
+        core.FootballRound3Match.query.filter_by(event_id=event_obj_id).delete()
+    if from_round <= 1:
+        core.FootballRound2Match.query.filter_by(event_id=event_obj_id).delete()
+    _reverse_podium_points(event_obj_id)
+    core.db.session.commit()
+
+
 def _generate_football_round2(event_obj_id):
     """Pair the six Round 1 winners: 1v2, 3v4, 5v6."""
     round1 = _rows_to_dicts(
@@ -1413,6 +1436,8 @@ def _football_decide(row, score1, score2, penalty1, penalty2, allow_draw=False):
         raise ValueError('A tied knockout match needs a penalty shootout score.')
     if penalty1 == penalty2:
         raise ValueError('Penalty shootout scores cannot be tied.')
+    if penalty1 > 99 or penalty2 > 99:
+        raise ValueError('Penalty shootout scores must be between 0 and 99.')
     winner = row.house1_id if penalty1 > penalty2 else row.house2_id
     return winner, penalty1, penalty2
 
@@ -1523,6 +1548,11 @@ def management_football_round1(key, event_id):
             _football_set_penalties(row, penalty1, penalty2)
         core.db.session.commit()
 
+        if request.form.get('rebuild_later') and core.FootballRound2Match.query.filter_by(
+                event_id=event_obj_id).count() > 0:
+            _football_reset_later_rounds(event_obj_id, 1)
+            flash('Round 2/3 cleared. They will be regenerated from the new results.', 'info')
+
         matches = _rows_to_dicts(
             core.FootballRound1Match.query.filter_by(event_id=event_obj_id)
             .order_by(core.FootballRound1Match.match_number).all()
@@ -1546,7 +1576,9 @@ def management_football_round1(key, event_id):
                            key=key,
                            event=event,
                            houses=houses,
-                           matches=matches)
+                           matches=matches,
+                           has_later_rounds=core.FootballRound2Match.query.filter_by(
+                               event_id=event_obj_id).count() > 0)
 
 
 @core.app.route('/<key>/management/football/<string:event_id>/round2/', methods=['GET', 'POST'])
@@ -1618,6 +1650,11 @@ def management_football_round2(key, event_id):
             _football_set_penalties(row, penalty1, penalty2)
         core.db.session.commit()
 
+        if request.form.get('rebuild_later') and core.FootballRound3Match.query.filter_by(
+                event_id=event_obj_id).count() > 0:
+            _football_reset_later_rounds(event_obj_id, 2)
+            flash('Round 3 cleared. It will be regenerated from the new results.', 'info')
+
         matches = _rows_to_dicts(
             core.FootballRound2Match.query.filter_by(event_id=event_obj_id)
             .order_by(core.FootballRound2Match.match_number).all()
@@ -1640,7 +1677,9 @@ def management_football_round2(key, event_id):
     return render_template('management_football_round2.html',
                            key=key,
                            event=event,
-                           matches=matches)
+                           matches=matches,
+                           has_later_rounds=core.FootballRound3Match.query.filter_by(
+                               event_id=event_obj_id).count() > 0)
 
 
 @core.app.route('/<key>/management/football/<string:event_id>/round3/', methods=['GET', 'POST'])
@@ -1769,7 +1808,7 @@ def edit_match(key, event_id):
                 ).delete(synchronize_session=False)
 
             related_models = [
-                core.MixedTeam, core.MixedFinal, core.GeneralMatch, core.ChessMatch,
+                core.GeneralMatch, core.ChessMatch,
                 core.ArcheryDartsQualifying, core.ArcheryDartsFinal,
                 core.TrackFieldHeat, core.TrackFieldFinal, core.TrackFieldLongJump,
                 core.SwimmingHeat, core.SwimmingFinal, core.KayakingResult,
@@ -1791,6 +1830,9 @@ def edit_match(key, event_id):
         end_time_raw = request.form.get('end_time', '').strip()
         status = request.form.get('status')
         category = request.form.get('category')
+        gender = request.form.get('gender') or 'Mixed'
+        if gender not in ('Male', 'Female', 'Mixed'):
+            gender = 'Mixed'
         location = request.form.get('location', 'TBD').strip()
 
         if not all([name, start_time_raw, end_time_raw, status, category]):
@@ -1803,6 +1845,7 @@ def edit_match(key, event_id):
         event_model.end_time = _parse_form_datetime(end_time_raw)
         event_model.status = int(status)
         event_model.category = category
+        event_model.gender = gender
         event_model.location = location
         core.db.session.commit()
         flash('Match updated successfully!', 'success')
@@ -1986,6 +2029,7 @@ def management_release_time(key):
     if request.method == 'POST':
         new_time = request.form['release_time'].replace('T', ' ') + ':00'
         start_date_raw = (request.form.get('event_start_date') or '').strip()
+        start_time_raw = (request.form.get('event_start_time') or '').strip()
 
         try:
             parsed_release = datetime.strptime(new_time, '%Y-%m-%d %H:%M:%S')
@@ -2001,23 +2045,34 @@ def management_release_time(key):
                 flash('Invalid Day 1 date; expected YYYY-MM-DD.', 'error')
                 return redirect(url_for('management_release_time', key=key))
 
+        parsed_start_time = '15:00'
+        if start_time_raw:
+            try:
+                datetime.strptime(start_time_raw, '%H:%M')
+            except ValueError:
+                flash('Invalid opening time; expected HH:MM.', 'error')
+                return redirect(url_for('management_release_time', key=key))
+            parsed_start_time = start_time_raw
+
         core.RELEASE_TIME = parsed_release
         _save_setting('release_time', parsed_release.strftime('%Y-%m-%d %H:%M:%S'))
+        _save_setting('event_start_time', parsed_start_time)
         if parsed_start is not None:
             _save_setting('event_start_date', parsed_start.strftime('%Y-%m-%d'))
         else:
-            # An empty Day 1 field clears the override and restores the .env schedule.
+            # An empty Day 1 field clears the override and restores the built-in default.
             existing = core.db.session.get(core.Setting, 'event_start_date')
             if existing is not None:
                 core.db.session.delete(existing)
         core.db.session.commit()
 
-        # Do not mutate core.EVENT_DATES: it is the .env fallback used by get_event_dates().
+        # Do not mutate core.EVENT_DATES: it is the built-in fallback used by get_event_dates().
         clear_event_schedule_cache()
         flash('Schedule settings updated!', 'success')
         return redirect(url_for('management_release_time', key=key))
 
     release_time = get_release_time()
+    start_time = get_event_start_time()
     schedule = get_event_dates()
     return render_template('management_release_time.html',
                          key=key,
@@ -2025,6 +2080,7 @@ def management_release_time(key):
                          now=datetime.now(),
                          release_time=release_time,
                          start_date=schedule['day1'],
+                         start_time=start_time,
                          final_day=schedule['day6'],
                          schedule=schedule,
                          start_from_setting=get_configured_start_date() is not None)
@@ -2575,9 +2631,15 @@ def management_general_round1(key, event_id):
         matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='1').all())
         all_completed = all(m.get('status') == 'completed' for m in matches)
         if all_completed:
-            _generate_general_round2(event_obj_id)
-            flash('Round 1 completed! Round 2 generated.', 'success')
-            return redirect(url_for('management_general_round2', key=key, event_id=event_id))
+            has_r2 = core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='2').count() > 0
+            if not has_r2 or request.form.get('rebuild_later'):
+                if has_r2:
+                    _reverse_podium_points(event_obj_id)
+                _generate_general_round2(event_obj_id)
+                flash('Round 1 completed! Round 2 generated.', 'success')
+                return redirect(url_for('management_general_round2', key=key, event_id=event_id))
+            flash('Round 1 scores updated. Round 2/3 kept; tick "rebuild later rounds" to regenerate.', 'info')
+            return redirect(url_for('management_general_round1', key=key, event_id=event_id))
 
         flash('Round 1 scores updated!', 'success')
         return redirect(url_for('management_general_round1', key=key, event_id=event_id))
@@ -2586,7 +2648,9 @@ def management_general_round1(key, event_id):
                          key=key,
                          event=event,
                          houses=houses,
-                         matches=matches)
+                         matches=matches,
+                         has_later_rounds=core.GeneralMatch.query.filter_by(
+                             event_id=event_obj_id, round='2').count() > 0)
 
 
 @core.app.route('/<key>/management/general/<string:event_id>/round2/', methods=['GET', 'POST'])
@@ -2669,14 +2733,22 @@ def management_general_round2(key, event_id):
                                  event=event,
                                  matches=matches,
                                  form_data=request.form,
-                                 form_errors=form_errors)
+                                 form_errors=form_errors,
+                                 has_later_rounds=core.GeneralMatch.query.filter_by(
+                                     event_id=event_obj_id, round='3').count() > 0)
         all_completed = all(m.get('status') == 'completed' for m in matches)
         if all_completed:
-            if not _generate_general_round3(event_obj_id):
-                flash('Round 2 completed, but unable to generate Round 3 (need exactly 3 winners).', 'error')
-                return redirect(url_for('management_general_round2', key=key, event_id=event_id))
-            flash('Round 2 completed! Round 3 generated.', 'success')
-            return redirect(url_for('management_general_round3', key=key, event_id=event_id))
+            has_r3 = core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').count() > 0
+            if not has_r3 or request.form.get('rebuild_later'):
+                if has_r3:
+                    _reverse_podium_points(event_obj_id)
+                if not _generate_general_round3(event_obj_id):
+                    flash('Round 2 completed, but unable to generate Round 3 (need exactly 3 winners).', 'error')
+                    return redirect(url_for('management_general_round2', key=key, event_id=event_id))
+                flash('Round 2 completed! Round 3 generated.', 'success')
+                return redirect(url_for('management_general_round3', key=key, event_id=event_id))
+            flash('Round 2 scores updated. Round 3 kept; tick "rebuild later rounds" to regenerate.', 'info')
+            return redirect(url_for('management_general_round2', key=key, event_id=event_id))
 
         flash('Round 2 scores updated!', 'success')
         return redirect(url_for('management_general_round2', key=key, event_id=event_id))
@@ -2686,7 +2758,9 @@ def management_general_round2(key, event_id):
                          event=event,
                          matches=matches,
                          form_data={},
-                         form_errors={})
+                         form_errors={},
+                         has_later_rounds=core.GeneralMatch.query.filter_by(
+                             event_id=event_obj_id, round='3').count() > 0)
 
 
 @core.app.route('/<key>/management/general/<string:event_id>/round3/', methods=['GET', 'POST'])
@@ -3203,6 +3277,24 @@ def _save_chess_final_ranking(event_obj_id, ranking_map):
     return _apply_chess_ranking(event_obj_id, ranking_map)
 
 
+def _reverse_chess_ranking(event_obj_id):
+    """Remove points awarded from events.extra['chess_final_ranking']."""
+    event_model = core.db.session.get(core.Event, event_obj_id)
+    if not event_model:
+        return
+    event = _model_to_dict(event_model)
+    ranking_map = _chess_ranking_map_from_event(event)
+    for house_id, position in ranking_map.items():
+        _add_house_points(house_id, -calculate_event_points(event, position, house_id))
+    extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
+    extra.pop('chess_final_ranking', None)
+    event_model.extra = extra or None
+    event_model.manual_1st_player_id = None
+    event_model.manual_2nd_player_id = None
+    event_model.manual_3rd_player_id = None
+    event_model.status = 0
+
+
 @core.app.route('/<key>/management/chess/<string:event_id>/round1/', methods=['GET', 'POST'])
 @login_required
 def management_chess_round1(key, event_id):
@@ -3256,10 +3348,16 @@ def management_chess_round1(key, event_id):
         if form_errors:
             flash('Fix the highlighted boards. Every board needs a winner; draws are not allowed.', 'error')
         elif matches and all(match.get('status') == 'completed' for match in matches):
-            if _generate_chess_round2(event_obj_id):
-                flash('Round 1 complete. Round 2 fixtures generated.', 'success')
-                return redirect(url_for('management_chess_round2', key=key, event_id=event_id))
-            flash('Round 1 complete, but exactly 6 winning Houses are required for Round 2.', 'error')
+            has_r2 = core.ChessMatch.query.filter_by(event_id=event_obj_id, round='2').count() > 0
+            if not has_r2 or request.form.get('rebuild_later'):
+                if has_r2:
+                    _reverse_chess_ranking(event_obj_id)
+                if _generate_chess_round2(event_obj_id):
+                    flash('Round 1 complete. Round 2 fixtures generated.', 'success')
+                    return redirect(url_for('management_chess_round2', key=key, event_id=event_id))
+                flash('Round 1 complete, but exactly 6 winning Houses are required for Round 2.', 'error')
+            else:
+                flash('Round 1 board results saved. Round 2/3 kept; tick "rebuild later rounds" to regenerate.', 'info')
         else:
             flash('Round 1 board results saved.', 'success')
         return redirect(url_for('management_chess_round1', key=key, event_id=event_id))
@@ -3273,7 +3371,9 @@ def management_chess_round1(key, event_id):
         boards=_chess_boards_by_match(matches),
         board_count=CHESS_BOARDS_PER_MATCH,
         form_errors={},
-        form_data={}
+        form_data={},
+        has_later_rounds=core.ChessMatch.query.filter_by(
+            event_id=event_obj_id, round='2').count() > 0
     )
 
 
@@ -3323,10 +3423,16 @@ def management_chess_round2(key, event_id):
         if form_errors:
             flash('Fix the highlighted boards. Every board needs a winner; draws are not allowed.', 'error')
         elif matches and all(match.get('status') == 'completed' for match in matches):
-            if _generate_chess_round3(event_obj_id):
-                flash('Round 2 complete. Round 3 round-robin generated.', 'success')
-                return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
-            flash('Round 2 complete, but exactly 3 winning Houses are required for Round 3.', 'error')
+            has_r3 = core.ChessMatch.query.filter_by(event_id=event_obj_id, round='3').count() > 0
+            if not has_r3 or request.form.get('rebuild_later'):
+                if has_r3:
+                    _reverse_chess_ranking(event_obj_id)
+                if _generate_chess_round3(event_obj_id):
+                    flash('Round 2 complete. Round 3 round-robin generated.', 'success')
+                    return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
+                flash('Round 2 complete, but exactly 3 winning Houses are required for Round 3.', 'error')
+            else:
+                flash('Round 2 board results saved. Round 3 kept; tick "rebuild later rounds" to regenerate.', 'info')
         else:
             flash('Round 2 board results saved.', 'success')
         return redirect(url_for('management_chess_round2', key=key, event_id=event_id))
@@ -3339,7 +3445,9 @@ def management_chess_round2(key, event_id):
         boards=_chess_boards_by_match(matches),
         board_count=CHESS_BOARDS_PER_MATCH,
         form_errors={},
-        form_data={}
+        form_data={},
+        has_later_rounds=core.ChessMatch.query.filter_by(
+            event_id=event_obj_id, round='3').count() > 0
     )
 
 

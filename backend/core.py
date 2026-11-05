@@ -9,7 +9,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 from flask import Flask
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import and_
+from sqlalchemy import and_, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from pathlib import Path
 
@@ -49,7 +49,6 @@ class House(db.Model):
     id = db.Column(db.String(8), primary_key=True)
     name = db.Column(db.String(80), nullable=False, unique=True)
     color = db.Column(db.String(16), nullable=False, default='#133a55')
-    points = db.Column(db.Float, nullable=False, default=0)
     participation_points = db.Column(db.Float, nullable=False, default=0)
     color_name = db.Column(db.String(40), nullable=False, default='House')
 
@@ -59,7 +58,6 @@ class Player(db.Model):
 
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid4()))
     name = db.Column(db.String(120), nullable=False, index=True)
-    medals = db.Column(db.Integer, nullable=False, default=0)
     house_id1 = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=False, index=True)
     house_id2 = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -77,9 +75,9 @@ class Event(db.Model):
     end_time = db.Column(db.DateTime, nullable=False, index=True)
     status = db.Column(db.Integer, nullable=False, default=0, index=True)
     category = db.Column(db.String(40), nullable=False, default='Individual')
+    gender = db.Column(db.String(10), nullable=True, default='Mixed')
     location = db.Column(db.String(120), nullable=False, default='TBD')
     event_type = db.Column(db.String(40), nullable=False, default='general', index=True)
-    mixed_type = db.Column(db.String(40), nullable=True)
     archery_darts_type = db.Column(db.String(40), nullable=True)
     general_type = db.Column(db.String(40), nullable=True)
     track_field_type = db.Column(db.String(40), nullable=True)
@@ -209,8 +207,6 @@ class FootballRound1Match(db.Model, MatchMixin):
     __tablename__ = 'football_round1_matches'
 
     id = db.Column(db.Integer, primary_key=True)
-    team1_houses = db.Column(db.JSON, nullable=True)
-    team2_houses = db.Column(db.JSON, nullable=True)
 
 
 class FootballRound2Match(db.Model, MatchMixin):
@@ -256,22 +252,6 @@ class ArcheryDartsFinal(db.Model, MatchMixin):
 
     id = db.Column(db.Integer, primary_key=True)
 
-
-class MixedTeam(db.Model):
-    __tablename__ = 'mixed_teams'
-
-    id = db.Column(db.Integer, primary_key=True)
-    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=True, index=True)
-    name = db.Column(db.String(120), nullable=True)
-    payload = db.Column(db.JSON, nullable=True)
-
-
-class MixedFinal(db.Model):
-    __tablename__ = 'mixed_finals'
-
-    id = db.Column(db.Integer, primary_key=True)
-    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=True, index=True)
-    payload = db.Column(db.JSON, nullable=True)
 
 
 @app.context_processor
@@ -333,18 +313,18 @@ else:
 
 def init_default_data():
     default_houses = [
-        {"id": "A3", "name": "Bari", "color": "#FFD733", "points": 0, "participation_points": 0, "color_name": "Gold"},
-        {"id": "A4", "name": "Ikhaya", "color": "#FFFFFF", "points": 0, "participation_points": 0, "color_name": "White"},
-        {"id": "A5", "name": "Ruka", "color": "#14B4B7", "points": 0, "participation_points": 0, "color_name": "Teal"},
-        {"id": "A6", "name": "Meraki", "color": "#0B7FCF", "points": 0, "participation_points": 0, "color_name": "Blue"},
-        {"id": "B3", "name": "Baile", "color": "#0F5D10", "points": 0, "participation_points": 0, "color_name": "Green"},
-        {"id": "B4", "name": "Hogan", "color": "#7D0D0D", "points": 0, "participation_points": 0, "color_name": "Maroon"},
-        {"id": "B5", "name": "Heimat", "color": "#4F0606", "points": 0, "participation_points": 0, "color_name": "Burgundy"},
-        {"id": "C3", "name": "Bandele", "color": "#620071", "points": 0, "participation_points": 0, "color_name": "Purple"},
-        {"id": "C4", "name": "Bayt", "color": "#0B8FAD", "points": 0, "participation_points": 0, "color_name": "Cyan"},
-        {"id": "C5", "name": "Efie", "color": "#E78715", "points": 0, "participation_points": 0, "color_name": "Orange"},
-        {"id": "C6", "name": "Ohana", "color": "#EF5DC7", "points": 0, "participation_points": 0, "color_name": "Pink"},
-        {"id": "P3", "name": "Domus", "color": "#D4AF37", "points": 0, "participation_points": 0, "color_name": "Gold"},
+        {"id": "A3", "name": "Bari", "color": "#FFD733", "participation_points": 0, "color_name": "Gold"},
+        {"id": "A4", "name": "Ikhaya", "color": "#FFFFFF", "participation_points": 0, "color_name": "White"},
+        {"id": "A5", "name": "Ruka", "color": "#14B4B7", "participation_points": 0, "color_name": "Teal"},
+        {"id": "A6", "name": "Meraki", "color": "#0B7FCF", "participation_points": 0, "color_name": "Blue"},
+        {"id": "B3", "name": "Baile", "color": "#0F5D10", "participation_points": 0, "color_name": "Green"},
+        {"id": "B4", "name": "Hogan", "color": "#7D0D0D", "participation_points": 0, "color_name": "Maroon"},
+        {"id": "B5", "name": "Heimat", "color": "#4F0606", "participation_points": 0, "color_name": "Burgundy"},
+        {"id": "C3", "name": "Bandele", "color": "#620071", "participation_points": 0, "color_name": "Purple"},
+        {"id": "C4", "name": "Bayt", "color": "#0B8FAD", "participation_points": 0, "color_name": "Cyan"},
+        {"id": "C5", "name": "Efie", "color": "#E78715", "participation_points": 0, "color_name": "Orange"},
+        {"id": "C6", "name": "Ohana", "color": "#EF5DC7", "participation_points": 0, "color_name": "Pink"},
+        {"id": "P3", "name": "Domus", "color": "#D4AF37", "participation_points": 0, "color_name": "Gold"},
     ]
 
     for data in default_houses:
@@ -362,7 +342,6 @@ def init_default_data():
         if not Player.query.filter_by(house_id1=house.id).first():
             db.session.add(Player(
                 name=f"{house.id} {house.name}",
-                medals=0,
                 house_id1=house.id,
                 house_id2=None,
                 created_at=datetime.utcnow()
@@ -371,9 +350,25 @@ def init_default_data():
     db.session.commit()
 
 
+def _ensure_event_gender_column():
+    """Add events.gender for databases created before the 2026-11-05 change."""
+    try:
+        inspector = inspect(db.engine)
+        if 'events' not in inspector.get_table_names():
+            return
+        if any(column['name'] == 'gender' for column in inspector.get_columns('events')):
+            return
+        with db.engine.begin() as connection:
+            connection.execute(text('ALTER TABLE events ADD COLUMN gender VARCHAR(10) NULL'))
+        print("Added events.gender column (2026-11-05 migration)")
+    except SQLAlchemyError:
+        app.logger.exception("Unable to ensure events.gender column")
+
+
 def init_collections():
     """Create any missing MySQL tables and seed default data."""
     db.create_all()
+    _ensure_event_gender_column()
     print("All MySQL tables initialized")
 
 

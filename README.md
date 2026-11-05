@@ -12,7 +12,8 @@ UWC CSC Winter Olympics 2026 is a dedicated tournament management system designe
 - **Deployment**: Local execution, LAN access, Public access via tunneling
 
 Project files are grouped by purpose: Python modules in `backend/`, page templates in
-`frontend/`, static files in `assets/`, sports rulebooks in `rulebook/`, and the MySQL
+`frontend/`, static files in `assets/`, sports rulebooks in `RuleBook/` (2026 edition; older
+editions are archived under `RuleBook/archive/`), and the MySQL
 schema in `database/schema_mysql.sql`.
 
 ## ✨ Core Features
@@ -34,6 +35,7 @@ schema in `database/schema_mysql.sql`.
 - **Football**: 12 houses → 6 → 3 → 3-house round robin · 7v7 · 15 minutes; knockout ties go to penalties; Round 3 uses win 3 / draw 1 / loss 0
 - **Food Eating**: three challenge rounds, 12–1 points per round, cumulative final ranking
 - **Category**: Individual / Team / House is auto-selected from the sport and can still be overridden
+- **Gender**: each event can be tagged Male / Female / Mixed. Create separate Male and Female events for split draws; this also drives the B3/C5 placement bonus.
 
 Category mapping from the 2026 rulebook events list (p.4–5 colour legend):
 
@@ -131,38 +133,45 @@ Before deployment, replace the placeholder `SECRET_KEY` in `.env` with a strong 
 | --- | --- | --- |
 | `SECRET_KEY` | Management key; access the dashboard at `http://<host>/<key>/management/` | Set in `.env`; do not share it |
 | `HOST` | Listening address; `0.0.0.0` allows LAN access | `0.0.0.0` |
-| `PORT` | Listening port; port 80 is the standard HTTP port | `80` |
-| `DEBUG` | Debug mode; use `false` for live competition deployments | `false` |
+| `PORT` | Listening port; unset locally, so the default `80` is used. Docker sets it to `5000` | unset |
+| `DEBUG` | Debug mode; use `false` for live competition deployments | `true` (change before deployment) |
 | `SQL_HOST` / `SQL_PORT` | MySQL host and port | `localhost` / `3306` |
 | `SQL_USER` / `SQL_PASSWORD` | MySQL username and password | `root` / empty |
 | `SQL_DATABASE` / `SQL_CHARSET` | Database name and character set | `olympics2026` / `utf8mb4` |
 | `DATABASE_URL` | Full connection string; overrides the `SQL_*` settings above | unset |
-| `EVENT_DAY1` ~ `EVENT_DAY6` | Dates for the six competition days | `2026-11-09` ~ `2026-11-14` |
-| `THIRD_DAY_RELEASE_TIME` | Day 3 results default release time | `2026-11-14 20:00:00` |
 
-### Every Time You Run the Website on This Mac
+The six competition dates, the opening time used by the home-page countdown, and the final-day
+release time are **not** configured in `.env`. They are stored in the database `settings` table and
+edited at `http://<host>/<key>/management/release-time/` (Day 1 + opening time + release time;
+Day 2–6 are derived).
 
-Open Terminal and run these commands in order:
+### Every Time You Run the Website
+
+1. Start MySQL locally (or use the Docker setup). Make sure the database in `.env` exists.
+2. Test the connection:
 
 ```bash
-cd "/Users/williamwei/Documents/GitHub/UWCCSC-Olympics-2026-Autumn"
-brew services start mysql
-/opt/miniconda3/bin/python Testconnection.py
-/opt/miniconda3/bin/python run.py
+python Testconnection.py
 ```
 
-Continue to the last command only after the connection test prints `MySQL connection successful.` Keep the Terminal window open while the website is running.
+3. Start the server:
+
+```bash
+python run.py
+```
+
+Continue to the last command only after the connection test prints `MySQL connection successful.` Keep the terminal window open while the website is running.
 
 - Website: `http://127.0.0.1/`
 - LAN address: printed by `run.py` when the server starts
 - Management dashboard: printed by `run.py`; the URL contains the secret management key
-- Stop the website: press `Control+C` in the Terminal window running `run.py`
-- If startup reports that port 80 is already in use, another copy of the website is probably already running. Return to its Terminal window and stop it with `Control+C` before starting again.
+- Stop the website: press `Control+C` in the terminal running `run.py`
+- If startup reports that port 80 is already in use, another copy of the website is probably already running. Stop it with `Control+C` before starting again.
 
 Notes:
 
 - Values in `.env` override same-named system variables, preventing unrelated globals such as `DEBUG=release` from taking effect.
-- The current `.env` uses `DEBUG=false`, so restart `run.py` manually after changing `.env`.
+- The current `.env` uses `DEBUG=true` for development; set it to `false` before live competition deployment, then restart `run.py` manually.
 - `DATABASE_URL`, when enabled, overrides all separate `SQL_*` settings.
 - Changing `SECRET_KEY` changes the management URL to `/<new-key>/management/`; old links return to the home page.
 - For containers, pass settings with `--env-file` and do not include `.env` in the image.
