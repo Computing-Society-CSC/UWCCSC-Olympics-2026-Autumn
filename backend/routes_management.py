@@ -373,7 +373,7 @@ def management_create_event(key):
                 'football_rounds': 3
             })
 
-        # Chess: 3 boards per fixture, 12 -> 6 -> 3 -> round robin, no draws
+        # Chess: 3 boards per fixture, 12 -> 6 -> 3 -> round robin, draws + tiebreak
         elif event_type == 'chess':
             new_event.update({
                 'chess_boards_per_match': 3,
@@ -2952,7 +2952,7 @@ def management_general_round3(key, event_id):
 
 # ============= Chess (3 boards per fixture) =============
 CHESS_BOARDS_PER_MATCH = 3
-CHESS_RESULTS = ('1-0', '0-1')
+CHESS_RESULTS = ('1-0', '0-1', '0.5-0.5')
 CHESS_PAIRINGS_ROUND3 = [(0, 1), (0, 2), (1, 2)]
 
 
@@ -3022,30 +3022,45 @@ def _chess_boards_by_match(matches):
 
 
 def _sync_chess_match_result(match):
-    """Recompute score1/score2 and winner from the three board results."""
+    """Recompute score1/score2 and winner from the three board results.
+
+    Board wins are 1 point, draws 0.5. A 1.5-1.5 team result needs a
+    head-to-head tiebreak; any board edit clears the stored tiebreak.
+    """
     boards = core.ChessBoard.query.filter_by(match_id=match.id).order_by(
         core.ChessBoard.board_number
     ).all()
 
+    # Any board result change invalidates the previous tiebreak attempt.
+    extra = dict(match.extra) if isinstance(match.extra, dict) else {}
+    if 'chess_tiebreak' in extra:
+        extra.pop('chess_tiebreak', None)
+        match.extra = extra or None
+
     if not match.house1_id or not match.house2_id:
         return match.status == 'completed'
 
-    score1 = sum(1 for board in boards if board.result == '1-0')
-    score2 = sum(1 for board in boards if board.result == '0-1')
-    match.score1 = score1
-    match.score2 = score2
+    score1 = sum(board.points1 or 0 for board in boards)
+    score2 = sum(board.points2 or 0 for board in boards)
+    match.score1 = float(score1)
+    match.score2 = float(score2)
 
     finished = (
         len(boards) >= CHESS_BOARDS_PER_MATCH
         and all(board.result in CHESS_RESULTS for board in boards)
     )
-    if finished:
-        # Three decisive boards can only end 3-0 or 2-1, so there is no team draw.
-        match.winner_id = match.house1_id if score1 > score2 else match.house2_id
+    if not finished:
+        match.winner_id = None
+        match.status = 'pending'
+    elif score1 > score2:
+        match.winner_id = match.house1_id
+        match.status = 'completed'
+    elif score2 > score1:
+        match.winner_id = match.house2_id
         match.status = 'completed'
     else:
         match.winner_id = None
-        match.status = 'pending'
+        match.status = 'tiebreak_pending'
     return match.status == 'completed'
 
 
@@ -3058,7 +3073,7 @@ def _save_chess_boards(match, form, form_errors):
         result = (form.get(f'result_{key}') or '').strip()
 
         if result and result not in CHESS_RESULTS:
-            form_errors[key] = 'Each board must have a winner (1-0 or 0-1). Draws are not allowed.'
+            form_errors[key] = 'Each board must be 1-0, 0-1 or a 0.5-0.5 draw.'
             continue
 
         board.result = result or None
@@ -3070,12 +3085,45 @@ def _save_chess_boards(match, form, form_errors):
             board.points1 = 0
             board.points2 = 1
             board.status = 'completed'
+        elif result == '0.5-0.5':
+            board.points1 = 0.5
+            board.points2 = 0.5
+            board.status = 'completed'
         else:
             board.points1 = None
             board.points2 = None
             board.status = 'pending'
 
     _sync_chess_match_result(match)
+
+
+def _record_chess_tiebreak(match, form):
+    """Record the single head-to-head tiebreak game for a tied fixture.
+
+    Returns a user-facing message. Raises ValueError for invalid input.
+    Only the result is stored: player names are not required. A drawn
+    tiebreak keeps the fixture pending and can be overwritten by the next
+    attempt (no history is kept, per CORE decision).
+    """
+    if match.status != 'tiebreak_pending':
+        raise ValueError('This fixture does not need a tiebreak.')
+
+    result = (form.get(f'tiebreak_result_{match.id}') or '').strip()
+    if result not in CHESS_RESULTS:
+        raise ValueError('Tiebreak result must be 1-0, 0-1 or a 0.5-0.5 draw.')
+
+    extra = dict(match.extra) if isinstance(match.extra, dict) else {}
+    extra['chess_tiebreak'] = {'result': result}
+    match.extra = extra
+
+    if result == '0.5-0.5':
+        match.winner_id = None
+        match.status = 'tiebreak_pending'
+        return 'Tiebreak drawn. Replay it with a new player.'
+
+    match.winner_id = match.house1_id if result == '1-0' else match.house2_id
+    match.status = 'completed'
+    return 'Tiebreak saved.'
 
 
 def _delete_chess_rounds(event_obj_id, rounds):
@@ -3150,8 +3198,8 @@ def _chess_standings(event_obj_id):
                     'house_id': house_id,
                     'team_wins': 0,
                     'team_losses': 0,
-                    'board_wins': 0,
-                    'board_losses': 0,
+                    'board_points': 0.0,
+                    'board_points_against': 0.0,
                     'head_to_head_wins': 0
                 }
 
@@ -3161,11 +3209,11 @@ def _chess_standings(event_obj_id):
         score1 = match.get('score1') or 0
         score2 = match.get('score2') or 0
         if house1_id:
-            standings[house1_id]['board_wins'] += score1
-            standings[house1_id]['board_losses'] += score2
+            standings[house1_id]['board_points'] += score1
+            standings[house1_id]['board_points_against'] += score2
         if house2_id:
-            standings[house2_id]['board_wins'] += score2
-            standings[house2_id]['board_losses'] += score1
+            standings[house2_id]['board_points'] += score2
+            standings[house2_id]['board_points_against'] += score1
 
         if match.get('winner_id') == house1_id:
             standings[house1_id]['team_wins'] += 1
@@ -3180,7 +3228,7 @@ def _chess_standings(event_obj_id):
 
     ranked = list(standings.values())
     for row in ranked:
-        row['board_diff'] = row['board_wins'] - row['board_losses']
+        row['board_diff'] = row['board_points'] - row['board_points_against']
         house = _house_by_id(row['house_id'])
         row['house_name'] = house['name'] if house else row['house_id']
 
@@ -3188,7 +3236,7 @@ def _chess_standings(event_obj_id):
         -row['team_wins'],
         -row['head_to_head_wins'],
         -row['board_diff'],
-        -row['board_wins'],
+        -row['board_points'],
         row['house_name']
     ))
     for index, row in enumerate(ranked, start=1):
@@ -3202,7 +3250,7 @@ def _chess_ranking_key(row):
         row['team_wins'],
         row['head_to_head_wins'],
         row['board_diff'],
-        row['board_wins'],
+        row['board_points'],
     )
 
 
@@ -3319,6 +3367,34 @@ def management_chess_round1(key, event_id):
     )
 
     if request.method == 'POST':
+        tiebreak_match_id = request.form.get('save_tiebreak')
+        if tiebreak_match_id:
+            match = (core.db.session.get(core.ChessMatch, int(tiebreak_match_id))
+                     if tiebreak_match_id.isdigit() else None)
+            if not match or match.event_id != event_obj_id or str(match.round) != '1':
+                flash('Invalid tiebreak fixture.', 'error')
+                return redirect(request.url)
+            try:
+                message = _record_chess_tiebreak(match, request.form)
+            except ValueError as exc:
+                core.db.session.rollback()
+                flash(str(exc), 'error')
+                return redirect(request.url)
+            core.db.session.commit()
+            flash(message, 'success' if match.status == 'completed' else 'info')
+
+            has_r2 = core.ChessMatch.query.filter_by(event_id=event_obj_id, round='2').count() > 0
+            if match.status == 'completed' and not has_r2:
+                matches = _rows_to_dicts(
+                    core.ChessMatch.query.filter_by(event_id=event_obj_id, round='1')
+                    .order_by(core.ChessMatch.match_number).all()
+                )
+                if matches and all(m.get('status') == 'completed' for m in matches):
+                    if _generate_chess_round2(event_obj_id):
+                        flash('Round 1 complete. Round 2 fixtures generated.', 'success')
+                        return redirect(url_for('management_chess_round2', key=key, event_id=event_id))
+            return redirect(url_for('management_chess_round1', key=key, event_id=event_id))
+
         if not matches:
             for index in range(1, 7):
                 house1_id = request.form.get(f'match{index}_house1') or None
@@ -3346,7 +3422,7 @@ def management_chess_round1(key, event_id):
             .order_by(core.ChessMatch.match_number).all()
         )
         if form_errors:
-            flash('Fix the highlighted boards. Every board needs a winner; draws are not allowed.', 'error')
+            flash('Fix the highlighted boards. Each board must be 1-0, 0-1 or a 0.5-0.5 draw.', 'error')
         elif matches and all(match.get('status') == 'completed' for match in matches):
             has_r2 = core.ChessMatch.query.filter_by(event_id=event_obj_id, round='2').count() > 0
             if not has_r2 or request.form.get('rebuild_later'):
@@ -3406,6 +3482,34 @@ def management_chess_round2(key, event_id):
         return redirect(url_for('management_chess_round1', key=key, event_id=event_id))
 
     if request.method == 'POST':
+        tiebreak_match_id = request.form.get('save_tiebreak')
+        if tiebreak_match_id:
+            match = (core.db.session.get(core.ChessMatch, int(tiebreak_match_id))
+                     if tiebreak_match_id.isdigit() else None)
+            if not match or match.event_id != event_obj_id or str(match.round) != '2':
+                flash('Invalid tiebreak fixture.', 'error')
+                return redirect(request.url)
+            try:
+                message = _record_chess_tiebreak(match, request.form)
+            except ValueError as exc:
+                core.db.session.rollback()
+                flash(str(exc), 'error')
+                return redirect(request.url)
+            core.db.session.commit()
+            flash(message, 'success' if match.status == 'completed' else 'info')
+
+            has_r3 = core.ChessMatch.query.filter_by(event_id=event_obj_id, round='3').count() > 0
+            if match.status == 'completed' and not has_r3:
+                matches = _rows_to_dicts(
+                    core.ChessMatch.query.filter_by(event_id=event_obj_id, round='2')
+                    .order_by(core.ChessMatch.match_number).all()
+                )
+                if matches and all(m.get('status') == 'completed' for m in matches):
+                    if _generate_chess_round3(event_obj_id):
+                        flash('Round 2 complete. Round 3 generated.', 'success')
+                        return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
+            return redirect(url_for('management_chess_round2', key=key, event_id=event_id))
+
         form_errors = {}
         match_rows = core.ChessMatch.query.filter_by(
             event_id=event_obj_id, round='2'
@@ -3421,7 +3525,7 @@ def management_chess_round2(key, event_id):
             .order_by(core.ChessMatch.match_number).all()
         )
         if form_errors:
-            flash('Fix the highlighted boards. Every board needs a winner; draws are not allowed.', 'error')
+            flash('Fix the highlighted boards. Each board must be 1-0, 0-1 or a 0.5-0.5 draw.', 'error')
         elif matches and all(match.get('status') == 'completed' for match in matches):
             has_r3 = core.ChessMatch.query.filter_by(event_id=event_obj_id, round='3').count() > 0
             if not has_r3 or request.form.get('rebuild_later'):
@@ -3503,6 +3607,23 @@ def management_chess_round3(key, event_id):
                 flash('Final ranking saved, but House points could not be awarded automatically.', 'error')
             return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
 
+        tiebreak_match_id = request.form.get('save_tiebreak')
+        if tiebreak_match_id:
+            match = (core.db.session.get(core.ChessMatch, int(tiebreak_match_id))
+                     if tiebreak_match_id.isdigit() else None)
+            if not match or match.event_id != event_obj_id or str(match.round) != '3':
+                flash('Invalid tiebreak fixture.', 'error')
+                return redirect(request.url)
+            try:
+                message = _record_chess_tiebreak(match, request.form)
+            except ValueError as exc:
+                core.db.session.rollback()
+                flash(str(exc), 'error')
+                return redirect(request.url)
+            core.db.session.commit()
+            flash(message, 'success' if match.status == 'completed' else 'info')
+            return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
+
         form_errors = {}
         match_rows = core.ChessMatch.query.filter_by(
             event_id=event_obj_id, round='3'
@@ -3514,7 +3635,7 @@ def management_chess_round3(key, event_id):
         core.db.session.commit()
 
         if form_errors:
-            flash('Fix the highlighted boards. Every board needs a winner; draws are not allowed.', 'error')
+            flash('Fix the highlighted boards. Each board must be 1-0, 0-1 or a 0.5-0.5 draw.', 'error')
             return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
 
         matches = _rows_to_dicts(

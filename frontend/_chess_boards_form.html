@@ -3,24 +3,28 @@
 {% set form_errors = form_errors if form_errors is defined else {} %}
 
 <div style="background: #e8f4f8; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; color: #133a55;">
-    <strong>Scoring:</strong> a board win is worth 1 point; a board loss is worth 0. Draws are not allowed.
-    The House winning the majority of the three boards wins the fixture (2-1 or 3-0).
+    <strong>Scoring:</strong> a board win is worth 1 point, a draw 0.5, a loss 0. If the three boards
+    add up to 1.5–1.5, a head-to-head tiebreak decides the fixture.
 </div>
 
 <form method="POST">
     {% for m in matches %}
+    {% set tb = m.chess_tiebreak if m.chess_tiebreak is defined else none %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 1.25rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
             <div style="font-weight: 700; color: var(--uwc-blue);">
                 Fixture #{{ m.match_number }}
                 <span style="font-weight: 400; color: var(--text-light); margin-left: 0.5rem;">
-                    {% if m.status == 'completed' %}Completed{% elif m.status == 'pending' %}In progress{% else %}Scheduled{% endif %}
+                    {% if m.status == 'completed' %}Completed
+                    {% elif m.status == 'tiebreak_pending' %}Tiebreak needed
+                    {% elif m.status == 'pending' %}In progress
+                    {% else %}Scheduled{% endif %}
                 </span>
             </div>
             <div style="font-weight: 700;">
                 {{ m.house1_name }}
                 <span style="display: inline-block; min-width: 3rem; text-align: center; padding: 0.15rem 0.5rem; background: #f0f4f8; border-radius: 6px;">
-                    {{ m.score1 if m.score1 is not none else 0 }} : {{ m.score2 if m.score2 is not none else 0 }}
+                    {{ '%g'|format(m.score1 or 0) }} : {{ '%g'|format(m.score2 or 0) }}
                 </span>
                 {{ m.house2_name }}
             </div>
@@ -41,6 +45,7 @@
                 <option value="" {% if not current_result %}selected{% endif %}>- not played -</option>
                 <option value="1-0" {% if current_result == '1-0' %}selected{% endif %}>{{ m.house1_name }} wins</option>
                 <option value="0-1" {% if current_result == '0-1' %}selected{% endif %}>{{ m.house2_name }} wins</option>
+                <option value="0.5-0.5" {% if current_result == '0.5-0.5' %}selected{% endif %}>Draw / ½–½</option>
             </select>
         </div>
         {% if form_errors.get(board_key) %}
@@ -48,15 +53,42 @@
         {% endif %}
         {% endfor %}
         {% endif %}
+
+        {% if m.status == 'tiebreak_pending' %}
+        <div style="margin-top: 1rem; padding: 1rem; background: #fff3cd; border-radius: 10px;">
+            <div style="font-weight: 700; color: #856404; margin-bottom: 0.5rem;">
+                Head-to-head tiebreak needed (1.5–1.5)
+            </div>
+            {% if tb %}
+            <div style="font-size: 0.9rem; color: #856404; margin-bottom: 0.75rem;">
+                Last attempt:
+                {% if tb.result == '1-0' %}{{ m.house1_name }} won
+                {% elif tb.result == '0-1' %}{{ m.house2_name }} won
+                {% else %}draw — replay with a new player{% endif %}
+            </div>
+            {% endif %}
+            <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.6rem;">
+                <select name="tiebreak_result_{{ m._id }}" style="padding: 0.55rem; border: 1px solid #ddd; border-radius: 8px; min-width: 200px;">
+                    <option value="1-0" {% if tb and tb.result == '1-0' %}selected{% endif %}>{{ m.house1_name }} wins</option>
+                    <option value="0-1" {% if tb and tb.result == '0-1' %}selected{% endif %}>{{ m.house2_name }} wins</option>
+                    <option value="0.5-0.5" {% if tb and tb.result == '0.5-0.5' %}selected{% endif %}>Draw (replay)</option>
+                </select>
+                <button type="submit" name="save_tiebreak" value="{{ m._id }}"
+                        style="background: #F2A900; color: #fff; border: none; padding: 0.7rem 1.25rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                    Save Tiebreak
+                </button>
+            </div>
+        </div>
+        {% elif tb %}
+        <div style="margin-top: 1rem; padding: 0.75rem 1rem; background: #e8f4f8; border-radius: 10px; color: var(--uwc-blue); font-size: 0.9rem;">
+            Tiebreak:
+            {% if tb.result == '1-0' %}{{ m.house1_name }} won
+            {% elif tb.result == '0-1' %}{{ m.house2_name }} won
+            {% else %}draw{% endif %}
+        </div>
+        {% endif %}
     </div>
     {% endfor %}
-
-    {% if has_later_rounds is defined and has_later_rounds %}
-    <label style="display:flex;gap:.6rem;align-items:flex-start;margin-bottom:1rem;padding:.85rem;background:#fff3cd;border-radius:10px;color:#856404;font-size:.9rem;">
-        <input type="checkbox" name="rebuild_later" value="1" style="margin-top:.2rem;">
-        <span><strong>Upload results and rebuild later rounds</strong> — later fixtures and results will be cleared and regenerated from the new winners.</span>
-    </label>
-    {% endif %}
 
     <button type="submit" style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
         Save Board Results

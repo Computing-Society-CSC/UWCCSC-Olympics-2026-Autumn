@@ -7,7 +7,8 @@
         <div>
             <h1 style="color: var(--uwc-blue); margin: 0;">{{ event.name }} - Round 3</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem; max-width: 760px;">
-                The three remaining Houses play each other once. Every fixture uses the three-board format and draws are not allowed.
+                The three remaining Houses play each other once. Every fixture uses the three-board format
+                (win 1, draw 0.5); a 1.5–1.5 result goes to a head-to-head tiebreak.
                 The final 1st/2nd/3rd order is generated automatically when the standings are unique; if Houses are tied, you will be asked to choose.
             </p>
         </div>
@@ -40,8 +41,8 @@
                         <th style="padding: 0.75rem 0.5rem; text-align: left;">House</th>
                         <th style="padding: 0.75rem 0.5rem; text-align: center;">Team W</th>
                         <th style="padding: 0.75rem 0.5rem; text-align: center;">Team L</th>
-                        <th style="padding: 0.75rem 0.5rem; text-align: center;">Board W</th>
-                        <th style="padding: 0.75rem 0.5rem; text-align: center;">Board L</th>
+                        <th style="padding: 0.75rem 0.5rem; text-align: center;">Board Pts</th>
+                        <th style="padding: 0.75rem 0.5rem; text-align: center;">Board Pts Against</th>
                         <th style="padding: 0.75rem 0.5rem; text-align: center;">Board Diff</th>
                     </tr>
                 </thead>
@@ -52,23 +53,23 @@
                         <td style="padding: 0.75rem 0.5rem; font-weight: 600;">{{ row.house_name }}</td>
                         <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.team_wins }}</td>
                         <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.team_losses }}</td>
-                        <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.board_wins }}</td>
-                        <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.board_losses }}</td>
-                        <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.board_diff }}</td>
+                        <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ '%g'|format(row.board_points) }}</td>
+                        <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ '%g'|format(row.board_points_against) }}</td>
+                        <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ '%g'|format(row.board_diff) }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         <p style="color: var(--text-light); margin: 0.75rem 0 0; font-size: 0.9rem;">
-            Board points: each board win = 1, each board loss = 0. The rulebook leaves tied team records to the organiser.
+            Board points: win = 1, draw = 0.5, loss = 0. A 1.5–1.5 fixture is decided by a head-to-head tiebreak.
         </p>
     </div>
 
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; margin-top: 1.5rem; box-shadow: var(--shadow-subtle);">
         <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Final Ranking</h4>
         <p style="color: var(--text-light); margin-bottom: 1rem;">
-            House points: 1st 75, 2nd 65, 3rd 55. Unique standings are ranked and awarded automatically;
+            House points: 1st 50, 2nd 45, 3rd 40. Unique standings are ranked and awarded automatically;
             only tied records require a manual choice.
         </p>
 

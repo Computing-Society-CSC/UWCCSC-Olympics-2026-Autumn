@@ -179,14 +179,17 @@ class GeneralMatch(db.Model, MatchMixin):
 
 
 class ChessMatch(db.Model, MatchMixin):
-    """House-vs-House team fixture. score1/score2 store boards won (0-3)."""
+    """House-vs-House team fixture. score1/score2 store board points (0-3, 0.5 steps)."""
     __tablename__ = 'chess_matches'
 
     id = db.Column(db.Integer, primary_key=True)
+    # Override the integer mixin columns: a drawn board is worth 0.5.
+    score1 = db.Column(db.Float, nullable=True)
+    score2 = db.Column(db.Float, nullable=True)
 
 
 class ChessBoard(db.Model):
-    """One board (1-3) inside a ChessMatch. result is '1-0' or '0-1'; no draws allowed."""
+    """One board (1-3) inside a ChessMatch. result is '1-0', '0-1' or '0.5-0.5'."""
     __tablename__ = 'chess_boards'
 
     id = db.Column(db.Integer, primary_key=True)
@@ -197,8 +200,8 @@ class ChessBoard(db.Model):
     house1_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
     house2_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
     result = db.Column(db.String(8), nullable=True)
-    points1 = db.Column(db.Integer, nullable=True)
-    points2 = db.Column(db.Integer, nullable=True)
+    points1 = db.Column(db.Float, nullable=True)
+    points2 = db.Column(db.Float, nullable=True)
     status = db.Column(db.String(20), nullable=False, default='pending')
     extra = db.Column(db.JSON, nullable=True)
 

@@ -665,3 +665,23 @@ DEALLOCATE PREPARE stmt;
 -- 6) mixed_teams / mixed_finals
 DROP TABLE IF EXISTS `mixed_finals`;
 DROP TABLE IF EXISTS `mixed_teams`;
+
+-- =============================================================================
+-- Schema change: 2026-11-05
+-- Chess: individual draws (0.5) and a head-to-head tiebreak.
+-- -----------------------------------------------------------------------------
+-- Chess matches/boards now store half points, so score1/score2 and points1/2
+-- must be FLOAT. No new table is needed: the single tiebreak attempt is stored
+-- in chess_matches.extra JSON under "chess_tiebreak" (no history kept).
+-- Safe to run more than once; MODIFY is idempotent.
+-- =============================================================================
+
+USE `olympics2026`;
+
+ALTER TABLE `chess_matches`
+    MODIFY `score1` FLOAT NULL,
+    MODIFY `score2` FLOAT NULL;
+
+ALTER TABLE `chess_boards`
+    MODIFY `points1` FLOAT NULL,
+    MODIFY `points2` FLOAT NULL;

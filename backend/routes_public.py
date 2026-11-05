@@ -1364,8 +1364,8 @@ def _chess_standings(event_obj_id):
                     'house_id': house_id,
                     'team_wins': 0,
                     'team_losses': 0,
-                    'board_wins': 0,
-                    'board_losses': 0,
+                    'board_points': 0.0,
+                    'board_points_against': 0.0,
                     'head_to_head_wins': 0
                 }
 
@@ -1375,11 +1375,11 @@ def _chess_standings(event_obj_id):
         score1 = match.get('score1') or 0
         score2 = match.get('score2') or 0
         if house1_id:
-            standings[house1_id]['board_wins'] += score1
-            standings[house1_id]['board_losses'] += score2
+            standings[house1_id]['board_points'] += score1
+            standings[house1_id]['board_points_against'] += score2
         if house2_id:
-            standings[house2_id]['board_wins'] += score2
-            standings[house2_id]['board_losses'] += score1
+            standings[house2_id]['board_points'] += score2
+            standings[house2_id]['board_points_against'] += score1
 
         if match.get('winner_id') == house1_id:
             standings[house1_id]['team_wins'] += 1
@@ -1394,7 +1394,7 @@ def _chess_standings(event_obj_id):
 
     ranked = list(standings.values())
     for row in ranked:
-        row['board_diff'] = row['board_wins'] - row['board_losses']
+        row['board_diff'] = row['board_points'] - row['board_points_against']
         house = _house_by_id(row['house_id'])
         row['house_name'] = house['name'] if house else row['house_id']
 
@@ -1402,7 +1402,7 @@ def _chess_standings(event_obj_id):
         -row['team_wins'],
         -row['head_to_head_wins'],
         -row['board_diff'],
-        -row['board_wins'],
+        -row['board_points'],
         row['house_name']
     ))
     for index, row in enumerate(ranked, start=1):

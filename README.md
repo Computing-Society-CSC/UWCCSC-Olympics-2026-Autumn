@@ -34,6 +34,7 @@ schema in `database/schema_mysql.sql`.
 - **Swimming**: 50m freestyle, 50m breaststroke, and the 4×50m mixed relay
 - **Football**: 12 houses → 6 → 3 → 3-house round robin · 7v7 · 15 minutes; knockout ties go to penalties; Round 3 uses win 3 / draw 1 / loss 0
 - **Food Eating**: three challenge rounds, 12–1 points per round, cumulative final ranking
+- **Speed Chess**: 3 boards per fixture; win 1, draw 0.5; a 1.5–1.5 fixture goes to a head-to-head tiebreak
 - **Category**: Individual / Team / House is auto-selected from the sport and can still be overridden
 - **Gender**: each event can be tagged Male / Female / Mixed. Create separate Male and Female events for split draws; this also drives the B3/C5 placement bonus.
 
