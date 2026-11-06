@@ -79,6 +79,10 @@ def _player_by_id(player_id):
     return _model_to_dict(core.db.session.get(core.Player, player_id))
 
 
+def _player_by_house(house_id):
+    return _model_to_dict(core.Player.query.filter_by(house_id1=house_id).first())
+
+
 def _all_houses(order_by=None):
     query = core.House.query
     if order_by is not None:
@@ -140,6 +144,17 @@ def _get_public_points_context():
     }
 
 
+def _final_ranking_map_from_event(event):
+    stored = event.get('final_ranking') if isinstance(event, dict) else None
+    if isinstance(stored, dict):
+        return {
+            house_id: position
+            for house_id, position in stored.items()
+            if position in ('1st', '2nd', '3rd')
+        }
+    return {}
+
+
 def _build_public_house_points_breakdown():
     houses = _all_houses(core.House.id)
     context = _get_public_points_context()
@@ -165,6 +180,33 @@ def _build_public_house_points_breakdown():
     player_cache = {}
     for event in events:
         category = event.get('category', 'Individual')
+
+        # Manual final ranking maps may contain equal ranks; they take
+        # precedence over the legacy 1st/2nd/3rd podium columns.
+        ranking_map = _final_ranking_map_from_event(event)
+        if ranking_map:
+            for house_id, pos in ranking_map.items():
+                if house_id not in house_rows:
+                    continue
+                player = _player_by_house(house_id)
+                if not player:
+                    continue
+                points = calculate_event_points(event, pos, house_id)
+                house_rows[house_id]['points'] += points
+                house_rows[house_id]['entries'].append({
+                    'type': 'event',
+                    'event_id': event.get('_id'),
+                    'event_name': event.get('name', 'Unnamed Event'),
+                    'event_type': event.get('event_type', 'general'),
+                    'category': category,
+                    'position': pos,
+                    'player_name': player.get('name', 'Unknown Player'),
+                    'points': points,
+                    'start_time': event.get('start_time'),
+                    'location': event.get('location', 'TBD')
+                })
+            continue
+
         for pos_key, pos in [('manual_1st_player_id', '1st'),
                              ('manual_2nd_player_id', '2nd'),
                              ('manual_3rd_player_id', '3rd')]:

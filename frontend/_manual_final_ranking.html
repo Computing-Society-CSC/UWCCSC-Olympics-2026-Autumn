@@ -1,0 +1,47 @@
+<!-- frontend/_manual_final_ranking.html - manual final ranking when the last round is tied -->
+{% if manual_has_tie %}
+<div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1.5rem; margin-top: 1.5rem;">
+    <h4 style="color: #856404; margin-bottom: 0.5rem;">Final Ranking — Tie Detected</h4>
+    <p style="color: #856404; margin-bottom: 1rem;">
+        The final standings are tied. Assign 1st, 2nd or 3rd to every finalist.
+        The same rank may be given to more than one House; House points follow the chosen ranks.
+    </p>
+
+    <form method="POST">
+        <input type="hidden" name="save_final_ranking" value="1">
+        <div style="display: grid; gap: 0.75rem; margin-bottom: 1rem;">
+            {% for finalist in manual_finalists %}
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 0.75rem; align-items: center;">
+                <div style="font-weight: 600; min-width: 0;">{{ finalist.house_name }}</div>
+                <select name="rank_{{ finalist.house_id }}" required
+                        style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box;">
+                    <option value="">Select rank</option>
+                    <option value="1" {% if manual_saved_ranking.get(finalist.house_id) == '1st' %}selected{% endif %}>1st</option>
+                    <option value="2" {% if manual_saved_ranking.get(finalist.house_id) == '2nd' %}selected{% endif %}>2nd</option>
+                    <option value="3" {% if manual_saved_ranking.get(finalist.house_id) == '3rd' %}selected{% endif %}>3rd</option>
+                </select>
+            </div>
+            {% endfor %}
+        </div>
+
+        <button type="submit"
+                style="width: 100%; background: #dc3545; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.05rem; cursor: pointer;">
+            Save Final Ranking &amp; Award House Points
+        </button>
+    </form>
+
+    {% if manual_saved_ranking %}
+    <div style="margin-top: 1rem; color: #856404;">
+        Saved ranking:
+        <ul style="margin: 0.5rem 0 0 1.25rem; padding: 0;">
+            {% for finalist in manual_finalists %}
+            {% set saved_position = manual_saved_ranking.get(finalist.house_id) %}
+            {% if saved_position %}
+            <li>{{ finalist.house_name }}: {{ saved_position }}</li>
+            {% endif %}
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endif %}

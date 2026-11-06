@@ -139,20 +139,34 @@
                 </div>
                 {% endif %}
             </div>
-            {% else %}
-            <div class="match-row{% if winner_only and event.general_type != 'dodgeball' %} match-row-winner{% endif %}">
-                <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}</div>
-                {% if event.general_type == 'dodgeball' %}
-                <input type="number" name="left1_{{ m._id }}" value="{{ m.left1 if m.left1 is not none else 0 }}" min="0"
-                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="left2_{{ m._id }}" value="{{ m.left2 if m.left2 is not none else 0 }}" min="0"
-                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <select name="dq_{{ m._id }}" style="width: 100%; margin-top: 0.4rem; padding: 0.6rem; border: 1px solid #f5c2c7; border-radius: 8px; color: #a61b1b;">
+            {% elif event.general_type == 'dodgeball' %}
+            <div class="dodgeball-card">
+                <div class="dodgeball-teams">
+                    <div class="dodgeball-team">{{ m.house1_name }}</div>
+                    <div class="dodgeball-vs">vs</div>
+                    <div class="dodgeball-team dodgeball-team-right">{{ m.house2_name }}</div>
+                </div>
+                <div class="dodgeball-inputs">
+                    <label class="dodgeball-input">
+                        <span>{{ m.house1_name }} players left</span>
+                        <input type="number" name="left1_{{ m._id }}" value="{{ m.left1 if m.left1 is not none else 0 }}" min="0">
+                    </label>
+                    <label class="dodgeball-input">
+                        <span>{{ m.house2_name }} players left</span>
+                        <input type="number" name="left2_{{ m._id }}" value="{{ m.left2 if m.left2 is not none else 0 }}" min="0">
+                    </label>
+                </div>
+                <select name="dq_{{ m._id }}" class="dodgeball-dq">
                     <option value="">No disqualification</option>
                     {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.dq_house_id == m.house1_id %}selected{% endif %}>DQ: {{ m.house1_name }}</option>{% endif %}
                     {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.dq_house_id == m.house2_id %}selected{% endif %}>DQ: {{ m.house2_name }}</option>{% endif %}
                 </select>
-                {% elif winner_only %}
+                <div class="dodgeball-hint">Enter players left. One side must be 0 (the losing side).</div>
+            </div>
+            {% else %}
+            <div class="match-row{% if winner_only %} match-row-winner{% endif %}">
+                <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}</div>
+                {% if winner_only %}
                 <div class="match-winner-cell">
                     <select name="winner_{{ m._id }}" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select Winner</option>
@@ -168,11 +182,6 @@
                 {% endif %}
                 <div style="font-weight: 600; padding-left: 0.5rem;">{{ m.house2_name }}</div>
             </div>
-            {% if event.general_type == 'dodgeball' %}
-            <div style="margin: -0.25rem 0 0.75rem 0; color: var(--text-light); font-size: 0.85rem; text-align: center;">
-                Enter players left. One side must be 0 (losing side).
-            </div>
-            {% endif %}
             {% endif %}
             {% endfor %}
 
@@ -221,6 +230,94 @@
         </div>
     </div>
     {% endif %}
+
+    {% include '_manual_final_ranking.html' %}
     {% endif %}
 </div>
+
+<style>
+    /* Dodgeball: team names, two labelled survivor inputs, then DQ. */
+    .dodgeball-card {
+        border: 1px solid #eee;
+        border-radius: 12px;
+        background: #fff;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    .dodgeball-teams {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 600;
+        margin-bottom: 0.75rem;
+    }
+    .dodgeball-team {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .dodgeball-team-right {
+        text-align: right;
+    }
+    .dodgeball-vs {
+        color: var(--text-light);
+        font-size: 0.8rem;
+        text-transform: uppercase;
+    }
+    .dodgeball-inputs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+    }
+    .dodgeball-input {
+        display: grid;
+        gap: 0.3rem;
+        min-width: 0;
+        font-size: 0.85rem;
+        color: var(--text-light);
+    }
+    .dodgeball-input span {
+        overflow-wrap: anywhere;
+    }
+    .dodgeball-input input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.6rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        text-align: center;
+        font-size: 1rem;
+    }
+    .dodgeball-dq {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.6rem;
+        border: 1px solid #f5c2c7;
+        border-radius: 8px;
+        color: #a61b1b;
+        margin-bottom: 0.5rem;
+    }
+    .dodgeball-hint {
+        text-align: center;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+    @media (max-width: 480px) {
+        .dodgeball-teams {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.15rem;
+            text-align: center;
+        }
+        .dodgeball-team-right {
+            text-align: center;
+        }
+        .dodgeball-vs {
+            display: none;
+        }
+        .dodgeball-inputs {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+</style>
 {% endblock %}

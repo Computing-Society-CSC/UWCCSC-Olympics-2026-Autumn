@@ -197,6 +197,34 @@ def _build_house_points_breakdown():
 
     for event in events:
         category = event.get('category', 'Individual')
+
+        # Manual final ranking maps (general / football / archery / long jump)
+        # may contain equal ranks, so they take precedence over the three
+        # legacy podium columns.
+        ranking_map = _final_ranking_map_from_event(event)
+        if ranking_map:
+            for house_id, pos in ranking_map.items():
+                if house_id not in house_lookup:
+                    continue
+                player = _player_by_house(house_id)
+                if not player:
+                    continue
+                points = calculate_event_points(event, pos, house_id)
+                house_lookup[house_id]['competition_points'] += points
+                house_lookup[house_id]['entries'].append({
+                    'type': 'event',
+                    'event_id': event['_id'],
+                    'event_name': event.get('name', 'Unnamed Event'),
+                    'event_type': event.get('event_type', 'general'),
+                    'category': category,
+                    'position': pos,
+                    'player_name': player.get('name', 'Unknown Player'),
+                    'points': points,
+                    'start_time': event.get('start_time'),
+                    'location': event.get('location', 'TBD')
+                })
+            continue
+
         for pos_key, pos in [('manual_1st_player_id', '1st'),
                              ('manual_2nd_player_id', '2nd'),
                              ('manual_3rd_player_id', '3rd')]:
@@ -895,7 +923,22 @@ def management_track_field_long_jump(key, event_id):
         _get_or_create(core.TrackFieldLongJump, {'event_id': event_obj_id, 'house_id': house['_id']})
     core.db.session.commit()
 
+    results, ranked = _long_jump_results_and_ranked(event_obj_id)
+
     if request.method == 'POST':
+        if request.form.get('save_final_ranking'):
+            candidates = _long_jump_candidates(ranked)
+            valid_ids = [row['house_id'] for row in candidates]
+            ranking_map = _parse_final_ranking_form(request.form, valid_ids)
+            if ranking_map is None:
+                flash('Choose 1st, 2nd or 3rd for every finalist. Equal ranks are allowed.', 'error')
+                return redirect(request.url)
+            if _apply_final_ranking(event_obj_id, ranking_map):
+                flash('Final ranking saved and House points awarded.', 'success')
+            else:
+                flash('Final ranking could not be saved.', 'error')
+            return redirect(url_for('management_track_field_long_jump', key=key, event_id=event_id))
+
         for house in houses:
             h_id = house['_id']
             a1_raw = request.form.get(f'{h_id}_attempt1', '')
@@ -918,17 +961,7 @@ def management_track_field_long_jump(key, event_id):
         core.db.session.commit()
 
         flash('Long jump results updated!', 'success')
-
-    results = _rows_to_dicts(
-        core.TrackFieldLongJump.query.filter_by(event_id=event_obj_id).order_by(core.TrackFieldLongJump.house_id).all()
-    )
-    for row in results:
-        house = _house_by_id(row.get('house_id'))
-        row['house_name'] = house['name'] if house else row.get('house_id')
-    ranked = [r for r in results if r.get('best') is not None]
-    ranked.sort(key=lambda x: x['best'], reverse=True)
-    for idx, row in enumerate(ranked, start=1):
-        row['rank'] = idx
+        results, ranked = _long_jump_results_and_ranked(event_obj_id)
 
     all_complete = True
     for row in results:
@@ -937,15 +970,35 @@ def management_track_field_long_jump(key, event_id):
                 all_complete = False
                 break
 
-    if all_complete and len(ranked) >= 3:
-        _apply_house_winners(event_obj_id, ranked[0]['house_id'], ranked[1]['house_id'], ranked[2]['house_id'])
+    has_tie = (
+        all_complete
+        and len(ranked) >= 3
+        and _long_jump_has_ranking_tie(ranked)
+    )
+    saved_ranking = _final_ranking_map_from_event(event)
+    candidates = _long_jump_candidates(ranked)
+
+    # Unique top three are applied automatically; ties wait for a manual choice.
+    if all_complete and len(ranked) >= 3 and not has_tie:
+        auto_map = {
+            ranked[0]['house_id']: '1st',
+            ranked[1]['house_id']: '2nd',
+            ranked[2]['house_id']: '3rd',
+        }
+        if saved_ranking != auto_map:
+            _apply_final_ranking(event_obj_id, auto_map)
+            event = _event_by_id(event_id)
+            saved_ranking = auto_map
 
     return render_template('management_track_field_long_jump.html',
                          key=key,
                          event=event,
                          results=results,
                          ranked=ranked,
-                         houses=houses)
+                         houses=houses,
+                         manual_has_tie=has_tie,
+                         manual_finalists=candidates,
+                         manual_saved_ranking=saved_ranking)
 
 # ============= Swimming (House-Based) =============
 def _ensure_swimming_heats(event_obj_id):
@@ -1708,6 +1761,19 @@ def management_football_round3(key, event_id):
     )
 
     if request.method == 'POST':
+        if request.form.get('save_final_ranking'):
+            standings_for_form = _football_standings(matches)
+            valid_ids = [row['house_id'] for row in standings_for_form]
+            ranking_map = _parse_final_ranking_form(request.form, valid_ids)
+            if ranking_map is None:
+                flash('Choose 1st, 2nd or 3rd for every finalist. Equal ranks are allowed.', 'error')
+                return redirect(request.url)
+            if _apply_final_ranking(event_obj_id, ranking_map):
+                flash('Final ranking saved and House points awarded.', 'success')
+            else:
+                flash('Final ranking could not be saved.', 'error')
+            return redirect(url_for('management_football_round3', key=key, event_id=event_id))
+
         parsed = []
         for m in matches:
             match_id = str(m['_id'])
@@ -1745,9 +1811,16 @@ def management_football_round3(key, event_id):
         standings = _football_standings(matches)
         if len(standings) >= 3 and all(m.get('score1') is not None and m.get('score2') is not None
                                        for m in matches):
-            _apply_house_winners(event_obj_id, standings[0]['house_id'],
-                                 standings[1]['house_id'], standings[2]['house_id'])
-            flash('Round 3 completed! Winners updated.', 'success')
+            if _football_has_ranking_tie(standings):
+                flash('Round 3 complete. Some Houses are tied; please choose the final ranking manually.', 'info')
+            else:
+                auto_map = {
+                    standings[0]['house_id']: '1st',
+                    standings[1]['house_id']: '2nd',
+                    standings[2]['house_id']: '3rd',
+                }
+                _apply_final_ranking(event_obj_id, auto_map)
+                flash('Round 3 completed! Final ranking and House points updated.', 'success')
         else:
             flash('Round 3 scores updated!', 'success')
         return redirect(url_for('management_football_round3', key=key, event_id=event_id))
@@ -1759,12 +1832,37 @@ def management_football_round3(key, event_id):
         m['house2_name'] = house2['name'] if house2 else 'N/A'
 
     standings = _football_standings(matches)
+    all_completed = (
+        len(matches) >= 3
+        and all(m.get('score1') is not None and m.get('score2') is not None for m in matches)
+    )
+    has_tie = (
+        all_completed
+        and len(standings) >= 3
+        and _football_has_ranking_tie(standings)
+    )
+    saved_ranking = _final_ranking_map_from_event(event)
+
+    # Unique standings are applied automatically; ties wait for a manual choice.
+    if all_completed and len(standings) >= 3 and not has_tie:
+        auto_map = {
+            standings[0]['house_id']: '1st',
+            standings[1]['house_id']: '2nd',
+            standings[2]['house_id']: '3rd',
+        }
+        if saved_ranking != auto_map:
+            _apply_final_ranking(event_obj_id, auto_map)
+            event = _event_by_id(event_id)
+            saved_ranking = auto_map
 
     return render_template('management_football_round3.html',
                            key=key,
                            event=event,
                            matches=matches,
-                           standings=standings)
+                           standings=standings,
+                           manual_has_tie=has_tie,
+                           manual_finalists=standings,
+                           manual_saved_ranking=saved_ranking)
 
 # ============= Edit event =============
 @core.app.route('/<key>/management/matches/edit/<string:event_id>/', methods=['GET', 'POST'])
@@ -2056,6 +2154,181 @@ def management_release_time(key):
                          start_from_setting=get_configured_start_date() is not None)
 
 # ============= House-Based Winners Helper =============
+FINAL_RANKING_KEY = 'final_ranking'
+FINAL_POSITION_ORDER = ('1st', '2nd', '3rd')
+FINAL_POSITIONS = {'1': '1st', '2': '2nd', '3': '3rd'}
+
+
+def _final_ranking_map_from_event(event):
+    """Return the manual final ranking map stored in an event, e.g. {house_id: '1st'}."""
+    stored = event.get(FINAL_RANKING_KEY) if isinstance(event, dict) else None
+    if isinstance(stored, dict):
+        return {
+            house_id: position
+            for house_id, position in stored.items()
+            if position in FINAL_POSITION_ORDER
+        }
+    return {}
+
+
+def _parse_final_ranking_form(form, valid_house_ids):
+    """Read rank_<house_id> fields; equal ranks are allowed. Returns None when incomplete."""
+    ranking_map = {}
+    for house_id in valid_house_ids:
+        raw_rank = (form.get(f'rank_{house_id}') or '').strip()
+        if raw_rank not in FINAL_POSITIONS:
+            return None
+        ranking_map[house_id] = FINAL_POSITIONS[raw_rank]
+    return ranking_map
+
+
+def _apply_final_ranking(event_obj_id, ranking_map):
+    """Store a manual final ranking; House points are derived from this map."""
+    event_model = core.db.session.get(core.Event, event_obj_id)
+    if not event_model or not ranking_map:
+        return False
+
+    extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
+    extra[FINAL_RANKING_KEY] = dict(ranking_map)
+    event_model.extra = extra
+    event_model.status = 2
+
+    # Legacy podium columns drive the event-list winner label and the public
+    # "scored events" filter. Equal ranks may leave one or two columns empty.
+    for position, column in (
+        ('1st', 'manual_1st_player_id'),
+        ('2nd', 'manual_2nd_player_id'),
+        ('3rd', 'manual_3rd_player_id'),
+    ):
+        house_id = next(
+            (house for house, rank in ranking_map.items() if rank == position),
+            None
+        )
+        player = _player_by_house(house_id) if house_id else None
+        setattr(event_model, column, player['_id'] if player else None)
+
+    core.db.session.commit()
+    return True
+
+
+def _adjacent_ranking_keys_tie(keys):
+    return any(
+        keys[index] == keys[index + 1]
+        for index in range(len(keys) - 1)
+    )
+
+
+def _general_rank_key(row, general_type):
+    """Stats that decide a general-event round-robin rank, excluding the name fallback."""
+    if general_type == 'dodgeball':
+        return (row.get('wins', 0), row.get('survivors', 0))
+    if general_type == 'badminton':
+        return (row.get('wins', 0), row.get('points_for', 0))
+    return (row.get('wins', 0), row.get('diff', 0), row.get('points_for', 0))
+
+
+def _general_has_ranking_tie(standings, general_type):
+    keys = [_general_rank_key(row, general_type) for row in standings]
+    return _adjacent_ranking_keys_tie(keys)
+
+
+def _football_has_ranking_tie(standings):
+    keys = [
+        (row.get('points', 0), row.get('diff', 0), row.get('points_for', 0))
+        for row in standings
+    ]
+    return _adjacent_ranking_keys_tie(keys)
+
+
+def _long_jump_candidates(ranked):
+    """Top-three candidates, including anyone tied with the third-best distance."""
+    if len(ranked) <= 3:
+        return list(ranked)
+    third_best = ranked[2].get('best')
+    return [row for row in ranked if row.get('best') is not None and row.get('best') >= third_best]
+
+
+def _long_jump_has_ranking_tie(ranked):
+    if len(ranked) < 3:
+        return False
+    top_three = ranked[:3]
+    if len({row.get('best') for row in top_three}) < len(top_three):
+        return True
+    return len(ranked) > 3 and ranked[2].get('best') == ranked[3].get('best')
+
+
+def _long_jump_results_and_ranked(event_obj_id):
+    results = _rows_to_dicts(
+        core.TrackFieldLongJump.query.filter_by(event_id=event_obj_id)
+        .order_by(core.TrackFieldLongJump.house_id).all()
+    )
+    for row in results:
+        house = _house_by_id(row.get('house_id'))
+        row['house_name'] = house['name'] if house else row.get('house_id')
+    ranked = [row for row in results if row.get('best') is not None]
+    ranked.sort(key=lambda row: row['best'], reverse=True)
+    for index, row in enumerate(ranked, start=1):
+        row['rank'] = index
+    return results, ranked
+
+
+def _archery_has_ranking_tie(finals):
+    gold = next((row for row in finals if row.get('round') == 'gold'), None)
+    bronze = next((row for row in finals if row.get('round') == 'bronze'), None)
+    if not gold or not bronze:
+        return False
+    if gold.get('status') != 'completed' or bronze.get('status') != 'completed':
+        return False
+    return (
+        gold.get('score1') is not None
+        and gold.get('score1') == gold.get('score2')
+    ) or (
+        bronze.get('score1') is not None
+        and bronze.get('score1') == bronze.get('score2')
+    )
+
+
+def _archery_finalists(finals):
+    """Return the Houses that need a manual rank: both gold finalists, plus
+    both bronze finalists when the bronze final is tied, otherwise the bronze winner."""
+    gold = next((row for row in finals if row.get('round') == 'gold'), None)
+    bronze = next((row for row in finals if row.get('round') == 'bronze'), None)
+    if not gold or not bronze:
+        return []
+
+    candidates = []
+    seen = set()
+
+    def add(house_id, house_name):
+        if not house_id or house_id in seen:
+            return
+        seen.add(house_id)
+        candidates.append({
+            'house_id': house_id,
+            'house_name': house_name or house_id,
+        })
+
+    add(gold.get('house1_id'), gold.get('house1_name'))
+    add(gold.get('house2_id'), gold.get('house2_name'))
+
+    bronze_tied = (
+        bronze.get('status') == 'completed'
+        and bronze.get('score1') is not None
+        and bronze.get('score1') == bronze.get('score2')
+    )
+    if bronze_tied:
+        add(bronze.get('house1_id'), bronze.get('house1_name'))
+        add(bronze.get('house2_id'), bronze.get('house2_name'))
+    else:
+        winner_id = bronze.get('winner_id')
+        if winner_id == bronze.get('house1_id'):
+            add(winner_id, bronze.get('house1_name'))
+        elif winner_id == bronze.get('house2_id'):
+            add(winner_id, bronze.get('house2_name'))
+
+    return candidates
+
+
 def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_house_id):
     event_model = core.db.session.get(core.Event, event_obj_id)
     if not event_model:
@@ -2245,6 +2518,22 @@ def management_archery_darts_finals(key, event_id):
         return redirect(url_for('management_events_list', key=key))
 
     if request.method == 'POST':
+        if request.form.get('save_final_ranking'):
+            finals_for_form = _rows_to_dicts(
+                core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id).all()
+            )
+            candidates = _archery_finalists(finals_for_form)
+            valid_ids = [row['house_id'] for row in candidates]
+            ranking_map = _parse_final_ranking_form(request.form, valid_ids)
+            if ranking_map is None:
+                flash('Choose 1st, 2nd or 3rd for every finalist. Equal ranks are allowed.', 'error')
+                return redirect(request.url)
+            if _apply_final_ranking(event_obj_id, ranking_map):
+                flash('Final ranking saved and House points awarded.', 'success')
+            else:
+                flash('Final ranking could not be saved.', 'error')
+            return redirect(url_for('management_archery_darts_finals', key=key, event_id=event_id))
+
         match_id = request.form.get('match_id')
         score1 = int(request.form.get('score1', 0))
         score2 = int(request.form.get('score2', 0))
@@ -2262,12 +2551,19 @@ def management_archery_darts_finals(key, event_id):
                     flash('Finals require one side to reach exactly 0. No winner recorded.', 'error')
                     return redirect(request.url)
             else:
-                if score1 == score2 and score1 > 0:
-                    flash('Scores cannot be tied!', 'error')
-                    return redirect(request.url)
+                if score1 == score2:
+                    if match.round in ('semi1', 'semi2'):
+                        flash('Semi-finals need a winner; a tied set score is only possible in the gold/bronze final.', 'error')
+                        return redirect(request.url)
+                    if score1 <= 0:
+                        flash('Set scores must be positive.', 'error')
+                        return redirect(request.url)
 
             if event.get('archery_darts_type') == 'darts':
                 winner_id = match.house1_id if score1 == 0 else match.house2_id
+            elif score1 == score2:
+                # The rulebook has no sixth set / extra arrow for a 5-5 final.
+                winner_id = None
             else:
                 winner_id = match.house1_id if score1 > score2 else match.house2_id
 
@@ -2310,9 +2606,17 @@ def management_archery_darts_finals(key, event_id):
                 first_house = gold.winner_id
                 second_house = gold.house2_id if first_house == gold.house1_id else gold.house1_id
                 third_house = bronze.winner_id
-                success = _apply_house_winners(event_obj_id, first_house, second_house, third_house)
-                if not success:
+                auto_map = {
+                    first_house: '1st',
+                    second_house: '2nd',
+                    third_house: '3rd',
+                }
+                if _apply_final_ranking(event_obj_id, auto_map):
+                    flash('Finals complete! Final ranking and House points updated.', 'success')
+                else:
                     flash('Finals complete, but failed to map houses to players for auto winners.', 'error')
+            elif gold and bronze and gold.status == 'completed' and bronze.status == 'completed':
+                flash('Finals complete, but a final is tied; please choose the final ranking manually.', 'info')
 
         flash('Score updated successfully!', 'success')
         return redirect(url_for('management_archery_darts_finals', key=key, event_id=event_id))
@@ -2324,11 +2628,37 @@ def management_archery_darts_finals(key, event_id):
     ]
     qualifiers.sort(key=lambda x: x.get('rank') or 999)
 
+    gold = next((row for row in finals if row.get('round') == 'gold'), None)
+    bronze = next((row for row in finals if row.get('round') == 'bronze'), None)
+    has_tie = _archery_has_ranking_tie(finals)
+    saved_ranking = _final_ranking_map_from_event(event)
+    candidates = _archery_finalists(finals)
+
+    # Unique finals are applied automatically; a 5-5 (or tied bronze final)
+    # waits for the manual ranking choice.
+    if (
+        not has_tie
+        and gold and bronze
+        and gold.get('winner_id') and bronze.get('winner_id')
+    ):
+        auto_map = {
+            gold['winner_id']: '1st',
+            gold['house2_id'] if gold['winner_id'] == gold['house1_id'] else gold['house1_id']: '2nd',
+            bronze['winner_id']: '3rd',
+        }
+        if saved_ranking != auto_map:
+            _apply_final_ranking(event_obj_id, auto_map)
+            event = _event_by_id(event_id)
+            saved_ranking = auto_map
+
     return render_template('management_archery_darts_finals.html',
                          key=key,
                          event=event,
                          finals=finals,
-                         qualifiers=qualifiers)
+                         qualifiers=qualifiers,
+                         manual_has_tie=has_tie,
+                         manual_finalists=candidates,
+                         manual_saved_ranking=saved_ranking)
 
 
 # ============= General Bracket Events =============
@@ -2782,6 +3112,21 @@ def management_general_round3(key, event_id):
     ).order_by(core.GeneralMatch.match_number).all())
 
     if request.method == 'POST':
+        if request.form.get('save_final_ranking'):
+            standings_for_form = _compute_general_standings(
+                matches, event.get('general_type')
+            )
+            valid_ids = [row['house_id'] for row in standings_for_form]
+            ranking_map = _parse_final_ranking_form(request.form, valid_ids)
+            if ranking_map is None:
+                flash('Choose 1st, 2nd or 3rd for every finalist. Equal ranks are allowed.', 'error')
+                return redirect(request.url)
+            if _apply_final_ranking(event_obj_id, ranking_map):
+                flash('Final ranking saved and House points awarded.', 'success')
+            else:
+                flash('Final ranking could not be saved.', 'error')
+            return redirect(url_for('management_general_round3', key=key, event_id=event_id))
+
         form_errors = {}
         winner_only = event.get('general_type') in ['armwrestling', 'dodgeball', 'tug_of_war']
         for match in matches:
@@ -2926,29 +3271,59 @@ def management_general_round3(key, event_id):
                                  matches=matches,
                                  standings=standings,
                                  form_data=request.form,
-                                 form_errors=form_errors)
+                                 form_errors=form_errors,
+                                 manual_has_tie=False,
+                                 manual_finalists=[],
+                                 manual_saved_ranking={})
 
         matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').all())
         all_completed = all(m.get('status') == 'completed' for m in matches)
         standings = _compute_general_standings(matches, event.get('general_type'))
         if all_completed and len(standings) >= 3:
-            first_house = standings[0]['house_id']
-            second_house = standings[1]['house_id']
-            third_house = standings[2]['house_id']
-            _apply_house_winners(event_obj_id, first_house, second_house, third_house)
-            flash('Round 3 completed! Winners updated.', 'success')
+            if _general_has_ranking_tie(standings, event.get('general_type')):
+                flash('Round 3 complete. Some Houses are tied; please choose the final ranking manually.', 'info')
+            else:
+                auto_map = {
+                    standings[0]['house_id']: '1st',
+                    standings[1]['house_id']: '2nd',
+                    standings[2]['house_id']: '3rd',
+                }
+                _apply_final_ranking(event_obj_id, auto_map)
+                flash('Round 3 completed! Final ranking and House points updated.', 'success')
         else:
             flash('Round 3 scores updated!', 'success')
 
         return redirect(url_for('management_general_round3', key=key, event_id=event_id))
 
     standings = _compute_general_standings(matches, event.get('general_type'))
+    all_completed = bool(matches) and all(m.get('status') == 'completed' for m in matches)
+    has_tie = (
+        all_completed
+        and len(standings) >= 3
+        and _general_has_ranking_tie(standings, event.get('general_type'))
+    )
+    saved_ranking = _final_ranking_map_from_event(event)
+
+    # Unique standings are applied automatically; ties wait for a manual choice.
+    if all_completed and len(standings) >= 3 and not has_tie:
+        auto_map = {
+            standings[0]['house_id']: '1st',
+            standings[1]['house_id']: '2nd',
+            standings[2]['house_id']: '3rd',
+        }
+        if saved_ranking != auto_map:
+            _apply_final_ranking(event_obj_id, auto_map)
+            event = _event_by_id(event_id)
+            saved_ranking = auto_map
 
     return render_template('management_general_round3.html',
                          key=key,
                          event=event,
                          matches=matches,
-                         standings=standings)
+                         standings=standings,
+                         manual_has_tie=has_tie,
+                         manual_finalists=standings,
+                         manual_saved_ranking=saved_ranking)
 
 
 # ============= Chess (3 boards per fixture) =============
@@ -3301,6 +3676,9 @@ def _apply_chess_ranking(event_obj_id, ranking_map):
 
     extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
     extra['chess_final_ranking'] = ranking_map
+    # Reuse the generic final-ranking map so equal ranks (e.g. three 1st)
+    # award the same position points instead of being forced into 1/2/3.
+    extra[FINAL_RANKING_KEY] = dict(ranking_map)
     event_model.extra = extra
     event_model.status = 2
 
@@ -3325,6 +3703,7 @@ def _reverse_chess_ranking(event_obj_id):
         return
     extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
     extra.pop('chess_final_ranking', None)
+    extra.pop(FINAL_RANKING_KEY, None)
     event_model.extra = extra or None
     event_model.manual_1st_player_id = None
     event_model.manual_2nd_player_id = None
