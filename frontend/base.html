@@ -41,6 +41,11 @@
             --accent-ice: var(--palette-teal);
         }
 
+        html {
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+        }
+
         body {
             font-family: 'Zalando Sans Expanded', sans-serif;
             font-weight: 400;
@@ -227,6 +232,7 @@
             padding: 0 2rem;
             position: relative;
             z-index: 1;
+            overflow-wrap: break-word;
         }
 
         /* Flash messages */
@@ -264,6 +270,8 @@
             color: inherit;
             opacity: 0.5;
             line-height: 1;
+            min-width: 44px;
+            min-height: 44px;
         }
 
         .flash-close:hover {
@@ -347,6 +355,13 @@
             max-width: 1200px;
             margin: 0 auto;
             padding: 0 1rem;
+        }
+
+        /* The page shell already owns the outer gutter. Removing the nested
+           container padding avoids double gutters on tablets and phones. */
+        .main-content .container {
+            padding-left: 0;
+            padding-right: 0;
         }
 
         .btn {
@@ -648,7 +663,10 @@
                 left: 0;
                 right: 0;
                 max-height: calc(100vh - 96px);
+                max-height: calc(100dvh - 96px);
                 overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                overscroll-behavior: contain;
                 background: rgba(248, 250, 253, 0.82);
                 -webkit-backdrop-filter: blur(28px) saturate(145%);
                 backdrop-filter: blur(28px) saturate(145%);
@@ -676,6 +694,10 @@
                 padding: 0.8rem 0;
                 border-bottom: 1px solid rgba(41, 51, 70, 0.1);
                 width: 100%;
+                min-height: 44px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
                 text-align: center;
             }
 
@@ -686,23 +708,23 @@
             .main-content {
                 padding: 0 1rem;
             }
-        }
 
-        @media (max-width: 768px) {
-            /* Scroll tables only inside their wrapper; preserve table layout for the frozen column. */
-            .table-scroll > table,
-            .table-wrap > table {
-                width: max-content;
-                min-width: 100%;
-                white-space: nowrap;
+            /* Long values must never force a field wider than its card. */
+            input,
+            select,
+            textarea {
+                max-width: 100%;
+                min-width: 0;
             }
 
-            /* Prevent iOS from zooming when a form field receives focus. */
-            input, select, textarea {
+            /* Prevent iOS from zooming when a form field receives focus, and
+               keep touch targets usable in phone landscape (>768px wide). */
+            input,
+            select,
+            textarea {
                 font-size: 16px;
             }
 
-            /* Keep touch targets at least 44px. */
             input[type="text"],
             input[type="number"],
             input[type="date"],
@@ -717,6 +739,38 @@
             button,
             .btn {
                 min-height: 44px;
+            }
+
+            /* Pill-style links (back buttons, event actions, chips) are native
+               anchors, so they miss the .btn touch-target rules. */
+            .main-content a[style*="border-radius: 30px"],
+            .main-content a[style*="border-radius: 20px"],
+            .main-content .round-chip,
+            .main-content .standings-breakdown-link,
+            .main-content .topbar-link,
+            .main-content .primary-link,
+            .main-content .secondary-link {
+                display: inline-flex !important;
+                align-items: center;
+                justify-content: center;
+                min-height: 44px;
+            }
+
+            /* Quick links in the footer are tap targets too. */
+            .footer-links a {
+                display: flex;
+                align-items: center;
+                min-height: 44px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            /* Scroll tables only inside their wrapper; preserve table layout for the frozen column. */
+            .table-scroll > table,
+            .table-wrap > table {
+                width: max-content;
+                min-width: 100%;
+                white-space: nowrap;
             }
 
             .page-header {
@@ -853,7 +907,16 @@
                 grid-template-columns: 1fr 1fr;
             }
 
-            .set-row > :first-child,
+            /* Keep the set number visible above its two score inputs. */
+            .set-row > :first-child {
+                display: block;
+                grid-column: 1 / -1;
+                text-align: left !important;
+                color: var(--text-light);
+                font-size: 0.78rem;
+                line-height: 1.2;
+            }
+
             .set-row-head > :first-child {
                 display: none;
             }
@@ -907,6 +970,29 @@
                 display: none;
             }
 
+            /* At 320px the time boxes must give the House select enough room
+               to keep the full house name readable. */
+            @media (max-width: 380px) {
+                .lane-row,
+                .lane-row-head {
+                    grid-template-columns: 2rem minmax(0, 1fr) 2.75rem 2.75rem;
+                    gap: 0.25rem;
+                    padding: 0.4rem;
+                }
+
+                .lane-row-sprint,
+                .lane-row-head-sprint {
+                    grid-template-columns: 2rem minmax(0, 1fr) 3.25rem;
+                    gap: 0.25rem;
+                    padding: 0.4rem;
+                }
+
+                .lane-row-head,
+                .lane-row-head-sprint {
+                    font-size: 0.64rem;
+                }
+            }
+
             .jump-row,
             .jump-row-head {
                 grid-template-columns: 1fr 1fr 1fr;
@@ -957,11 +1043,6 @@
 
             .main-content {
                 margin: 1rem auto;
-                padding: 0 0.75rem;
-            }
-
-            /* Override page-specific .container padding. */
-            .main-content .container {
                 padding: 0 0.75rem;
             }
 

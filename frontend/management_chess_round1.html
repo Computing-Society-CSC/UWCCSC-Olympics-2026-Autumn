@@ -21,16 +21,16 @@
     </div>
 
     <form method="POST">
-        <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 2rem; box-shadow: var(--shadow-subtle);">
+        <div class="chess-setup-card" style="background: var(--card-white); border-radius: var(--border-radius-card); box-shadow: var(--shadow-subtle);">
             {% for i in range(1, 7) %}
-            <div style="display: grid; grid-template-columns: 1fr 80px 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem;">
+            <div class="chess-setup-row">
                 <select name="match{{ i }}_house1" class="house-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
                     <option value="">N/A</option>
                     {% for h in houses %}
                     <option value="{{ h._id }}">{{ h.name }} ({{ h._id }})</option>
                     {% endfor %}
                 </select>
-                <div style="text-align: center; font-weight: 600;">VS</div>
+                <div class="vs">VS</div>
                 <select name="match{{ i }}_house2" class="house-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
                     <option value="">N/A</option>
                     {% for h in houses %}
@@ -82,4 +82,47 @@
         updateOptions();
     });
 </script>
+
+<style>
+    .chess-setup-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1fr);
+        gap: 1rem;
+        align-items: center;
+        margin-bottom: 1rem;
+    }
+
+    .chess-setup-row .vs {
+        text-align: center;
+        font-weight: 600;
+    }
+
+    .chess-setup-card {
+        padding: 2rem;
+    }
+
+    @media (max-width: 600px) {
+        .chess-setup-row {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.4rem;
+            padding: 0.75rem;
+            background: #fafbfc;
+            border: 1px solid #eee;
+            border-radius: 12px;
+        }
+
+        .chess-setup-row .vs {
+            text-align: left;
+            color: var(--text-light);
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .chess-setup-card {
+            padding: 0.9rem;
+        }
+    }
+</style>
 {% endblock %}

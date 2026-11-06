@@ -64,7 +64,7 @@
             <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📊 Current Status</h3>
 
             <div style="margin-bottom: 1.5rem;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <div class="status-line" style="margin-bottom: 0.5rem;">
                     <span style="color: var(--text-light);">Day 1 (Start Date):</span>
                     <span style="font-weight: 600;">
                         {{ start_date }}
@@ -73,19 +73,19 @@
                         </small>
                     </span>
                 </div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <div class="status-line" style="margin-bottom: 0.5rem;">
                     <span style="color: var(--text-light);">Day 6 (Final Day):</span>
                     <span style="font-weight: 600;">{{ final_day }}</span>
                 </div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <div class="status-line" style="margin-bottom: 0.5rem;">
                     <span style="color: var(--text-light);">Opening Time:</span>
                     <span style="font-weight: 600;">{{ start_time }}</span>
                 </div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <div class="status-line" style="margin-bottom: 0.5rem;">
                     <span style="color: var(--text-light);">Release Time:</span>
                     <span style="font-weight: 600;">{{ current_time }}</span>
                 </div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <div class="status-line" style="margin-bottom: 0.5rem;">
                     <span style="color: var(--text-light);">Current Time:</span>
                     <span style="font-weight: 600;">{{ now.strftime('%Y-%m-%d %H:%M:%S') }}</span>
                 </div>
@@ -143,7 +143,24 @@
     .container {
         max-width: 1200px;
         margin: 2rem auto;
-        padding: 0 2rem;
+    }
+
+    .status-line {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
+    }
+
+    @media (max-width: 600px) {
+        .status-line {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .status-line > span:last-child {
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
     }
 </style>
 {% endblock %}

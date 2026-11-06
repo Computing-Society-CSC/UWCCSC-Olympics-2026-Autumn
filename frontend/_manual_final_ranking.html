@@ -1,6 +1,6 @@
 <!-- frontend/_manual_final_ranking.html - manual final ranking when the last round is tied -->
 {% if manual_has_tie %}
-<div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1.5rem; margin-top: 1.5rem;">
+<div class="manual-ranking-card" style="background: #fff3cd; border-radius: var(--border-radius-card); margin-top: 1.5rem;">
     <h4 style="color: #856404; margin-bottom: 0.5rem;">Final Ranking — Tie Detected</h4>
     <p style="color: #856404; margin-bottom: 1rem;">
         The final standings are tied. Assign 1st, 2nd or 3rd to every finalist.
@@ -11,7 +11,7 @@
         <input type="hidden" name="save_final_ranking" value="1">
         <div style="display: grid; gap: 0.75rem; margin-bottom: 1rem;">
             {% for finalist in manual_finalists %}
-            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 0.75rem; align-items: center;">
+            <div class="manual-ranking-row">
                 <div style="font-weight: 600; min-width: 0;">{{ finalist.house_name }}</div>
                 <select name="rank_{{ finalist.house_id }}" required
                         style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box;">
@@ -45,3 +45,29 @@
     {% endif %}
 </div>
 {% endif %}
+
+<style>
+    .manual-ranking-card {
+        padding: 1.5rem;
+    }
+
+    .manual-ranking-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 160px;
+        gap: 0.75rem;
+        align-items: center;
+    }
+
+    @media (max-width: 600px) {
+        .manual-ranking-row {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.35rem;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .manual-ranking-card {
+            padding: 1rem;
+        }
+    }
+</style>

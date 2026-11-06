@@ -76,9 +76,8 @@
 
     .home-highlights {
         position: relative;
-        width: 100vw;
-        max-width: none;
-        margin: 0 calc(50% - 50vw) 3rem;
+        width: auto;
+        margin: 0 0 3rem;
         padding: 0;
     }
 
@@ -167,13 +166,13 @@
         display: flex;
         align-items: stretch;
         gap: 1rem;
-        width: max-content;
-        padding-inline: max(0px, calc((100vw - 1100px) / 2));
+        width: 100%;
+        padding-inline: 0;
     }
 
     .highlight-card {
-        flex: 0 0 min(100vw, 1100px);
-        width: min(100vw, 1100px);
+        flex: 0 0 min(100%, 1100px);
+        width: min(100%, 1100px);
         box-sizing: border-box;
         min-height: 390px;
         padding: clamp(1.4rem, 3vw, 2rem);
@@ -736,6 +735,8 @@
 
     .highlights-link {
         display: inline-flex;
+        align-items: center;
+        min-height: 44px;
         margin-top: 1rem;
         color: white;
         font-size: 0.9rem;
@@ -991,6 +992,76 @@
     }
 
     @media (max-width: 420px) {
+        /* Narrow phones: keep the three podium columns inside the viewport. */
+        .podium {
+            gap: 0.4rem;
+        }
+
+        .podium-card {
+            padding: 0.8rem 0.1rem;
+        }
+
+        .podium-mark {
+            width: 72px;
+            height: 60px;
+            margin-bottom: 0.5rem;
+        }
+
+        .podium-item::before {
+            top: 48px;
+            height: 60px;
+        }
+
+        .podium-name {
+            font-size: 0.95rem;
+        }
+
+        .podium-points {
+            font-size: 1.35rem;
+        }
+
+        .podium-rank {
+            font-size: 0.7rem;
+        }
+
+        .standing-row {
+            grid-template-columns: 1.5rem 4rem minmax(0, 1fr) auto;
+            gap: 0.6rem;
+            padding: 0.65rem 0.75rem;
+        }
+
+        .standing-flag {
+            width: 4rem;
+        }
+
+        .standing-name {
+            font-size: 1.05rem;
+        }
+    }
+
+    /* Full-bleed only where the page has no classic desktop scrollbar.
+       The width is based on the known gutters, never on 100vw. */
+    @media (max-width: 768px) {
+        .home-highlights {
+            --home-gutter: 1.5rem;
+            width: calc(100% + 2 * var(--home-gutter));
+            margin-left: calc(-1 * var(--home-gutter));
+            margin-right: calc(-1 * var(--home-gutter));
+        }
+    }
+
+    @media (max-width: 480px) {
+        .home-highlights {
+            --home-gutter: 1.25rem;
+        }
+    }
+
+    /* Wider than a phone: keep the carousel inside the page gutter and
+       center the 1100px card once there is room for it. */
+    @media (min-width: 769px) {
+        .highlights-track {
+            padding-inline: max(0px, calc((100% - 1100px) / 2));
+        }
     }
 
     @media (prefers-reduced-motion: reduce) {

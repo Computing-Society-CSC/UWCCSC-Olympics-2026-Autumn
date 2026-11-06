@@ -22,7 +22,7 @@
         {% endif %}
 
         <div class="table-wrap">
-        <table style="width: 100%; border-collapse: collapse;">
+        <table class="house-rankings-table" style="width: 100%; border-collapse: collapse;">
             <thead>
                 <tr style="border-bottom: 2px solid var(--uwc-green);">
                     <th style="text-align: left; padding: 1rem 0.5rem;">Rank</th>
@@ -37,15 +37,15 @@
             <tbody>
                 {% for house in houses %}
                 <tr style="border-bottom: 1px solid #eee;">
-                    <td style="padding: 1rem 0.5rem;">#{{ loop.index }}</td>
-                    <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ house.name }}</td>
-                    <td style="padding: 1rem 0.5rem;">
+                    <td data-label="Rank" style="padding: 1rem 0.5rem;">#{{ loop.index }}</td>
+                    <td data-label="House" style="padding: 1rem 0.5rem; font-weight: 600;">{{ house.name }}</td>
+                    <td data-label="Color" style="padding: 1rem 0.5rem;">
                         <div style="width: 30px; height: 30px; background: {{ house.color }}; border-radius: 6px; border: 1px solid #ddd;"></div>
                     </td>
-                    <td style="padding: 1rem 0.5rem; text-align: right; font-weight: 500;">{{ house.points }}</td>
-                    <td style="padding: 1rem 0.5rem; text-align: right; font-weight: 500; color: #F2A900;">{{ house.participation_points }}</td>
-                    <td style="padding: 1rem 0.5rem; text-align: right; font-weight: 700; color: var(--uwc-green);">{{ house.points + house.participation_points }}</td>
-                    <td style="padding: 1rem 0.5rem;">
+                    <td data-label="Competition" style="padding: 1rem 0.5rem; text-align: right; font-weight: 500;">{{ house.points }}</td>
+                    <td data-label="Participation" style="padding: 1rem 0.5rem; text-align: right; font-weight: 500; color: #F2A900;">{{ house.participation_points }}</td>
+                    <td data-label="Total" style="padding: 1rem 0.5rem; text-align: right; font-weight: 700; color: var(--uwc-green);">{{ house.points + house.participation_points }}</td>
+                    <td data-label="Update participation" style="padding: 1rem 0.5rem;">
                         <form method="POST" style="display: flex; gap: 0.5rem;">
                             <input type="hidden" name="house_id" value="{{ house._id }}">
                             <input type="number" name="participation_points" value="{{ house.participation_points }}" min="0" 
@@ -91,12 +91,83 @@
     .container {
         max-width: 1200px;
         margin: 2rem auto;
-        padding: 0 2rem;
     }
     
     
     input[type=number] {
         text-align: center;
+    }
+
+    @media (max-width: 700px) {
+        /* Turn the wide rankings table into one card per house so the
+           participation form is reachable without horizontal scrolling. */
+        .table-wrap > .house-rankings-table {
+            display: block;
+            width: 100%;
+            min-width: 0;
+            white-space: normal;
+        }
+
+        .house-rankings-table thead {
+            display: none;
+        }
+
+        .house-rankings-table tbody,
+        .house-rankings-table tr,
+        .house-rankings-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .house-rankings-table tr {
+            margin-bottom: 0.75rem;
+            padding: 0.7rem 0.85rem;
+            border: 1px solid #e6ebef !important;
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        .house-rankings-table tr:last-child {
+            margin-bottom: 0;
+        }
+
+        .house-rankings-table td {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.3rem 0 !important;
+            border: 0 !important;
+            text-align: left !important;
+        }
+
+        .table-wrap > .house-rankings-table > tbody > tr > td:first-child {
+            position: static;
+            background: transparent;
+        }
+
+        .house-rankings-table td::before {
+            content: attr(data-label);
+            flex: 0 0 auto;
+            color: var(--text-light);
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .house-rankings-table td:last-child {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.4rem;
+        }
+
+        .house-rankings-table td > form {
+            width: 100%;
+        }
+
+        .house-rankings-table td > form input {
+            width: auto !important;
+            flex: 1 1 auto;
+        }
     }
 </style>
 {% endblock %}

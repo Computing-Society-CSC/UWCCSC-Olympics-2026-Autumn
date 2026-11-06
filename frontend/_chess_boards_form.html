@@ -10,7 +10,7 @@
 <form method="POST">
     {% for m in matches %}
     {% set tb = m.chess_tiebreak if m.chess_tiebreak is defined else none %}
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 1.25rem;">
+    <div class="chess-fixture-card" style="background: var(--card-white); border-radius: var(--border-radius-card); box-shadow: var(--shadow-subtle); margin-bottom: 1.25rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
             <div style="font-weight: 700; color: var(--uwc-blue);">
                 Fixture #{{ m.match_number }}
@@ -94,3 +94,15 @@
         Save Board Results
     </button>
 </form>
+
+<style>
+    .chess-fixture-card {
+        padding: 1.5rem;
+    }
+
+    @media (max-width: 480px) {
+        .chess-fixture-card {
+            padding: 0.9rem;
+        }
+    }
+</style>

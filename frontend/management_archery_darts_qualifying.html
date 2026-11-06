@@ -107,5 +107,24 @@
         border-color: #F2A900 !important;
         outline: none;
     }
+
+    @media (max-width: 600px) {
+        /* Three columns fit on a phone if the score box shrinks with its cell. */
+        .table-wrap > table {
+            width: 100%;
+            min-width: 0;
+            white-space: normal;
+            table-layout: fixed;
+        }
+
+        .table-wrap > table th:nth-child(1) { width: 44%; }
+        .table-wrap > table th:nth-child(2) { width: 34%; }
+        .table-wrap > table th:nth-child(3) { width: 22%; }
+
+        .table-wrap input[type="text"] {
+            width: 100% !important;
+            min-width: 0;
+        }
+    }
 </style>
 {% endblock %}

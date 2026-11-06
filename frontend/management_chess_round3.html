@@ -31,9 +31,9 @@
 
     {% include '_chess_boards_form.html' %}
 
-    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-top: 1.5rem;">
+    <div style="background: #e8f4f8; --frozen-col-bg: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-top: 1.5rem;">
         <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Standings (board points are the tiebreak reference)</h4>
-        <div class="chess-standings-scroll">
+        <div class="table-wrap chess-standings-scroll">
             <table style="width: 100%; min-width: 560px; border-collapse: collapse;">
                 <thead>
                     <tr style="border-bottom: 2px solid var(--uwc-green);">
@@ -154,12 +154,6 @@
     @media (max-width: 480px) {
         .chess-ranking-row {
             grid-template-columns: 1fr;
-        }
-    }
-    @media (max-width: 480px) {
-        .container {
-            padding-left: 0.75rem;
-            padding-right: 0.75rem;
         }
     }
 </style>

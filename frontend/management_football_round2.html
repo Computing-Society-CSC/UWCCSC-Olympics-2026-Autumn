@@ -148,6 +148,14 @@
     .saved-pens { font-size: 0.85rem; color: #155724; margin-top: 0.35rem; }
     @media (max-width: 560px) {
         .team-row input { width: 64px; }
+
+        /* Put the long penalty explanation above the two score boxes. */
+        .pen-row {
+            flex-wrap: wrap;
+        }
+        .pen-row span:first-child {
+            flex: 1 1 100%;
+        }
     }
 </style>
 {% endblock %}
