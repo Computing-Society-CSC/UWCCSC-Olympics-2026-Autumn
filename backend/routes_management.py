@@ -104,14 +104,6 @@ def _create_event_from_data(data):
     return event
 
 
-def _add_house_points(house_id, points):
-    """Deprecated no-op: rankings are recomputed from event results.
-
-    Kept as a no-op so the existing award/reversal call sites stay unchanged.
-    """
-    return
-
-
 def _apply_fields(row, data):
     """Assign ``data`` onto an ORM row, storing keys without a matching column in the JSON ``extra`` column."""
     columns = set(row.__table__.columns.keys())
@@ -409,6 +401,8 @@ def management_create_event(key):
         new_event['category'] = category
 
         _create_event_from_data(new_event)
+        if core.Event.query.filter_by(name=name).count() > 1:
+            flash('Warning: another event with the same name already exists. Check for a duplicate.', 'info')
         flash('Event created successfully!', 'success')
         return redirect(url_for('management_events_list', key=key))
 
@@ -446,6 +440,20 @@ def _parse_time_with_status(minutes_raw, seconds_raw):
         seconds_raw = '0'
     minutes, seconds, total = _track_field_time_total(minutes_raw, seconds_raw)
     return minutes, seconds, total, 'completed'
+
+
+def _parse_penalty_seconds(raw):
+    """Parse the optional relay run-up-zone penalty (seconds)."""
+    raw = (raw or '').strip()
+    if raw == '':
+        return 0.0
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError('Penalty must be a number of seconds.')
+    if value < 0 or value > 60:
+        raise ValueError('Penalty must be between 0 and 60 seconds.')
+    return value
 
 
 def _parse_badminton_set_value(raw_value):
@@ -653,17 +661,20 @@ def management_track_field_heats(key, event_id):
                 house_id = request.form.get(f'race_lane{index}_house', '')
                 minutes_raw = request.form.get(f'race_lane{index}_min', '')
                 seconds_raw = request.form.get(f'race_lane{index}_sec', '')
+                penalty_raw = request.form.get(f'race_lane{index}_penalty', '')
 
                 if house_id == 'NA' or house_id == '':
                     lane.house_id = None
                     lane.minutes = None
                     lane.seconds = None
                     lane.time_total = None
+                    lane.penalty = 0
                     lane.status = 'pending'
                     continue
 
                 try:
                     minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
+                    penalty = _parse_penalty_seconds(penalty_raw)
                 except ValueError as e:
                     flash(str(e), 'error')
                     return redirect(request.url)
@@ -671,7 +682,8 @@ def management_track_field_heats(key, event_id):
                 lane.house_id = house_id
                 lane.minutes = minutes
                 lane.seconds = seconds
-                lane.time_total = total
+                lane.penalty = penalty
+                lane.time_total = (total + penalty) if total is not None else None
                 lane.status = status
             core.db.session.commit()
         else:
@@ -691,6 +703,7 @@ def management_track_field_heats(key, event_id):
                     house_id = request.form.get(f'heat{heat_num}_lane{lane_num}_house', '')
                     minutes_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_min', '')
                     seconds_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_sec', '')
+                    penalty_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_penalty', '')
                     lane = core.TrackFieldHeat.query.filter_by(
                         event_id=event_obj_id, heat_number=heat_num, lane_number=lane_num).first()
                     if lane is None:
@@ -701,11 +714,13 @@ def management_track_field_heats(key, event_id):
                         lane.minutes = None
                         lane.seconds = None
                         lane.time_total = None
+                        lane.penalty = 0
                         lane.status = 'pending'
                         continue
 
                     try:
                         minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
+                        penalty = _parse_penalty_seconds(penalty_raw)
                     except ValueError as e:
                         flash(str(e), 'error')
                         return redirect(request.url)
@@ -713,7 +728,8 @@ def management_track_field_heats(key, event_id):
                     lane.house_id = house_id
                     lane.minutes = minutes
                     lane.seconds = seconds
-                    lane.time_total = total
+                    lane.penalty = penalty
+                    lane.time_total = (total + penalty) if total is not None else None
                     lane.status = status
             core.db.session.commit()
         flash('Results updated!', 'success')
@@ -803,15 +819,18 @@ def management_track_field_finals(key, event_id):
                 continue
             minutes_raw = request.form.get(f'lane{lane_num}_min', '')
             seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
+            penalty_raw = request.form.get(f'lane{lane_num}_penalty', '')
             try:
                 minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
+                penalty = _parse_penalty_seconds(penalty_raw)
             except ValueError as e:
                 flash(str(e), 'error')
                 return redirect(request.url)
 
             lane.minutes = minutes
             lane.seconds = seconds
-            lane.time_total = total
+            lane.penalty = penalty
+            lane.time_total = (total + penalty) if total is not None else None
             lane.status = status
         core.db.session.commit()
 
@@ -882,8 +901,8 @@ def management_track_field_long_jump(key, event_id):
             a1_raw = request.form.get(f'{h_id}_attempt1', '')
             a2_raw = request.form.get(f'{h_id}_attempt2', '')
             try:
-                attempt1 = float(a1_raw) if a1_raw != '' else None
-                attempt2 = float(a2_raw) if a2_raw != '' else None
+                attempt1 = round(float(a1_raw), 2) if a1_raw != '' else None
+                attempt2 = round(float(a2_raw), 2) if a2_raw != '' else None
             except ValueError:
                 flash('Long jump distances must be numbers.', 'error')
                 return redirect(request.url)
@@ -1270,26 +1289,10 @@ def _football_set_penalties(row, penalty1, penalty2):
 
 
 def _reverse_podium_points(event_obj_id):
-    """Remove the 1st/2nd/3rd points a completed event awarded."""
+    """Clear a completed event's podium; rankings recompute from events."""
     event_model = core.db.session.get(core.Event, event_obj_id)
     if not event_model:
         return
-    event = _model_to_dict(event_model)
-    old_places = [
-        (event.get('manual_1st_player_id'), '1st'),
-        (event.get('manual_2nd_player_id'), '2nd'),
-        (event.get('manual_3rd_player_id'), '3rd'),
-    ]
-    for old_id, position in old_places:
-        if not old_id:
-            continue
-        old_player = _player_by_id(old_id)
-        if not old_player:
-            continue
-        _add_house_points(
-            old_player['house_id1'],
-            -calculate_event_points(event, position, old_player['house_id1'])
-        )
     event_model.manual_1st_player_id = None
     event_model.manual_2nd_player_id = None
     event_model.manual_3rd_player_id = None
@@ -1777,24 +1780,6 @@ def edit_match(key, event_id):
     if request.method == 'POST':
         if 'delete' in request.form:
             # Chess may have equal ranks, so reverse points from the saved rank map.
-            if event.get('event_type') == 'chess':
-                ranking_map = _chess_ranking_map_from_event(event)
-                for house_id, position in ranking_map.items():
-                    points = calculate_event_points(event, position, house_id)
-                    _add_house_points(house_id, -points)
-            else:
-                first_id = event.get('manual_1st_player_id')
-                second_id = event.get('manual_2nd_player_id')
-                third_id = event.get('manual_3rd_player_id')
-
-                if first_id or second_id or third_id:
-                    for pid, pos in [(first_id, '1st'), (second_id, '2nd'), (third_id, '3rd')]:
-                        if pid:
-                            player = _player_by_id(pid)
-                            if player:
-                                points = calculate_event_points(event, pos, player['house_id1'])
-                                _add_house_points(player['house_id1'], -points)
-
             event_model = core.db.session.get(core.Event, event_obj_id)
 
             # Chess boards are linked through chess_matches, so delete the children first.
@@ -1921,26 +1906,11 @@ def management_save_winner(key, event_id):
         p3 = _player_by_name(third)
 
         if p1 and p2 and p3:
-            old_ids = [event.get('manual_1st_player_id'),
-                      event.get('manual_2nd_player_id'),
-                      event.get('manual_3rd_player_id')]
-
-            for old_id, pos in zip(old_ids, ['1st', '2nd', '3rd']):
-                if old_id:
-                    old = _player_by_id(old_id)
-                    if old:
-                        points = calculate_event_points(event, pos, old['house_id1'])
-                        _add_house_points(old['house_id1'], -points)
-
             event_model = core.db.session.get(core.Event, event_obj_id)
             event_model.manual_1st_player_id = p1['_id']
             event_model.manual_2nd_player_id = p2['_id']
             event_model.manual_3rd_player_id = p3['_id']
             event_model.status = 2
-
-            for player, pos in [(p1, '1st'), (p2, '2nd'), (p3, '3rd')]:
-                points = calculate_event_points(event, pos, player['house_id1'])
-                _add_house_points(player['house_id1'], points)
 
             core.db.session.commit()
             flash('Winners updated!', 'success')
@@ -2090,7 +2060,6 @@ def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_ho
     event_model = core.db.session.get(core.Event, event_obj_id)
     if not event_model:
         return False
-    event = _model_to_dict(event_model)
 
     house_to_player = {}
     for house_id in [first_house_id, second_house_id, third_house_id]:
@@ -2106,27 +2075,10 @@ def _apply_house_winners(event_obj_id, first_house_id, second_house_id, third_ho
     if not (p1 and p2 and p3):
         return False
 
-    old_ids = [
-        event.get('manual_1st_player_id'),
-        event.get('manual_2nd_player_id'),
-        event.get('manual_3rd_player_id')
-    ]
-
-    for old_id, pos in zip(old_ids, ['1st', '2nd', '3rd']):
-        if old_id:
-            old = _player_by_id(old_id)
-            if old:
-                points = calculate_event_points(event, pos, old['house_id1'])
-                _add_house_points(old['house_id1'], -points)
-
     event_model.manual_1st_player_id = p1['_id']
     event_model.manual_2nd_player_id = p2['_id']
     event_model.manual_3rd_player_id = p3['_id']
     event_model.status = 2
-
-    for player, pos in [(p1, '1st'), (p2, '2nd'), (p3, '3rd')]:
-        points = calculate_event_points(event, pos, player['house_id1'])
-        _add_house_points(player['house_id1'], points)
 
     core.db.session.commit()
     return True
@@ -2409,6 +2361,31 @@ def _create_general_match(event_obj_id, round_num, match_number, house1_id, hous
     return match
 
 
+def _general_apply_dodgeball_dq(row, match, match_id, form):
+    """Apply an optional dodgeball disqualification from the match form.
+
+    Returns True when a house was disqualified (the other house wins).
+    """
+    dq_house_id = (form.get(f'dq_{match_id}') or '').strip()
+    extra = dict(row.extra) if isinstance(row.extra, dict) else {}
+
+    if dq_house_id and dq_house_id in (match.get('house1_id'), match.get('house2_id')):
+        other_house_id = (
+            match.get('house2_id') if dq_house_id == match.get('house1_id')
+            else match.get('house1_id')
+        )
+        extra['dq_house_id'] = dq_house_id
+        row.extra = extra
+        row.winner_id = other_house_id
+        row.status = 'completed'
+        return True
+
+    if 'dq_house_id' in extra:
+        extra.pop('dq_house_id', None)
+        row.extra = extra or None
+    return False
+
+
 def _generate_general_round2(event_obj_id):
     round1_matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
         event_id=event_obj_id, round='1'
@@ -2502,12 +2479,23 @@ def _compute_general_standings(round3_matches, general_type):
 
         score1 = match.get('score1', 0)
         score2 = match.get('score2', 0)
+        if general_type == 'badminton':
+            # score1/score2 are games won; the rulebook tiebreak compares rally points.
+            points1 = points2 = 0
+            for set_score in match.get('set_scores') or []:
+                try:
+                    points1 += int(set_score[0] or 0)
+                    points2 += int(set_score[1] or 0)
+                except (TypeError, ValueError, IndexError):
+                    continue
+        else:
+            points1, points2 = score1, score2
         if h1:
-            standings[h1]['points_for'] += score1
-            standings[h1]['points_against'] += score2
+            standings[h1]['points_for'] += points1
+            standings[h1]['points_against'] += points2
         if h2:
-            standings[h2]['points_for'] += score2
-            standings[h2]['points_against'] += score1
+            standings[h2]['points_for'] += points2
+            standings[h2]['points_against'] += points1
 
         if match.get('winner_id') == h1:
             standings[h1]['wins'] += 1
@@ -2530,6 +2518,9 @@ def _compute_general_standings(round3_matches, general_type):
 
     if general_type == 'dodgeball':
         ranked.sort(key=lambda x: (x['wins'], x['survivors'], x['house_name']), reverse=True)
+    elif general_type == 'badminton':
+        # Rulebook: games won first, then rally points.
+        ranked.sort(key=lambda x: (x['wins'], x['points_for'], x['house_name']), reverse=True)
     elif general_type == 'tennis':
         ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     else:
@@ -2587,6 +2578,9 @@ def management_general_round1(key, event_id):
             if row is None:
                 continue
             if winner_only:
+                if event.get('general_type') == 'dodgeball' and _general_apply_dodgeball_dq(
+                        row, match, match_id, request.form):
+                    continue
                 winner_id = request.form.get(f'winner_{match_id}')
                 if not winner_id:
                     continue
@@ -2683,6 +2677,9 @@ def management_general_round2(key, event_id):
             if row is None:
                 continue
             if winner_only:
+                if event.get('general_type') == 'dodgeball' and _general_apply_dodgeball_dq(
+                        row, match, match_id, request.form):
+                    continue
                 winner_id = request.form.get(f'winner_{match_id}')
                 if not winner_id:
                     continue
@@ -2794,6 +2791,10 @@ def management_general_round3(key, event_id):
                 continue
             if winner_only:
                 if event.get('general_type') == 'dodgeball':
+                    if _general_apply_dodgeball_dq(row, match, match_id, request.form):
+                        row.left1 = 0
+                        row.left2 = 0
+                        continue
                     left1_raw = request.form.get(f'left1_{match_id}', '')
                     left2_raw = request.form.get(f'left2_{match_id}', '')
                     if left1_raw == '' or left2_raw == '':
@@ -3285,16 +3286,10 @@ def _chess_ranking_map_from_event(event):
 
 
 def _apply_chess_ranking(event_obj_id, ranking_map):
-    """Award points by each House's chosen rank. Equal ranks (e.g. three 1st) are allowed."""
+    """Store the chosen final rank; House points are recomputed from events."""
     event_model = core.db.session.get(core.Event, event_obj_id)
     if not event_model:
         return False
-    event = _model_to_dict(event_model)
-
-    old_map = _chess_ranking_map_from_event(event)
-    for house_id, position in old_map.items():
-        points = calculate_event_points(event, position, house_id)
-        _add_house_points(house_id, -points)
 
     applied = []
     for house_id, position in ranking_map.items():
@@ -3302,8 +3297,6 @@ def _apply_chess_ranking(event_obj_id, ranking_map):
         if not player:
             core.db.session.rollback()
             return False
-        points = calculate_event_points(event, position, house_id)
-        _add_house_points(house_id, points)
         applied.append((house_id, position, player))
 
     extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
@@ -3326,14 +3319,10 @@ def _save_chess_final_ranking(event_obj_id, ranking_map):
 
 
 def _reverse_chess_ranking(event_obj_id):
-    """Remove points awarded from events.extra['chess_final_ranking']."""
+    """Clear the stored chess final ranking; points are recomputed from events."""
     event_model = core.db.session.get(core.Event, event_obj_id)
     if not event_model:
         return
-    event = _model_to_dict(event_model)
-    ranking_map = _chess_ranking_map_from_event(event)
-    for house_id, position in ranking_map.items():
-        _add_house_points(house_id, -calculate_event_points(event, position, house_id))
     extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
     extra.pop('chess_final_ranking', None)
     event_model.extra = extra or None

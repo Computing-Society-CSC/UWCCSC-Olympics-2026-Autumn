@@ -1,7 +1,7 @@
 # routes_sports.py - sport-specific routes (food eating only)
 from flask import render_template, request, redirect, url_for, flash
 from . import core
-from .helpers import login_required, calculate_event_points
+from .helpers import login_required
 
 EATING_ROUNDS = (1, 2, 3)
 
@@ -26,11 +26,6 @@ def _parse_event_id(event_id):
         return int(event_id)
     except (TypeError, ValueError):
         return None
-
-
-def _add_house_points(house_id, points):
-    """Deprecated no-op: rankings are recomputed from event results."""
-    return
 
 
 def _get_eating_final_results(event_obj_id):
@@ -130,11 +125,10 @@ def _build_eating_rankings(event_obj_id):
 
 
 def _apply_eating_rankings_to_house_points(event_obj_id):
-    """Award 1st/2nd/3rd house points from the override list or 3-round totals."""
+    """Store the 1st/2nd/3rd podium; House points are recomputed from events."""
     event = core.db.session.get(core.Event, event_obj_id)
     if not event:
         return False
-    event_data = _model_to_dict(event)
 
     final_results = _get_eating_final_results(event_obj_id)
     if final_results:
@@ -159,29 +153,10 @@ def _apply_eating_rankings_to_house_points(event_obj_id):
     if not all(players):
         return False
 
-    old_ids = [
-        event.manual_1st_player_id,
-        event.manual_2nd_player_id,
-        event.manual_3rd_player_id
-    ]
-
-    for old_id, pos in zip(old_ids, ['1st', '2nd', '3rd']):
-        if not old_id:
-            continue
-        old = _model_to_dict(core.db.session.get(core.Player, old_id))
-        if not old:
-            continue
-        points = calculate_event_points(event_data, pos, old['house_id1'])
-        _add_house_points(old['house_id1'], -points)
-
     event.manual_1st_player_id = players[0]['_id']
     event.manual_2nd_player_id = players[1]['_id']
     event.manual_3rd_player_id = players[2]['_id']
     event.status = 2
-
-    for player, pos in zip(players, ['1st', '2nd', '3rd']):
-        points = calculate_event_points(event_data, pos, player['house_id1'])
-        _add_house_points(player['house_id1'], points)
 
     core.db.session.commit()
     return True

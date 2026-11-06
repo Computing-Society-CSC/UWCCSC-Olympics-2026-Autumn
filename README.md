@@ -128,6 +128,8 @@ cd UWCCSC-Olympics-2026-Autumn
 
 All secrets and environment-specific settings are stored in `.env`, which is **git-ignored** and read by [`backend/config.py`](backend/config.py:1). Do not commit or share this file.
 
+A safe template is included as [`.env.example`](.env.example): copy it to `.env` and fill in the real values.
+
 Before deployment, replace the placeholder `SECRET_KEY` in `.env` with a strong private value.
 
 | Variable | Description | Current local setting |

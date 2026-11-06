@@ -28,6 +28,18 @@
     {% set form_data = form_data if form_data is defined else {} %}
     {% set form_errors = form_errors if form_errors is defined else {} %}
     {% set winner_only = event.general_type in ['armwrestling','dodgeball','tug_of_war'] %}
+    {% if event.general_type == 'basketball' %}
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #133a55;">
+        <strong>Basketball scoring:</strong> female players' points count double. Enter the final score
+        <strong>after</strong> applying the doubling.
+    </div>
+    {% endif %}
+    {% if event.general_type == 'dodgeball' %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #856404;">
+        <strong>Technical fouls:</strong> two technical fouls in one game disqualify the team; technical fouls
+        accumulate throughout the event; false starts also accumulate. Use the DQ dropdown to mark a disqualified team (the opponent wins).
+    </div>
+    {% endif %}
     <form method="POST">
         <div class="card-panel">
             {% if event.general_type == 'badminton' %}
@@ -90,6 +102,13 @@
                         {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.winner_id == m.house1_id %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
                         {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.winner_id == m.house2_id %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
                     </select>
+                    {% if event.general_type == 'dodgeball' %}
+                    <select name="dq_{{ m._id }}" style="width: 100%; margin-top: 0.4rem; padding: 0.6rem; border: 1px solid #f5c2c7; border-radius: 8px; color: #a61b1b;">
+                        <option value="">No disqualification</option>
+                        {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.dq_house_id == m.house1_id %}selected{% endif %}>DQ: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.dq_house_id == m.house2_id %}selected{% endif %}>DQ: {{ m.house2_name }}</option>{% endif %}
+                    </select>
+                    {% endif %}
                 </div>
                 {% else %}
                 <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 if m.score1 is not none else 0 }}" min="0"

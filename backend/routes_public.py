@@ -488,12 +488,23 @@ def _compute_general_standings(round3_matches, general_type):
 
         score1 = match.get('score1', 0)
         score2 = match.get('score2', 0)
+        if general_type == 'badminton':
+            # score1/score2 are games won; the rulebook tiebreak compares rally points.
+            points1 = points2 = 0
+            for set_score in match.get('set_scores') or []:
+                try:
+                    points1 += int(set_score[0] or 0)
+                    points2 += int(set_score[1] or 0)
+                except (TypeError, ValueError, IndexError):
+                    continue
+        else:
+            points1, points2 = score1, score2
         if h1:
-            standings[h1]['points_for'] += score1
-            standings[h1]['points_against'] += score2
+            standings[h1]['points_for'] += points1
+            standings[h1]['points_against'] += points2
         if h2:
-            standings[h2]['points_for'] += score2
-            standings[h2]['points_against'] += score1
+            standings[h2]['points_for'] += points2
+            standings[h2]['points_against'] += points1
 
         if match.get('winner_id') == h1:
             standings[h1]['wins'] += 1
@@ -516,6 +527,9 @@ def _compute_general_standings(round3_matches, general_type):
 
     if general_type == 'dodgeball':
         ranked.sort(key=lambda x: (x['wins'], x['survivors'], x['house_name']), reverse=True)
+    elif general_type == 'badminton':
+        # Rulebook: games won first, then rally points.
+        ranked.sort(key=lambda x: (x['wins'], x['points_for'], x['house_name']), reverse=True)
     elif general_type == 'tennis':
         ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     else:

@@ -113,12 +113,14 @@ class TrackFieldHeat(db.Model, TimedLaneResultMixin):
     __tablename__ = 'track_field_heats'
 
     id = db.Column(db.Integer, primary_key=True)
+    penalty = db.Column(db.Float, nullable=False, default=0)
 
 
 class TrackFieldFinal(db.Model, TimedLaneResultMixin):
     __tablename__ = 'track_field_finals'
 
     id = db.Column(db.Integer, primary_key=True)
+    penalty = db.Column(db.Float, nullable=False, default=0)
 
 
 class SwimmingHeat(db.Model, TimedLaneResultMixin):

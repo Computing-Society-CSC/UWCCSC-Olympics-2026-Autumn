@@ -3,6 +3,10 @@
 -- Generated to match the SQLAlchemy models defined in backend/core.py.
 -- Target: MySQL 5.7+ / 8.0 (JSON column type required).
 --
+-- Deprecated columns/tables kept for migration continuity and removed at the
+-- end of this file: houses.points, events.mixed_type,
+-- football_round1_matches.team1_houses/team2_houses, mixed_teams, mixed_finals.
+--
 -- Usage:
 --   mysql -u <user> -p < database/schema_mysql.sql
 -- or paste into a MySQL client.
@@ -685,3 +689,35 @@ ALTER TABLE `chess_matches`
 ALTER TABLE `chess_boards`
     MODIFY `points1` FLOAT NULL,
     MODIFY `points2` FLOAT NULL;
+
+-- =============================================================================
+-- Schema change: 2026-11-05
+-- Track & Field relay: record the optional run-up-zone +5s penalty.
+-- -----------------------------------------------------------------------------
+-- penalty is seconds added to time_total. Existing rows default to 0.
+-- The information_schema guards make this section safe to re-run.
+-- =============================================================================
+
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = 'track_field_heats'
+       AND COLUMN_NAME = 'penalty') = 0,
+    'ALTER TABLE `track_field_heats` ADD COLUMN `penalty` FLOAT NOT NULL DEFAULT 0',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = 'track_field_finals'
+       AND COLUMN_NAME = 'penalty') = 0,
+    'ALTER TABLE `track_field_finals` ADD COLUMN `penalty` FLOAT NOT NULL DEFAULT 0',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
