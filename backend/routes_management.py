@@ -959,8 +959,11 @@ def management_track_field_long_jump(key, event_id):
                 row.attempt2 = attempt2
                 row.best = best
         core.db.session.commit()
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+        core.db.session.commit()
 
         flash('Long jump results updated!', 'success')
+        event = _event_by_id(event_id)
         results, ranked = _long_jump_results_and_ranked(event_obj_id)
 
     all_complete = True
@@ -1341,15 +1344,26 @@ def _football_set_penalties(row, penalty1, penalty2):
     row.extra = extra or None
 
 
+def _clear_event_final_ranking(event_model):
+    """Invalidate a stored manual final ranking after results change."""
+    if not event_model:
+        return
+    extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
+    extra.pop('final_ranking', None)
+    extra.pop('chess_final_ranking', None)
+    event_model.extra = extra or None
+    event_model.manual_1st_player_id = None
+    event_model.manual_2nd_player_id = None
+    event_model.manual_3rd_player_id = None
+    event_model.status = 0
+
+
 def _reverse_podium_points(event_obj_id):
     """Clear a completed event's podium; rankings recompute from events."""
     event_model = core.db.session.get(core.Event, event_obj_id)
     if not event_model:
         return
-    event_model.manual_1st_player_id = None
-    event_model.manual_2nd_player_id = None
-    event_model.manual_3rd_player_id = None
-    event_model.status = 0
+    _clear_event_final_ranking(event_model)
 
 
 def _football_reset_later_rounds(event_obj_id, from_round):
@@ -1603,6 +1617,8 @@ def management_football_round1(key, event_id):
             row.status = 'completed'
             _football_set_penalties(row, penalty1, penalty2)
         core.db.session.commit()
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+        core.db.session.commit()
 
         if request.form.get('rebuild_later') and core.FootballRound2Match.query.filter_by(
                 event_id=event_obj_id).count() > 0:
@@ -1705,6 +1721,8 @@ def management_football_round2(key, event_id):
             row.status = 'completed'
             _football_set_penalties(row, penalty1, penalty2)
         core.db.session.commit()
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+        core.db.session.commit()
 
         if request.form.get('rebuild_later') and core.FootballRound3Match.query.filter_by(
                 event_id=event_obj_id).count() > 0:
@@ -1802,6 +1820,8 @@ def management_football_round3(key, event_id):
             elif score2 > score1:
                 row.winner_id = row.house2_id
             row.status = 'completed'
+        core.db.session.commit()
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
         core.db.session.commit()
 
         matches = _rows_to_dicts(
@@ -2579,6 +2599,12 @@ def management_archery_darts_finals(key, event_id):
 
                 gold = core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id, round='gold').first()
                 bronze = core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id, round='bronze').first()
+                # A changed semi-final invalidates the old final scores/winner.
+                for final_match in (gold, bronze):
+                    if final_match:
+                        final_match.winner_id = None
+                        final_match.score1 = None
+                        final_match.score2 = None
                 if match.round == 'semi1':
                     if gold:
                         gold.house1_id = winner_id
@@ -2597,6 +2623,8 @@ def management_archery_darts_finals(key, event_id):
                         bronze.house2_id = loser_id
                         bronze.house2_name = loser_name
                         bronze.status = 'scheduled'
+            core.db.session.commit()
+            _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
             core.db.session.commit()
 
             gold = core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id, round='gold').first()
@@ -2951,6 +2979,8 @@ def management_general_round1(key, event_id):
                 row.winner_id = winner_id
                 row.status = 'completed'
         core.db.session.commit()
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+        core.db.session.commit()
 
         matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='1').all())
         all_completed = all(m.get('status') == 'completed' for m in matches)
@@ -3050,6 +3080,8 @@ def management_general_round2(key, event_id):
             row.score2 = score2
             row.winner_id = winner_id
             row.status = 'completed'
+        core.db.session.commit()
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
         core.db.session.commit()
 
         matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='2').all())
@@ -3257,6 +3289,8 @@ def management_general_round3(key, event_id):
                 row.winner_id = winner_id
                 row.status = 'completed'
         core.db.session.commit()
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+        core.db.session.commit()
 
         if form_errors:
             matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').all())
@@ -3441,6 +3475,8 @@ def _sync_chess_match_result(match):
 
 
 def _save_chess_boards(match, form, form_errors):
+    # Editing any board invalidates the saved final ranking for this event.
+    _clear_event_final_ranking(core.db.session.get(core.Event, match.event_id))
     boards = core.ChessBoard.query.filter_by(match_id=match.id).order_by(
         core.ChessBoard.board_number
     ).all()

@@ -155,6 +155,37 @@ def _final_ranking_map_from_event(event):
     return {}
 
 
+def _public_podium(rows, event, key='house_id'):
+    """Order podium rows by a saved manual final ranking, allowing equal ranks."""
+    rows = [row for row in rows if row]
+    saved = _final_ranking_map_from_event(event)
+    if saved:
+        by_house = {row.get(key): row for row in rows}
+        ordered = []
+        for position in ('1st', '2nd', '3rd'):
+            for house_id, rank in saved.items():
+                if rank == position and house_id in by_house:
+                    ordered.append({**by_house[house_id], 'position': position})
+        if ordered:
+            return ordered
+    return [
+        {**row, 'position': position}
+        for position, row in zip(('1st', '2nd', '3rd'), rows[:3])
+    ]
+
+
+def _order_rows_by_final_ranking(rows, event, key='house_id'):
+    """Stable-sort rows into the saved manual final ranking, if one exists."""
+    saved = _final_ranking_map_from_event(event)
+    if not saved:
+        return rows
+    order = {'1st': 0, '2nd': 1, '3rd': 2}
+    return sorted(
+        rows,
+        key=lambda row: order.get(saved.get(row.get(key)), 9)
+    )
+
+
 def _build_public_house_points_breakdown():
     houses = _all_houses(core.House.id)
     context = _get_public_points_context()
@@ -929,6 +960,15 @@ def results_archery_darts_detail(event_id):
             'bronze': house_map.get(third_house)
         }
 
+    if _final_ranking_map_from_event(event):
+        podium = _public_podium(list(house_map.values()), event, key='_id')
+    else:
+        podium = _public_podium(
+            [medalists.get('gold'), medalists.get('silver'), medalists.get('bronze')],
+            event,
+            key='_id'
+        )
+
     return render_template(
         'results_archery_darts_detail.html',
         event=event,
@@ -937,6 +977,7 @@ def results_archery_darts_detail(event_id):
         qualifiers=qualifiers,
         finals=finals_by_round,
         medalists=medalists,
+        podium=podium,
         color_map=color_map
     )
 
@@ -1049,15 +1090,18 @@ def results_track_field_long_jump(event_id):
 
     ranked = [r for r in results if r.get('best') is not None]
     ranked.sort(key=lambda x: x.get('best', 0), reverse=True)
+    ranked = _order_rows_by_final_ranking(ranked, event)
     for idx, row in enumerate(ranked, start=1):
         row['rank'] = idx
+    podium = _public_podium(ranked, event)
 
     return render_template(
         'results_track_field_long_jump.html',
         event=event,
         locked=locked,
         results=results,
-        ranked=ranked
+        ranked=ranked,
+        podium=podium
     )
 
 
@@ -1278,6 +1322,8 @@ def results_football_detail(event_id):
         house = house_map.get(row['house_id'])
         row['house_name'] = house['name'] if house else row['house_id']
     standings_list.sort(key=lambda x: (-x['points'], -x['diff'], -x['points_for'], x['house_name']))
+    standings_list = _order_rows_by_final_ranking(standings_list, event)
+    podium = _public_podium(standings_list, event)
 
     return render_template(
         'results_football_detail.html',
@@ -1287,6 +1333,7 @@ def results_football_detail(event_id):
         round2_matches=round2_matches,
         round3_matches=round3_matches,
         standings=standings_list,
+        podium=podium,
         color_map=color_map
     )
 
@@ -1364,6 +1411,8 @@ def results_general_team_detail(event_id):
             m['winner_name'] = w['name'] if w else 'N/A'
 
     standings = _compute_general_standings(round3_matches, event.get('general_type'))
+    standings = _order_rows_by_final_ranking(standings, event)
+    podium = _public_podium(standings, event)
 
     return render_template(
         'results_general_team_detail.html',
@@ -1376,7 +1425,8 @@ def results_general_team_detail(event_id):
         round1_matches=round1_matches,
         round2_matches=round2_matches,
         round3_matches=round3_matches,
-        standings=standings
+        standings=standings,
+        podium=podium
     )
 
 
@@ -1543,6 +1593,16 @@ def results_eating_detail(event_id):
 
     score_map = {row.get('house_id'): row.get('points') or 0 for row in score_results}
 
+    def eating_score_tie(rows):
+        if len(rows) < 12:
+            return False
+        scores = [row.get('points') or 0 for row in rows]
+        if len(set(scores[:3])) == 3 and scores[2] != scores[3]:
+            return False
+        return True
+
+    tie_pending = bool(score_results and not final_results and eating_score_tie(score_results))
+
     if final_results:
         for row in final_results:
             house = _house_by_id(row.get('house_id'))
@@ -1594,7 +1654,8 @@ def results_eating_detail(event_id):
         event=event,
         locked=locked,
         rankings=rankings,
-        score_mode=bool(score_results)
+        score_mode=bool(score_results),
+        tie_pending=tie_pending
     )
 
 

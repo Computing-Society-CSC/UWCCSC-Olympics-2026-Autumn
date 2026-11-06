@@ -178,6 +178,14 @@ def _build_eating_rankings(event_obj_id):
     return score_rows, False
 
 
+def _clear_eating_podium(event):
+    """Remove provisional eating podium so a tie cannot award points early."""
+    event.manual_1st_player_id = None
+    event.manual_2nd_player_id = None
+    event.manual_3rd_player_id = None
+    event.status = 0
+
+
 def _apply_eating_rankings_to_house_points(event_obj_id):
     """Store the 1st/2nd/3rd podium; House points are recomputed from events."""
     event = core.db.session.get(core.Event, event_obj_id)
@@ -193,13 +201,27 @@ def _apply_eating_rankings_to_house_points(event_obj_id):
         top3_house_ids = [row.get('house_id') for row in final_results[:3]]
     elif score_results:
         if len(score_results) < 12:
+            _clear_eating_podium(event)
+            core.db.session.commit()
+            return False
+        score_rows = _score_rankings(event_obj_id)
+        if _podium_tie_candidates(score_rows):
+            # A podium tie must be resolved manually before any House points are awarded.
+            _clear_eating_podium(event)
+            core.db.session.commit()
             return False
         top3_house_ids = [row.get('house_id') for row in score_results[:3]]
     else:
         if not _all_rounds_complete(event_obj_id):
+            _clear_eating_podium(event)
+            core.db.session.commit()
             return False
         rankings, _ = _build_eating_rankings(event_obj_id)
         if len(rankings) < 3:
+            return False
+        if _podium_tie_candidates(rankings):
+            _clear_eating_podium(event)
+            core.db.session.commit()
             return False
         top3_house_ids = [row['house_id'] for row in rankings[:3]]
 
@@ -264,6 +286,10 @@ def management_eating_scores(key, event_id):
 
         core.EatingRound.query.filter_by(
             event_id=event_obj_id, result_type=TOTAL_SCORE
+        ).delete()
+        # A changed total-score table invalidates any old manual tie ranking.
+        core.EatingRound.query.filter_by(
+            event_id=event_obj_id, result_type='final_ranking'
         ).delete()
         for rank, house in enumerate(ordered, start=1):
             core.db.session.add(core.EatingRound(

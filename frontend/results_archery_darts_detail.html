@@ -23,17 +23,16 @@
     </div>
     {% endif %}
 
-    {% if medalists %}
+    {% if podium %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Top 3 Podium</h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
-            {% set top3 = [medalists.gold, medalists.silver, medalists.bronze] %}
-            {% for row in top3 %}
-            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if loop.index == 1 %}#FFD700{% elif loop.index == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
-                <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
-                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.name if row else 'TBD' }}</div>
+            {% for row in podium %}
+            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if row.position == '1st' %}#FFD700{% elif row.position == '2nd' %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
+                <div style="font-weight: 700; color: var(--uwc-blue);">{{ row.position }}</div>
+                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.name if row.name else 'TBD' }}</div>
                 <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
-                    {% if loop.index == 1 %}Gold{% elif loop.index == 2 %}Silver{% else %}Bronze{% endif %}
+                    {% if row.position == '1st' %}Gold{% elif row.position == '2nd' %}Silver{% else %}Bronze{% endif %}
                 </div>
             </div>
             {% endfor %}
@@ -148,22 +147,16 @@
         {% endfor %}
     </div>
 
-    {% if medalists %}
+    {% if podium %}
     <div style="background: linear-gradient(135deg, #1a4b6d, #2a7a62); color: white; border-radius: var(--border-radius-card); padding: 2rem;">
         <h3 style="margin-bottom: 1.5rem;">Medal Results</h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+            {% for row in podium %}
             <div style="background: rgba(255,255,255,0.1); padding: 1rem; border-radius: 12px;">
-                <div style="font-weight: 700;">Gold</div>
-                <div>{{ medalists.gold.name if medalists.gold }}</div>
+                <div style="font-weight: 700;">{% if row.position == '1st' %}Gold{% elif row.position == '2nd' %}Silver{% else %}Bronze{% endif %}</div>
+                <div>{{ row.name if row.name else 'TBD' }}</div>
             </div>
-            <div style="background: rgba(255,255,255,0.1); padding: 1rem; border-radius: 12px;">
-                <div style="font-weight: 700;">Silver</div>
-                <div>{{ medalists.silver.name if medalists.silver }}</div>
-            </div>
-            <div style="background: rgba(255,255,255,0.1); padding: 1rem; border-radius: 12px;">
-                <div style="font-weight: 700;">Bronze</div>
-                <div>{{ medalists.bronze.name if medalists.bronze }}</div>
-            </div>
+            {% endfor %}
         </div>
     </div>
     {% endif %}
