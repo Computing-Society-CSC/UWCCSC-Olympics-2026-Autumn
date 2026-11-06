@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Total Scores</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                Enter each house's total score across the three challenges. Highest total wins.
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
+    </div>
+
+    <div class="round-nav">
+        <span class="round-chip active">Enter Total Scores</span>
+        <a href="/{{ key }}/management/eating/{{ event._id }}/rankings/" class="round-chip">Final Standings</a>
+    </div>
+
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.5rem;">
+        <p style="color: #856404; margin: 0;">
+            <strong>How it works:</strong> enter one integer total per house. The highest total is 1st,
+            the next is 2nd, and so on. Enter <strong>0</strong> for a house that was disqualified.
+            If two houses finish on the same total, use the manual final ranking on the standings page.
+        </p>
+    </div>
+
+    <form method="POST">
+        <div class="card-panel">
+            <div class="score-list">
+                {% for house in houses %}
+                <div class="score-row">
+                    <label class="score-house" for="score_{{ house._id }}">
+                        {{ house._id }} - {{ house.name }}
+                    </label>
+                    <input type="number" id="score_{{ house._id }}" name="score_{{ house._id }}"
+                           min="0" step="1" inputmode="numeric" required
+                           value="{{ scores.get(house._id) if scores.get(house._id) is not none else '' }}"
+                           class="score-input">
+                </div>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="save-btn">
+                ✅ Save Total Scores
+            </button>
+        </div>
+    </form>
+
+    <div class="tips-box">
+        <h4>💡 Notes</h4>
+        <ul>
+            <li>Total score is the sum of the three challenges, as decided by CORE.</li>
+            <li>Scores can tie; the standings page has a manual final-ranking override for ties.</li>
+            <li>The top 3 houses receive the event's competition points automatically.</li>
+        </ul>
+    </div>
+</div>
+
+<style>
+    .round-nav {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+    }
+    .round-chip {
+        padding: 0.5rem 1.1rem;
+        border-radius: 999px;
+        text-decoration: none;
+        font-weight: 600;
+        background: #eef3f6;
+        color: var(--uwc-blue);
+        font-size: 0.95rem;
+    }
+    .round-chip.active {
+        background: var(--uwc-green);
+        color: #fff;
+    }
+
+    .score-list {
+        margin-bottom: 1.5rem;
+    }
+    .score-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 150px;
+        gap: 0.75rem;
+        align-items: center;
+        padding: 0.7rem 0;
+        border-bottom: 1px solid #eee;
+    }
+    .score-house {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-weight: 600;
+    }
+    .score-input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.7rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        text-align: center;
+        font-size: 1rem;
+    }
+    .save-btn {
+        width: 100%;
+        background: #F2A900;
+        color: #fff;
+        padding: 1rem;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.05rem;
+        cursor: pointer;
+    }
+    .tips-box {
+        margin-top: 1.5rem;
+        background: #e8f4f8;
+        border-radius: var(--border-radius-card);
+        padding: 1rem;
+    }
+    .tips-box h4 {
+        color: var(--uwc-blue);
+        margin-bottom: 0.5rem;
+    }
+    .tips-box ul {
+        color: var(--text-light);
+        margin-left: 1.25rem;
+    }
+    @media (max-width: 480px) {
+        .score-row {
+            grid-template-columns: minmax(0, 1fr) 110px;
+            gap: 0.5rem;
+        }
+        .score-input {
+            padding: 0.7rem 0.4rem;
+            font-size: 16px;
+        }
+    }
+</style>
+{% endblock %}

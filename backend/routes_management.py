@@ -407,9 +407,9 @@ def management_create_event(key):
         elif event_type == 'eating':
             new_event.update({
                 'eating_rounds': 3,
-                'scoring_system': 'points_per_round',
-                'points_distribution': '12_to_1',  # 12 points for first place, down to 1 for last.
-                'match_format': 'cumulative_points',
+                'scoring_system': 'total_score',
+                'points_distribution': 'total_score',  # One total per house; highest total wins.
+                'match_format': 'total_score',
                 'rules': {
                     'items_not_revealed_until_competition': True
                 }

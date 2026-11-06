@@ -4,6 +4,7 @@ from . import core
 from .helpers import login_required
 
 EATING_ROUNDS = (1, 2, 3)
+TOTAL_SCORE = 'total_score'
 
 
 def _model_to_dict(row):
@@ -37,34 +38,31 @@ def _get_eating_final_results(event_obj_id):
     )
 
 
-def _get_round_results(event_obj_id, round_num):
+def _get_total_score_results(event_obj_id):
     return _rows_to_dicts(
         core.EatingRound.query
-        .filter_by(event_id=event_obj_id, round=round_num)
+        .filter_by(event_id=event_obj_id, result_type=TOTAL_SCORE)
         .order_by(core.EatingRound.rank)
         .all()
     )
 
 
-def _round_points(rank):
-    """The 12-to-1 scale used for each of the three challenge rounds."""
-    return 13 - rank
+def _scores_complete(event_obj_id):
+    return core.EatingRound.query.filter_by(
+        event_id=event_obj_id, result_type=TOTAL_SCORE
+    ).count() >= 12
 
 
 def _all_rounds_complete(event_obj_id):
+    """True when the legacy 3-round ranking flow has all 12 houses in every round."""
     return all(
         core.EatingRound.query.filter_by(event_id=event_obj_id, round=round_num).count() >= 12
         for round_num in EATING_ROUNDS
     )
 
 
-def _build_eating_rankings(event_obj_id):
-    """Return (rankings, is_manual_override) for the food eating event.
-
-    The rulebook ranking is the sum of the three challenge rounds. A saved
-    ``final_ranking`` list is treated as an optional manual override for ties
-    and still displays the cumulative round points next to it.
-    """
+def _legacy_totals(event_obj_id):
+    """Sum legacy 12-to-1 round points, keeping per-round details for display."""
     all_results = _rows_to_dicts(
         core.EatingRound.query
         .filter(core.EatingRound.event_id == event_obj_id)
@@ -85,9 +83,81 @@ def _build_eating_rankings(event_obj_id):
             'rank': result.get('rank'),
             'status': result.get('status'),
         }
+    return totals, round_details
 
+
+def _score_rankings(event_obj_id):
+    """All houses ordered by total score (or legacy 3-round points), no manual override."""
+    legacy_totals, round_details = _legacy_totals(event_obj_id)
+    score_results = _get_total_score_results(event_obj_id)
+
+    if score_results:
+        rankings = []
+        for row in score_results:
+            house = _model_to_dict(core.db.session.get(core.House, row.get('house_id')))
+            if not house:
+                continue
+            rankings.append({
+                'house_id': house['_id'],
+                'house_name': house['name'],
+                'house_color': house['color'],
+                'total_points': row.get('points') or 0,
+                'rounds': {},
+                'manual': False,
+            })
+    else:
+        rankings = []
+        for house_id, points in legacy_totals.items():
+            house = _model_to_dict(core.db.session.get(core.House, house_id))
+            if not house:
+                continue
+            rankings.append({
+                'house_id': house['_id'],
+                'house_name': house['name'],
+                'house_color': house['color'],
+                'total_points': points,
+                'rounds': round_details.get(house_id, {}),
+                'manual': False,
+            })
+
+    rankings.sort(key=lambda row: (-row['total_points'], row['house_name']))
+    for index, row in enumerate(rankings, start=1):
+        row['rank'] = index
+    return rankings
+
+
+def _podium_tie_candidates(rankings):
+    """Return the houses whose scores can still affect 1st/2nd/3rd.
+
+    A tie at the podium boundary extends the candidate list: if 3rd and 4th are
+    level, both appear; if 3rd, 4th and 5th are level, all three appear.
+    """
+    if len(rankings) < 12:
+        return []
+    scores = [row['total_points'] for row in rankings]
+    if len(set(scores[:3])) == 3 and scores[2] != scores[3]:
+        return []
+
+    cutoff = scores[2]
+    candidates = 3
+    while candidates < len(rankings) and scores[candidates] == cutoff:
+        candidates += 1
+    return rankings[:candidates]
+
+
+def _build_eating_rankings(event_obj_id):
+    """Return (rankings, is_manual_override) for the food eating event.
+
+    The current flow stores one total score per house. Older events that only
+    have the three round-ranking rows keep working through the legacy fallback.
+    A saved ``final_ranking`` list remains an optional manual tie resolution.
+    """
+    score_rows = _score_rankings(event_obj_id)
     final_results = _get_eating_final_results(event_obj_id)
+
     if final_results:
+        score_map = {row['house_id']: row['total_points'] for row in score_rows}
+        rounds_map = {row['house_id']: row.get('rounds', {}) for row in score_rows}
         rankings = []
         for row in final_results:
             house = _model_to_dict(core.db.session.get(core.House, row.get('house_id')))
@@ -98,30 +168,14 @@ def _build_eating_rankings(event_obj_id):
                 'house_name': house['name'],
                 'house_color': house['color'],
                 'rank': row.get('rank'),
-                'total_points': totals.get(house['_id'], 0),
-                'rounds': round_details.get(house['_id'], {}),
+                'total_points': score_map.get(house['_id'], 0),
+                'rounds': rounds_map.get(house['_id'], {}),
                 'manual': True,
             })
         rankings.sort(key=lambda x: x['rank'] or 999)
         return rankings, True
 
-    rankings = []
-    for house_id, points in totals.items():
-        house = _model_to_dict(core.db.session.get(core.House, house_id))
-        if not house:
-            continue
-        rankings.append({
-            'house_id': house['_id'],
-            'house_name': house['name'],
-            'house_color': house['color'],
-            'total_points': points,
-            'rounds': round_details.get(house_id, {}),
-            'manual': False,
-        })
-    rankings.sort(key=lambda x: (-x['total_points'], x['house_id']))
-    for index, row in enumerate(rankings, start=1):
-        row['rank'] = index
-    return rankings, False
+    return score_rows, False
 
 
 def _apply_eating_rankings_to_house_points(event_obj_id):
@@ -131,10 +185,16 @@ def _apply_eating_rankings_to_house_points(event_obj_id):
         return False
 
     final_results = _get_eating_final_results(event_obj_id)
+    score_results = _get_total_score_results(event_obj_id)
+
     if final_results:
         if len(final_results) < 3:
             return False
         top3_house_ids = [row.get('house_id') for row in final_results[:3]]
+    elif score_results:
+        if len(score_results) < 12:
+            return False
+        top3_house_ids = [row.get('house_id') for row in score_results[:3]]
     else:
         if not _all_rounds_complete(event_obj_id):
             return False
@@ -163,25 +223,10 @@ def _apply_eating_rankings_to_house_points(event_obj_id):
 
 
 # ============= Eating Contest Routes =============
-@core.app.route('/<key>/management/eating/<string:event_id>/round1/', methods=['GET', 'POST'])
+@core.app.route('/<key>/management/eating/<string:event_id>/scores/', methods=['GET', 'POST'])
 @login_required
-def management_eating_round1(key, event_id):
-    return management_eating_round(key, event_id, 1)
-
-
-@core.app.route('/<key>/management/eating/<string:event_id>/round2/', methods=['GET', 'POST'])
-@login_required
-def management_eating_round2(key, event_id):
-    return management_eating_round(key, event_id, 2)
-
-
-@core.app.route('/<key>/management/eating/<string:event_id>/round3/', methods=['GET', 'POST'])
-@login_required
-def management_eating_round3(key, event_id):
-    return management_eating_round(key, event_id, 3)
-
-
-def management_eating_round(key, event_id, round_num):
+def management_eating_scores(key, event_id):
+    """Enter one total score per house; highest total wins."""
     event_obj_id = _parse_event_id(event_id)
     if event_obj_id is None:
         flash('Invalid event ID', 'error')
@@ -195,54 +240,74 @@ def management_eating_round(key, event_id, round_num):
     houses = _rows_to_dicts(core.House.query.order_by(core.House.name).all())
 
     if request.method == 'POST':
-        selections = {}
-        for rank in range(1, 13):
-            house_id = request.form.get(f'rank_{rank}', '').strip()
-            if house_id == '':
-                flash('All 12 houses must be ranked for this round.', 'error')
+        scores = {}
+        for house in houses:
+            house_id = house['_id']
+            raw_score = (request.form.get(f'score_{house_id}') or '').strip()
+            if raw_score == '':
+                flash('Enter a total score for every house.', 'error')
                 return redirect(request.url)
-            selections[rank] = house_id
+            try:
+                score = int(raw_score)
+            except ValueError:
+                flash('Total scores must be whole numbers.', 'error')
+                return redirect(request.url)
+            if score < 0:
+                flash('Total scores cannot be negative.', 'error')
+                return redirect(request.url)
+            scores[house_id] = score
 
-        if len(set(selections.values())) != 12:
-            flash('Each house must appear exactly once per round.', 'error')
-            return redirect(request.url)
+        ordered = sorted(
+            houses,
+            key=lambda house: (-scores[house['_id']], house['name'])
+        )
 
-        # Rulebook: a disqualified house may continue but scores 0 for that round.
-        dq_ranks = {rank for rank in selections if request.form.get(f'dq_{rank}')}
-
-        core.EatingRound.query.filter_by(event_id=event_obj_id, round=round_num).delete()
-
-        for rank, house_id in selections.items():
-            is_dq = rank in dq_ranks
+        core.EatingRound.query.filter_by(
+            event_id=event_obj_id, result_type=TOTAL_SCORE
+        ).delete()
+        for rank, house in enumerate(ordered, start=1):
             core.db.session.add(core.EatingRound(
                 event_id=event_obj_id,
-                round=round_num,
+                result_type=TOTAL_SCORE,
                 rank=rank,
-                house_id=house_id,
-                points=0 if is_dq else _round_points(rank),
-                status='dq' if is_dq else 'completed'
+                house_id=house['_id'],
+                points=scores[house['_id']],
+                status='completed',
             ))
         core.db.session.commit()
 
         _apply_eating_rankings_to_house_points(event_obj_id)
-        flash(f'Round {round_num} results recorded!', 'success')
-        if round_num < len(EATING_ROUNDS):
-            return redirect(url_for('management_eating_round%d' % (round_num + 1),
-                                    key=key, event_id=event_id))
+        flash('Total scores saved!', 'success')
         return redirect(url_for('management_eating_rankings', key=key, event_id=event_id))
 
-    existing_results = _get_round_results(event_obj_id, round_num)
-    results_dict = {r['house_id']: r['rank'] for r in existing_results}
-    dq_houses = {r['house_id'] for r in existing_results if r.get('status') == 'dq'}
-
-    return render_template('management_eating_round.html',
+    saved_scores = {
+        row['house_id']: row.get('points')
+        for row in _get_total_score_results(event_obj_id)
+    }
+    return render_template('management_eating_scores.html',
                            key=key,
                            event=event,
-                           round_num=round_num,
-                           rounds=EATING_ROUNDS,
                            houses=houses,
-                           results=results_dict,
-                           dq_houses=dq_houses)
+                           scores=saved_scores,
+                           scores_complete=_scores_complete(event_obj_id))
+
+
+@core.app.route('/<key>/management/eating/<string:event_id>/round1/', methods=['GET'])
+@login_required
+def management_eating_round1(key, event_id):
+    return redirect(url_for('management_eating_scores', key=key, event_id=event_id))
+
+
+@core.app.route('/<key>/management/eating/<string:event_id>/round2/', methods=['GET'])
+@login_required
+def management_eating_round2(key, event_id):
+    return redirect(url_for('management_eating_scores', key=key, event_id=event_id))
+
+
+@core.app.route('/<key>/management/eating/<string:event_id>/round3/', methods=['GET'])
+@login_required
+def management_eating_round3(key, event_id):
+    return redirect(url_for('management_eating_scores', key=key, event_id=event_id))
 
 
 @core.app.route('/<key>/management/eating/<string:event_id>/rankings/', methods=['GET', 'POST'])
@@ -267,35 +332,50 @@ def management_eating_rankings(key, event_id):
             ).delete()
             core.db.session.commit()
             _apply_eating_rankings_to_house_points(event_obj_id)
-            flash('Manual final ranking cleared. The 3-round totals are now used.', 'success')
+            if _get_total_score_results(event_obj_id):
+                flash('Manual final ranking cleared. The entered total scores are now used.', 'success')
+            else:
+                flash('Manual final ranking cleared. The 3-round totals are now used.', 'success')
             return redirect(url_for('management_eating_rankings', key=key, event_id=event_id))
 
-        selections = {}
-        for rank in range(1, 13):
-            house_id = request.form.get(f'rank_{rank}', '').strip()
-            if house_id == '':
-                flash('All 12 houses must be ranked in the final standings.', 'error')
-                return redirect(request.url)
-            selections[rank] = house_id
+        score_rows = _score_rankings(event_obj_id)
+        candidates = _podium_tie_candidates(score_rows)
+        if not candidates:
+            flash('There is no podium tie to resolve.', 'error')
+            return redirect(url_for('management_eating_rankings', key=key, event_id=event_id))
 
-        if len(set(selections.values())) != 12:
-            flash('Each house must appear exactly once in the final standings.', 'error')
+        candidate_ids = [row['house_id'] for row in candidates]
+        max_rank = len(candidates)
+        chosen = {}
+        for house_id in candidate_ids:
+            raw_rank = (request.form.get(f'tie_rank_{house_id}') or '').strip()
+            if raw_rank not in {str(value) for value in range(1, max_rank + 1)}:
+                flash('Choose a rank for every tied house.', 'error')
+                return redirect(request.url)
+            chosen[house_id] = int(raw_rank)
+
+        if len(set(chosen.values())) != max_rank:
+            flash('Assign a different rank to each tied house.', 'error')
             return redirect(request.url)
 
-        core.EatingRound.query.filter_by(event_id=event_obj_id, result_type='final_ranking').delete()
+        ordered_candidates = sorted(candidates, key=lambda row: chosen[row['house_id']])
+        candidate_set = set(candidate_ids)
+        remaining = [row for row in score_rows if row['house_id'] not in candidate_set]
+        full_order = ordered_candidates + remaining
 
-        for rank, house_id in selections.items():
+        core.EatingRound.query.filter_by(event_id=event_obj_id, result_type='final_ranking').delete()
+        for rank, row in enumerate(full_order, start=1):
             core.db.session.add(core.EatingRound(
                 event_id=event_obj_id,
                 result_type='final_ranking',
                 rank=rank,
-                house_id=house_id,
+                house_id=row['house_id'],
                 status='completed'
             ))
         core.db.session.commit()
 
         _apply_eating_rankings_to_house_points(event_obj_id)
-        flash('Manual final ranking saved as the override.', 'success')
+        flash('Tie ranking saved as the final ranking.', 'success')
         return redirect(url_for('management_eating_rankings', key=key, event_id=event_id))
 
     rankings, has_override = _build_eating_rankings(event_obj_id)
@@ -305,6 +385,8 @@ def management_eating_rankings(key, event_id):
     }
     _apply_eating_rankings_to_house_points(event_obj_id)
 
+    score_results = _get_total_score_results(event_obj_id)
+    tie_candidates = _podium_tie_candidates(_score_rankings(event_obj_id))
     return render_template('management_eating_rankings.html',
                            key=key,
                            event=event,
@@ -313,4 +395,9 @@ def management_eating_rankings(key, event_id):
                            rankings=rankings,
                            results=saved_results,
                            has_override=has_override,
-                           all_rounds_complete=_all_rounds_complete(event_obj_id))
+                           score_mode=bool(score_results),
+                           scores_complete=_scores_complete(event_obj_id),
+                           all_rounds_complete=_all_rounds_complete(event_obj_id),
+                           tie_candidates=tie_candidates,
+                           tie_warning=(bool(tie_candidates) and not has_override),
+                           max_tie_rank=len(tie_candidates))

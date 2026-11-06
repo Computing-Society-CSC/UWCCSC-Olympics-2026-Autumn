@@ -1532,8 +1532,16 @@ def results_eating_detail(event_id):
         .order_by(core.EatingRound.rank)
         .all()
     )
+    score_results = _rows_to_dicts(
+        core.EatingRound.query
+        .filter_by(event_id=event_obj_id, result_type='total_score')
+        .order_by(core.EatingRound.rank)
+        .all()
+    )
 
     rankings = []
+
+    score_map = {row.get('house_id'): row.get('points') or 0 for row in score_results}
 
     if final_results:
         for row in final_results:
@@ -1541,7 +1549,17 @@ def results_eating_detail(event_id):
             rankings.append({
                 'house_id': row.get('house_id'),
                 'house_name': house['name'] if house else row.get('house_id'),
-                'rank': row.get('rank')
+                'rank': row.get('rank'),
+                'total_points': score_map.get(row.get('house_id'))
+            })
+    elif score_results:
+        for row in score_results:
+            house = _house_by_id(row.get('house_id'))
+            rankings.append({
+                'house_id': row.get('house_id'),
+                'house_name': house['name'] if house else row.get('house_id'),
+                'rank': row.get('rank'),
+                'total_points': row.get('points') or 0
             })
     else:
         house_points = {}
@@ -1575,7 +1593,8 @@ def results_eating_detail(event_id):
         'results_eating_detail.html',
         event=event,
         locked=locked,
-        rankings=rankings
+        rankings=rankings,
+        score_mode=bool(score_results)
     )
 
 

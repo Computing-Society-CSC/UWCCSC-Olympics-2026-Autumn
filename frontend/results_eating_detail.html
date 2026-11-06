@@ -51,6 +51,7 @@
                 <tr>
                     <th style="width: 80px;">Rank</th>
                     <th>House</th>
+                    {% if score_mode %}<th style="width: 120px;">Total Score</th>{% endif %}
                     <th style="width: 140px;">Award</th>
                 </tr>
             </thead>
@@ -59,6 +60,7 @@
                 <tr>
                     <td>#{{ row.rank }}</td>
                     <td>{{ row.house_name }}</td>
+                    {% if score_mode %}<td>{{ row.total_points }}</td>{% endif %}
                     <td>
                         {% if locked %}TBD{% else %}
                             {% if row.rank == 1 %}Gold
