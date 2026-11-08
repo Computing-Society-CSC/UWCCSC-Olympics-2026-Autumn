@@ -35,6 +35,10 @@
         overflow: hidden;
     }
 
+    .event-cell {
+        scroll-margin-top: 7rem;
+    }
+
     .schedule-table {
         width: 100%;
         border-collapse: collapse;
@@ -533,7 +537,7 @@
                     {% if day.iso_date == today_iso %}<span class="day-badge">Today</span>{% endif %}
                 </th>
                 {% for event in day.events %}
-                <td class="event-cell">
+                <td class="event-cell" id="schedule-event-{{ day_index }}-{{ loop.index }}">
                     <span class="event-item">
                         <span class="event-name">{{ event.name }}</span>
                         {% if event.times %}

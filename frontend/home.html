@@ -273,6 +273,104 @@
         background: color-mix(in srgb, var(--uwc-blue) 10%, transparent);
     }
 
+    .site-search {
+        max-width: 760px;
+        margin: 0 auto 3rem;
+        padding: clamp(1.2rem, 3vw, 2rem);
+        border: 1px solid rgba(66, 87, 143, 0.12);
+        border-radius: var(--border-radius-card);
+        background: rgba(255, 255, 255, 0.9);
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .site-search h2 {
+        color: var(--uwc-blue);
+        font-size: clamp(1.25rem, 3vw, 1.65rem);
+        line-height: 1.3;
+    }
+
+    .site-search-description {
+        margin: 0.4rem 0 1rem;
+        color: var(--text-light);
+        font-size: 0.9rem;
+    }
+
+    .site-search-form {
+        display: flex;
+        gap: 0.6rem;
+    }
+
+    .site-search-form input {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 48px;
+        padding: 0.7rem 0.9rem;
+        border: 1px solid #bfc9d8;
+        border-radius: 10px;
+        background: white;
+        color: var(--text-dark);
+        font: inherit;
+        font-size: 1rem;
+    }
+
+    .site-search-form button {
+        min-height: 48px;
+        padding: 0.65rem 1rem;
+        border: 0;
+        border-radius: 10px;
+        background: var(--uwc-blue);
+        color: white;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .site-search-form button:hover { background: #344875; }
+    .site-search-form :focus-visible,
+    .site-search-results a:focus-visible {
+        outline: 3px solid var(--uwc-green);
+        outline-offset: 3px;
+    }
+
+    .site-search-status {
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+
+    .site-search-status:not(:empty) { margin-top: 1rem; }
+
+    .site-search-results {
+        display: grid;
+        gap: 0.55rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .site-search-results:not(:empty) { margin-top: 0.75rem; }
+
+    .site-search-results a {
+        display: block;
+        padding: 0.8rem 0.9rem;
+        border-radius: 10px;
+        background: #f5f7fa;
+        color: var(--text-dark);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .site-search-results a:hover { background: #edf1f7; }
+    .site-search-results strong { display: block; color: var(--uwc-blue); }
+    .site-search-result-page { color: var(--uwc-green); font-size: 0.75rem; font-weight: 700; }
+    .site-search-result-snippet { display: block; margin-top: 0.15rem; color: var(--text-light); font-size: 0.8rem; }
+
+    @media (max-width: 380px) {
+        .site-search-form { flex-wrap: wrap; }
+        .site-search-form input { flex-basis: 100%; }
+        .site-search-form button { width: 100%; }
+    }
+
     .olympics-day {
         --day-color: #42578f;
         display: grid;
@@ -1090,10 +1188,10 @@
     <div class="olympics-day" id="olympics-day" data-start-date="{{ olympics_start_date }}" data-day="{{ olympics_day if 1 <= olympics_day <= 6 else 'outside' }}" aria-live="polite">{% if olympics_day < 1 %}OLYMPICS COMING SOON{% elif olympics_day > 6 %}OLYMPICS COMPLETE{% else %}DAY {{ olympics_day }}{% endif %}</div>
 </div>
 
-    <section class="home-highlights" aria-label="Olympics highlights">
+    <section class="home-highlights" id="home-highlights" aria-label="Olympics highlights">
         <div class="highlights-viewport" id="highlights-viewport" tabindex="0" aria-label="Scroll through Olympics highlights">
             <div class="highlights-track">
-                <article class="highlight-card welcome-card" aria-label="Welcome to the Olympics">
+                <article class="highlight-card welcome-card" id="welcome-highlight" aria-label="Welcome to the Olympics">
                     <div class="welcome-details">
                         <div class="welcome-text">
                             <h1>United by competition,<br>inspired by each other</h1>
@@ -1104,7 +1202,7 @@
                     </div>
                 </article>
 
-                <section class="highlight-card today-schedule" aria-labelledby="today-schedule-title">
+                <section class="highlight-card today-schedule" id="today-schedule" aria-labelledby="today-schedule-title">
                     <div class="schedule-header">
                         <h2 id="today-schedule-title">Today's Schedule</h2>
                         <div class="schedule-date">{{ today_date or event_date_range }}</div>
@@ -1128,7 +1226,7 @@
                     <a class="highlights-link" href="/timetable/">View full schedule</a>
                 </section>
 
-                <section class="highlight-card results-card" aria-labelledby="results-card-title">
+                <section class="highlight-card results-card" id="results-center" aria-labelledby="results-card-title">
                     <div class="schedule-header">
                         <h2 id="results-card-title">Results Center</h2>
                     </div>
@@ -1159,7 +1257,7 @@
     <!-- Top-three house display -->
 
     <!-- Top three houses -->
-    <div class="section-title">House Standings</div>
+    <div class="section-title" id="house-standings">House Standings</div>
     <div class="podium fade-up">
         {% for house in top_3_houses %}
         <div class="podium-item rank-{{ loop.index }}" style="--podium-color: {{ house.color }}; --podium-index: {{ loop.index0 }};">
@@ -1208,6 +1306,19 @@
             View Points Breakdown
         </a>
     </div>
+
+    <section class="site-search" aria-labelledby="site-search-title">
+        <h2 id="site-search-title">Search the Olympics</h2>
+        <p class="site-search-description">Find houses, events, results and times across Home, Breakdown and Schedule.</p>
+        <form class="site-search-form" id="site-search-form" role="search">
+            <label class="visually-hidden" for="site-search-input">Search Home, Breakdown and Schedule</label>
+            <input id="site-search-input" type="search" placeholder="Search houses, events, times…" maxlength="100" required>
+            <button type="submit">Search</button>
+        </form>
+        <p class="site-search-status" id="site-search-status" role="status" aria-live="polite"></p>
+        <ul class="site-search-results" id="site-search-results" aria-label="Search results"></ul>
+        <noscript><p class="site-search-status">Enable JavaScript to search these pages.</p></noscript>
+    </section>
 
 </div>
 {% endblock %}
@@ -1463,9 +1574,24 @@
             }, 120);
         });
 
-        jumpToPhysicalSlide(slideCount);
-        setProgress(0, true);
-        scheduleAutoplay(false);
+        function openHighlightFromHash() {
+            var targets = { '#welcome-highlight': 0, '#today-schedule': 1, '#results-center': 2 };
+            if (!Object.prototype.hasOwnProperty.call(targets, window.location.hash)) {
+                return false;
+            }
+            var index = targets[window.location.hash];
+            jumpToPhysicalSlide(slideCount + index);
+            setProgress(index, true);
+            scheduleAutoplay(false);
+            return true;
+        }
+
+        window.addEventListener('hashchange', openHighlightFromHash);
+        if (!openHighlightFromHash()) {
+            jumpToPhysicalSlide(slideCount);
+            setProgress(0, true);
+            scheduleAutoplay(false);
+        }
 
         var podium = document.querySelector('.podium');
         var podiumAnimationKey = 'uwccsc-podium-animation-shown';
@@ -1579,6 +1705,140 @@
 
         window.setTimeout(hideLoader, 7000);
 
+    })();
+</script>
+<script>
+    (function() {
+        var form = document.getElementById('site-search-form');
+        var input = document.getElementById('site-search-input');
+        var status = document.getElementById('site-search-status');
+        var resultList = document.getElementById('site-search-results');
+        var searchVersion = 0;
+
+        function cleanText(value) {
+            return (value || '').replace(/\s+/g, ' ').trim();
+        }
+
+        function textFrom(element) {
+            var walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            var parts = [];
+            while (walker.nextNode()) parts.push(walker.currentNode.nodeValue);
+            return cleanText(parts.join(' '));
+        }
+
+        function addDocument(documents, page, title, text, url) {
+            documents.push({ page: page, title: cleanText(title), text: cleanText(text), url: url });
+        }
+
+        function homeDocuments(documents) {
+            [
+                ['Welcome', '#welcome-highlight'],
+                ["Today's Schedule", '#today-schedule'],
+                ['Results Center', '#results-center']
+            ].forEach(function(item) {
+                var element = document.querySelector(item[1]);
+                if (element) addDocument(documents, 'Home', item[0], textFrom(element), '/' + item[1]);
+            });
+            var day = document.getElementById('olympics-day');
+            if (day) addDocument(documents, 'Home', 'Olympics day', day.textContent, '/#olympics-day');
+            document.querySelectorAll('.podium-item, .standing-row').forEach(function(element) {
+                var name = element.querySelector('.podium-name, .standing-name');
+                if (name) addDocument(documents, 'Home', name.textContent + ' standings', textFrom(element), '/#house-standings');
+            });
+            addDocument(documents, 'Home', 'House Standings', 'House Standings rankings points', '/#house-standings');
+        }
+
+        function breakdownDocuments(documents, page) {
+            var heading = page.querySelector('.hero-section');
+            if (heading) addDocument(documents, 'Breakdown', 'House Points Breakdown', textFrom(heading), '/breakdown/');
+            page.querySelectorAll('.house-card').forEach(function(card) {
+                var name = card.querySelector('.house-name');
+                if (name && card.id) {
+                    addDocument(documents, 'Breakdown', name.textContent + ' points breakdown', textFrom(card),
+                        '/breakdown/#' + encodeURIComponent(card.id));
+                }
+            });
+        }
+
+        function scheduleDocuments(documents, page) {
+            var heading = page.querySelector('.timetable-header');
+            if (heading) addDocument(documents, 'Schedule', 'Event Schedule & Matchup', textFrom(heading), '/timetable/');
+            page.querySelectorAll('.schedule-table tbody tr').forEach(function(row, index) {
+                var day = row.querySelector('.day-cell');
+                var dayText = 'Day ' + (index + 1) + ' ' + (day ? cleanText(day.textContent) : '');
+                row.querySelectorAll('.event-cell[id]').forEach(function(cell) {
+                    var name = cell.querySelector('.event-name');
+                    if (name) addDocument(documents, 'Schedule', name.textContent, dayText + ' ' + textFrom(cell),
+                        '/timetable/#' + encodeURIComponent(cell.id));
+                });
+            });
+        }
+
+        async function fetchPublicPage(path) {
+            var response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
+            var resolved = new URL(response.url, window.location.href);
+            if (!response.ok || resolved.origin !== window.location.origin || resolved.pathname !== path) {
+                throw new Error('Public page unavailable');
+            }
+            return new DOMParser().parseFromString(await response.text(), 'text/html');
+        }
+
+        function snippetFor(text, terms) {
+            var lower = text.toLocaleLowerCase();
+            var firstMatch = lower.indexOf(terms[0]);
+            var start = Math.max(0, firstMatch - 45);
+            var end = Math.min(text.length, start + 170);
+            return (start ? '…' : '') + text.slice(start, end).trim() + (end < text.length ? '…' : '');
+        }
+
+        function renderResult(result, terms) {
+            var item = document.createElement('li');
+            var link = document.createElement('a');
+            var page = document.createElement('span');
+            var title = document.createElement('strong');
+            var snippet = document.createElement('span');
+            link.href = result.url;
+            page.className = 'site-search-result-page';
+            page.textContent = result.page;
+            title.textContent = result.title;
+            snippet.className = 'site-search-result-snippet';
+            snippet.textContent = snippetFor(result.text, terms);
+            link.append(page, title, snippet);
+            item.appendChild(link);
+            resultList.appendChild(item);
+        }
+
+        form.addEventListener('submit', async function(event) {
+            event.preventDefault();
+            var query = cleanText(input.value).toLocaleLowerCase();
+            var version = ++searchVersion;
+            if (!query) {
+                status.textContent = 'Enter a search term.';
+                resultList.replaceChildren();
+                return;
+            }
+            var terms = query.split(/\s+/);
+            var documents = [];
+            homeDocuments(documents);
+            resultList.replaceChildren();
+            status.textContent = 'Searching…';
+
+            var pages = await Promise.allSettled([fetchPublicPage('/breakdown/'), fetchPublicPage('/timetable/')]);
+            if (version !== searchVersion) return;
+            if (pages[0].status === 'fulfilled') breakdownDocuments(documents, pages[0].value);
+            if (pages[1].status === 'fulfilled') scheduleDocuments(documents, pages[1].value);
+
+            var matches = documents.filter(function(result) {
+                var text = (result.page + ' ' + result.title + ' ' + result.text).toLocaleLowerCase();
+                return terms.every(function(term) { return text.includes(term); });
+            });
+            matches.slice(0, 30).forEach(function(result) { renderResult(result, terms); });
+            var unavailable = pages.some(function(page) { return page.status === 'rejected'; });
+            status.textContent = matches.length
+                ? (matches.length > 30 ? 'Showing 30 of ' + matches.length + ' results.' : matches.length + (matches.length === 1 ? ' result.' : ' results.'))
+                : 'No results found. Try another search.';
+            if (unavailable) status.textContent += ' Some public pages could not be searched; please try again.';
+        });
     })();
 </script>
 {% endblock %}
