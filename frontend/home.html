@@ -1202,7 +1202,7 @@
                     </div>
                 </article>
 
-                <section class="highlight-card today-schedule" id="today-schedule" aria-labelledby="today-schedule-title">
+                <section class="highlight-card today-schedule" id="today-schedule" data-schedule-date="{{ today_iso }}" aria-labelledby="today-schedule-title">
                     <div class="schedule-header">
                         <h2 id="today-schedule-title">Today's Schedule</h2>
                         <div class="schedule-date">{{ today_date or event_date_range }}</div>
@@ -1212,9 +1212,9 @@
                         {% if today_events %}
                             {% for event in today_events %}
                             <div class="schedule-item">
-                                <div class="schedule-time">{{ event.start_time.strftime('%H:%M') if event.start_time else 'TBD' }}</div>
+                                <div class="schedule-time">{{ event.schedule_time }}</div>
                                 <div class="schedule-info">
-                                    <div class="schedule-name">{{ event.name }}</div>
+                                    <div class="schedule-name">{{ event.schedule_name or event.name }}</div>
                                     <div class="schedule-location">{{ event.location or 'TBD' }}</div>
                                 </div>
                             </div>
@@ -1665,6 +1665,41 @@
 
         updateOlympicsDay();
         window.setInterval(updateOlympicsDay, 60000);
+
+        var scheduleCard = document.getElementById('today-schedule');
+        var scheduleRefreshPending = false;
+
+        function refreshScheduleForNewDay() {
+            var chinaDate = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+            if (scheduleRefreshPending || scheduleCard.dataset.scheduleDate === chinaDate) return;
+
+            scheduleRefreshPending = true;
+            fetch(window.location.pathname, { cache: 'no-store' })
+                .then(function(response) {
+                    if (!response.ok) throw new Error('Schedule refresh failed');
+                    return response.text();
+                })
+                .then(function(html) {
+                    var page = new DOMParser().parseFromString(html, 'text/html');
+                    var updated = page.getElementById('today-schedule');
+                    if (!updated || updated.dataset.scheduleDate !== chinaDate) return;
+                    document.querySelectorAll('.highlight-card.today-schedule').forEach(function(card) {
+                        card.querySelector('.schedule-date').textContent = updated.querySelector('.schedule-date').textContent;
+                        card.querySelector('.schedule-grid').innerHTML = updated.querySelector('.schedule-grid').innerHTML;
+                        card.dataset.scheduleDate = chinaDate;
+                    });
+                })
+                .catch(function() {
+                    // Retry on the next check when the connection is available.
+                })
+                .finally(function() { scheduleRefreshPending = false; });
+        }
+
+        refreshScheduleForNewDay();
+        window.setInterval(refreshScheduleForNewDay, 60000);
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) refreshScheduleForNewDay();
+        });
 
         var loader = document.getElementById('home-loader');
         if (!document.documentElement.classList.contains('home-loading')) {

@@ -2,7 +2,7 @@
 from flask import render_template, request, redirect, url_for, jsonify, flash
 from datetime import datetime, timedelta, timezone
 import os
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from . import core
 from . import formats
 from .timetable_details import TIMETABLE_BRACKETS, TIMETABLE_DETAILS
@@ -46,10 +46,39 @@ def _day_bounds(day):
 
 def _events_on_day(day, include_completed=True):
     start, end = _day_bounds(day)
-    query = core.Event.query.filter(core.Event.start_time >= start, core.Event.start_time < end)
+    starts_today = and_(core.Event.start_time >= start, core.Event.start_time < end)
+    dodgeball_final_day = and_(
+        core.Event.event_type == 'general',
+        core.Event.general_type == 'dodgeball',
+        core.Event.start_time < start,
+        core.Event.end_time >= start,
+        core.Event.end_time < end,
+    )
+    query = core.Event.query.filter(or_(starts_today, dodgeball_final_day))
     if not include_completed:
-        query = query.filter(core.Event.status != 2)
-    return _rows_to_dicts(query.order_by(core.Event.start_time).all())
+        # A completed dodgeball event still belongs on its last day's schedule;
+        # the card does not expose its results.
+        query = query.filter(or_(core.Event.status != 2, dodgeball_final_day))
+    events = []
+    for event in _rows_to_dicts(query.all()):
+        if event['event_type'] == 'general' and event.get('general_type') == 'dodgeball' and event['start_time'] < start:
+            if day == get_event_dates()['day6']:
+                # Both stages take place on Day 6; their times come from the
+                # same match schedule shown on the full timetable.
+                for round_name, matches in TIMETABLE_DETAILS['Dodgeball Round 2']['groups']:
+                    if matches:
+                        events.append({
+                            **event,
+                            'schedule_name': f"{event['name']} — {round_name}",
+                            'schedule_time': datetime.strptime(matches[0][1], '%I:%M %p').strftime('%H:%M'),
+                        })
+                continue
+            # The event's start_time belongs to Day 1, not its final day.
+            event['schedule_time'] = 'TBD'
+        else:
+            event['schedule_time'] = event['start_time'].strftime('%H:%M') if event.get('start_time') else 'TBD'
+        events.append(event)
+    return sorted(events, key=lambda event: event['schedule_time'])
 
 
 def _scored_events_through(day):
@@ -119,7 +148,7 @@ def _get_house_logo_lookup():
 
 
 def _get_public_points_context():
-    today = datetime.now().strftime('%Y-%m-%d')
+    today = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d')
     schedule = get_event_dates()
     final_day = schedule['day6']
     is_final_day = today == final_day
@@ -398,7 +427,7 @@ def home():
             'logo_file': house.get('logo_file')
         })
 
-    today_display = datetime.now().strftime('%A, %B %d')
+    today_display = datetime.strptime(today, '%Y-%m-%d').strftime('%A, %B %d')
 
     if is_final_day and not final_day_released:
         today_events = _events_on_day(today, include_completed=False)
@@ -408,6 +437,7 @@ def home():
                          top_3_houses=top_3_houses,
                          remaining_houses=remaining_houses,
                          today_date=today_display,
+                         today_iso=today,
                          today_events=today_events,
                          olympics_start_date=olympics_start_date,
                          olympics_day=olympics_day,
