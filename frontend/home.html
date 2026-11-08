@@ -87,6 +87,8 @@
     }
 
     .highlights-viewport {
+        background: transparent;
+        box-shadow: none;
         overflow-x: auto;
         overscroll-behavior-x: contain;
         scroll-snap-type: x mandatory;
@@ -181,8 +183,8 @@
         min-height: 390px;
         padding: clamp(1.4rem, 3vw, 2rem);
         border-radius: 0;
-        background: white;
-        box-shadow: 0 12px 32px rgba(37, 52, 72, 0.12);
+        background: transparent;
+        box-shadow: none;
         scroll-snap-align: center;
         scroll-snap-stop: normal;
     }
@@ -198,7 +200,7 @@
             linear-gradient(90deg, rgba(5, 17, 35, 0.88) 0%, rgba(5, 17, 35, 0.55) 60%, rgba(5, 17, 35, 0.12) 100%),
             url('{{ url_for("static", filename="UWC_flags.jpg") }}') center 40% / cover;
         border-color: rgba(255, 255, 255, 0.5);
-        box-shadow: 0 16px 38px rgba(8, 24, 46, 0.32);
+        box-shadow: none;
     }
 
     .welcome-card::after {
@@ -230,7 +232,6 @@
         letter-spacing: -0.035em;
         margin-bottom: 0.5rem;
         line-height: 1.05;
-        text-shadow: 0 3px 18px rgba(0, 0, 0, 0.45);
     }
 
     .welcome-subhead {
@@ -238,7 +239,6 @@
         color: white;
         margin-bottom: 1rem;
         font-weight: 600;
-        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
     }
 
     .welcome-badge {
@@ -729,7 +729,7 @@
         padding: clamp(1.4rem, 3vw, 2rem);
         background: linear-gradient(145deg, #104b35, #176948);
         border-color: rgba(255, 255, 255, 0.24);
-        box-shadow: 0 16px 38px rgba(16, 45, 75, 0.25);
+        box-shadow: none;
     }
 
     .results-card {

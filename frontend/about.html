@@ -257,9 +257,67 @@
             grid-template-columns: 1fr;
         }
         
+        .developers-section {
+            padding: 1rem;
+        }
+
+        .developers-section h2 {
+            margin-bottom: 1rem;
+            font-size: 1.5rem;
+        }
+
+        .developers-grid {
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+            justify-items: stretch;
+        }
+
+        .developer-card {
+            display: grid;
+            grid-template-columns: 64px minmax(0, 1fr);
+            align-items: center;
+            column-gap: 0.85rem;
+            padding: 0.75rem;
+            max-width: none;
+            text-align: left;
+        }
+
         .developer-avatar {
-            width: 150px;
-            height: 150px;
+            grid-column: 1;
+            grid-row: 1 / span 4;
+            width: 64px;
+            height: 64px;
+            margin: 0;
+            border-width: 2px;
+        }
+
+        .developer-name,
+        .developer-role,
+        .developer-email,
+        .developer-desc {
+            grid-column: 2;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .developer-name {
+            font-size: 1.05rem;
+        }
+
+        .developer-role,
+        .developer-email,
+        .developer-desc {
+            font-size: 0.8rem;
+            line-height: 1.35;
+        }
+
+        .developer-email {
+            margin-bottom: 0;
+        }
+
+        .developer-desc {
+            margin-top: 0.25rem;
+            padding-top: 0.25rem;
         }
 
         .logo-wrapper {
