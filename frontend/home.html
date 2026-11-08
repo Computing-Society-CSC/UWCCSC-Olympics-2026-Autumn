@@ -281,12 +281,9 @@
         max-width: 640px;
         height: 120px;
         margin: 0 auto 2rem;
-        padding: 0.9rem 1rem;
-        background: color-mix(in srgb, var(--day-color) 6%, transparent);
-        border: 1px solid color-mix(in srgb, var(--day-color) 12%, transparent);
-        border-radius: var(--border-radius-card);
+        padding: 0 1rem;
         color: var(--day-color);
-        font-size: clamp(2.8rem, 6vw, 4.5rem);
+        font-size: clamp(3.6rem, 10vw, 6.5rem);
         font-weight: 700;
         letter-spacing: -0.04em;
         line-height: 1;
@@ -299,6 +296,24 @@
     .olympics-day[data-day="4"] { --day-color: #425eac; }
     .olympics-day[data-day="5"] { --day-color: #c43e78; }
     .olympics-day[data-day="6"] { --day-color: #b16420; }
+
+    .olympics-day:not([data-day="outside"]) {
+        filter: drop-shadow(0 5px 16px color-mix(in srgb, var(--day-color) 42%, transparent));
+    }
+
+    @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+        .olympics-day:not([data-day="outside"]) {
+            background-image: linear-gradient(
+                180deg,
+                color-mix(in srgb, var(--day-color) 80%, white),
+                color-mix(in srgb, var(--day-color) 75%, #17243c)
+            );
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+        }
+    }
 
     .olympics-day[data-day="outside"] {
         font-size: clamp(1.45rem, 4vw, 2.5rem);
