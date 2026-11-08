@@ -1237,7 +1237,7 @@ def results_swimming_detail(event_id):
     heats = _rows_to_dicts(
         core.SwimmingHeat.query
         .filter_by(event_id=event_obj_id)
-        .order_by(core.SwimmingHeat.lane_number)
+        .order_by(core.SwimmingHeat.heat_number, core.SwimmingHeat.lane_number)
         .all()
     )
     for lane in heats:
@@ -1523,17 +1523,21 @@ def results_general_team_detail(event_id):
 
     placements = event_placements(event)
     if placements:
-        podium = [
-            {
+        position_order = {'1st': 0, '2nd': 1, '3rd': 2}
+        podium = []
+        for row in sorted(placements, key=lambda item: position_order.get(item.get('position'), 9)):
+            house = _house_by_id(row.get('house_id'))
+            player_name = None
+            if row.get('entrant_id'):
+                entrant = core.db.session.get(core.EventEntrant, row['entrant_id'])
+                player_name = (entrant.player_name or '').strip() or None if entrant else None
+            podium.append({
                 'position': row['position'],
-                'house_name': row.get('label')
-                or (_house_by_id(row.get('house_id')) or {}).get('name')
-                or row.get('house_id'),
+                'house_name': house['name'] if house else row.get('house_id'),
+                'player_name': player_name,
                 'wins': None,
                 'diff': None,
-            }
-            for row in placements
-        ]
+            })
     else:
         podium = _public_podium(standings, event)
 

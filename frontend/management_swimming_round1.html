@@ -5,12 +5,12 @@
 <div class="container">
     <div class="page-header">
         <div>
-            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 1</h1>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Heats</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
                 {% if is_relay %}
-                4×50m mixed relay · fastest 6 houses qualify for finals
+                4×50m mixed relay · 3 heats (A / B+P3 / C blocks) · fastest 6 houses qualify for finals
                 {% else %}
-                Fastest 6 houses qualify for finals
+                3 heats of 4 lanes (A / B+P3 / C blocks) · fastest 6 houses qualify for finals
                 {% endif %}
             </p>
         </div>
@@ -20,22 +20,27 @@
     <form method="POST">
         <div class="card-panel">
             <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.</div>
-            <div class="lane-row-head">
-                <div>Lane</div>
-                <div>House</div>
-                <div>Minutes</div>
-                <div>Seconds</div>
-            </div>
-            {% for lane in heats %}
-            <div class="lane-row">
-                <div style="font-weight: 600;">{{ lane.lane_number }}</div>
-                <div style="padding: 0.5rem 0; font-weight: 600;">{{ lane.house_name }}</div>
-                <input type="text" name="lane{{ lane.lane_number }}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="text" name="lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+            {% for heat_number, lanes in heats_by.items() %}
+            <div class="heat-block">
+                <h3 class="heat-title">Heat {{ heat_number }}</h3>
+                <div class="lane-row-head">
+                    <div>Lane</div>
+                    <div>House</div>
+                    <div>Minutes</div>
+                    <div>Seconds</div>
+                </div>
+                {% for lane in lanes %}
+                <div class="lane-row">
+                    <div style="font-weight: 600;">{{ lane.lane_number }}</div>
+                    <div style="padding: 0.5rem 0; font-weight: 600;">{{ lane.house_name }}</div>
+                    <input type="text" name="heat{{ heat_number }}_lane{{ lane.lane_number }}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    <input type="text" name="heat{{ heat_number }}_lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                </div>
+                {% endfor %}
             </div>
             {% endfor %}
 
-            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">✅ Save Round 1</button>
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">✅ Save Heats</button>
         </div>
     </form>
 
@@ -51,4 +56,20 @@
     </div>
     {% endif %}
 </div>
+
+<style>
+    .heat-block {
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid #eee;
+    }
+    .heat-block:last-of-type {
+        border-bottom: none;
+    }
+    .heat-title {
+        color: var(--uwc-blue);
+        margin-bottom: 0.6rem;
+        font-size: 1rem;
+    }
+</style>
 {% endblock %}

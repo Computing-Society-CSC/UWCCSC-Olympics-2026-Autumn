@@ -656,8 +656,18 @@ def management_events_list(key):
     events = _rows_to_dicts(core.Event.query.order_by(core.Event.start_time.desc()).all())
     events_summary = []
     for event in events:
+        # Winner label: house and participant name are shown separately.
+        winner_house = None
         winner_name = None
-        if event.get('manual_1st_player_id'):
+        placements = event_placements(event)
+        first_place = next((row for row in placements if row.get('position') == '1st'), None)
+        if first_place:
+            house = _house_by_id(first_place.get('house_id'))
+            winner_house = house['name'] if house else first_place.get('house_id')
+            if first_place.get('entrant_id'):
+                entrant = _entrant_by_id(first_place['entrant_id'])
+                winner_name = (entrant or {}).get('player_name')
+        elif event.get('manual_1st_player_id'):
             winner = _player_by_id(event['manual_1st_player_id'])
             if winner:
                 winner_name = winner['name']
@@ -675,7 +685,9 @@ def management_events_list(key):
             'archery_darts_type': event.get('archery_darts_type'),
             'general_type': event.get('general_type'),
             'track_field_type': event.get('track_field_type'),
-            'winner': winner_name,
+            'draw_size': _event_draw_size(event),
+            'winner_house': winner_house,
+            'winner_name': winner_name,
             'qualification': event.get('qualification', None)
         })
 
@@ -1435,29 +1447,45 @@ def management_track_field_long_jump(key, event_id):
                          manual_saved_ranking=saved_ranking)
 
 # ============= Swimming (House-Based) =============
+SWIMMING_BLOCKS = (('A',), ('B', 'P'), ('C',))
+
+
+def _swimming_heat_house_ids():
+    """Split the 12 houses into the A / B+P / C blocks used by the schedule."""
+    ordered = [row['_id'] for row in _all_houses(core.House.id)]
+    return [
+        [house_id for house_id in ordered if house_id[:1].upper() in prefixes]
+        for prefixes in SWIMMING_BLOCKS
+    ]
+
+
 def _ensure_swimming_heats(event_obj_id):
-    houses = _all_houses(core.House.id)
-    existing = core.SwimmingHeat.query.filter_by(event_id=event_obj_id).order_by(core.SwimmingHeat.lane_number).all()
+    """Create the 3 preliminary heats (4 lanes each); finals take the fastest 6."""
+    blocks = _swimming_heat_house_ids()
+    existing = core.SwimmingHeat.query.filter_by(event_id=event_obj_id).all()
     if not existing:
-        for lane_num in range(1, 13):
-            house_id = houses[lane_num - 1]['_id'] if lane_num <= len(houses) else None
-            core.db.session.add(core.SwimmingHeat(
-                event_id=event_obj_id,
-                lane_number=lane_num,
-                house_id=house_id,
-                minutes=None,
-                seconds=None,
-                time_total=None,
-                status='pending'
-            ))
+        for heat_number, house_ids in enumerate(blocks, start=1):
+            for lane_number in range(1, 5):
+                core.db.session.add(core.SwimmingHeat(
+                    event_id=event_obj_id,
+                    heat_number=heat_number,
+                    lane_number=lane_number,
+                    house_id=house_ids[lane_number - 1] if lane_number <= len(house_ids) else None,
+                    status='pending',
+                ))
         core.db.session.commit()
         return
 
-    # Backfill missing house_id with ordered houses
+    # Older events stored 12 lanes in a single heat. Convert them once when no
+    # time has been recorded yet.
+    legacy = all(lane.heat_number in (None, 0) for lane in existing)
+    if legacy and not any(lane.time_total is not None for lane in existing):
+        core.SwimmingHeat.query.filter_by(event_id=event_obj_id).delete()
+        core.db.session.commit()
+        _ensure_swimming_heats(event_obj_id)
+        return
+
     for lane in existing:
-        if lane.house_id is None:
-            lane_num = lane.lane_number
-            lane.house_id = houses[lane_num - 1]['_id'] if lane_num and lane_num <= len(houses) else None
         if lane.status is None:
             lane.status = 'completed' if lane.time_total is not None else 'pending'
     core.db.session.commit()
@@ -1499,10 +1527,14 @@ def management_swimming_round1(key, event_id):
     _ensure_swimming_heats(event_obj_id)
 
     if request.method == 'POST':
-        for lane_num in range(1, 13):
-            house_id = houses[lane_num - 1]['_id'] if lane_num <= len(houses) else None
-            minutes_raw = request.form.get(f'lane{lane_num}_min', '')
-            seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
+        for lane in core.SwimmingHeat.query.filter_by(event_id=event_obj_id).all():
+            heat_number = lane.heat_number or 1
+            prefix = f'heat{heat_number}_lane{lane.lane_number}'
+            minutes_raw = request.form.get(f'{prefix}_min', '')
+            seconds_raw = request.form.get(f'{prefix}_sec', '')
+            if minutes_raw == '' and seconds_raw == '':
+                minutes_raw = request.form.get(f'lane{lane.lane_number}_min', '')
+                seconds_raw = request.form.get(f'lane{lane.lane_number}_sec', '')
 
             try:
                 minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
@@ -1510,10 +1542,6 @@ def management_swimming_round1(key, event_id):
                 flash(str(e), 'error')
                 return redirect(request.url)
 
-            lane = core.SwimmingHeat.query.filter_by(event_id=event_obj_id, lane_number=lane_num).first()
-            if lane is None:
-                continue
-            lane.house_id = house_id
             lane.minutes = minutes
             lane.seconds = seconds
             lane.time_total = total
@@ -1523,8 +1551,10 @@ def management_swimming_round1(key, event_id):
         flash('Round 1 updated!', 'success')
 
     heats = _rows_to_dicts(
-        core.SwimmingHeat.query.filter_by(event_id=event_obj_id).order_by(core.SwimmingHeat.lane_number).all()
+        core.SwimmingHeat.query.filter_by(event_id=event_obj_id)
+        .order_by(core.SwimmingHeat.heat_number, core.SwimmingHeat.lane_number).all()
     )
+    heats_by = {}
     for lane in heats:
         house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
@@ -1532,6 +1562,7 @@ def management_swimming_round1(key, event_id):
             lane['time_display'] = 'N/A'
         else:
             lane['time_display'] = _format_track_time(lane.get('time_total'))
+        heats_by.setdefault(lane.get('heat_number') or 1, []).append(lane)
 
     qualifiers = []
     ranked = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])
@@ -1545,6 +1576,7 @@ def management_swimming_round1(key, event_id):
                          event=event,
                          houses=houses,
                          heats=heats,
+                         heats_by=heats_by,
                          qualifiers=qualifiers,
                          is_relay=event.get('event_type') == 'swimming_relay'
                          or event.get('swimming_type') == 'relay')
@@ -2354,6 +2386,11 @@ def edit_match(key, event_id):
             for model in related_models:
                 model.query.filter_by(event_id=event_obj_id).delete()
 
+            # Draw slots and placements hold foreign keys to the event (and
+            # placements also point at entrants), so they must go first.
+            core.EventPlacement.query.filter_by(event_id=event_obj_id).delete()
+            core.EventEntrant.query.filter_by(event_id=event_obj_id).delete()
+
             if event_model:
                 core.db.session.delete(event_model)
             core.db.session.commit()
@@ -2383,6 +2420,29 @@ def edit_match(key, event_id):
         event_model.category = category
         event_model.gender = gender
         event_model.location = location
+
+        # Individual draws follow the gender (male 10 / female 14). Re-derive the
+        # bracket size while the event has no fixtures; once fixtures exist, keep
+        # the current size so a live bracket is never switched underneath.
+        if event_model.event_type == 'general':
+            draw_sport = event_model.general_type in DRAW_GENERAL_TYPES
+            has_matches = core.GeneralMatch.query.filter_by(event_id=event_obj_id).count() > 0
+            extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
+            fmt = extra.get('format') if isinstance(extra.get('format'), dict) else {}
+            wanted = DRAW_SIZE_BY_GENDER.get(gender, DRAW_SIZE_FALLBACK)
+            if draw_sport and not has_matches:
+                extra['format'] = {'draw_size': wanted, 'bye_rule': fmt.get('bye_rule', 'points_diff')}
+                event_model.extra = extra
+            elif draw_sport and has_matches and fmt.get('draw_size') and fmt['draw_size'] != wanted:
+                flash(
+                    f'Draw stays at {fmt["draw_size"]} players because fixtures already exist. '
+                    f'Clear Round 1 first if it should be rebuilt as a {wanted}-player draw.',
+                    'info'
+                )
+            elif not draw_sport and not has_matches and 'format' in extra:
+                extra.pop('format', None)
+                event_model.extra = extra or None
+
         core.db.session.commit()
         flash('Match updated successfully!', 'success')
         return redirect(url_for('management_events_list', key=key))
@@ -3917,6 +3977,12 @@ def management_general_round1(key, event_id):
                         slots.append((2 * i - 1, house1_id, name1))
                         slots.append((2 * i, house2_id, name2))
 
+                    if draw_size != 14:
+                        houses_used = [house_id for _, house_id, _ in slots]
+                        if len(set(houses_used)) != len(houses_used):
+                            flash('Each house can only appear once in this draw.', 'error')
+                            return redirect(request.url)
+
                     core.EventEntrant.query.filter_by(event_id=event_obj_id).delete()
                     for slot_no, house_id, player_name in slots:
                         core.db.session.add(core.EventEntrant(
@@ -5121,13 +5187,19 @@ def management_general_final4(key, event_id):
     round2_complete = bool(round2) and all(m.get('status') == 'completed' for m in round2)
 
     placements = event_placements(event)
-    podium = [
-        {
+    position_order = {'1st': 0, '2nd': 1, '3rd': 2}
+    podium = []
+    for row in sorted(placements, key=lambda item: position_order.get(item.get('position'), 9)):
+        house = _house_by_id(row.get('house_id'))
+        player_name = None
+        if row.get('entrant_id'):
+            entrant = _entrant_by_id(row['entrant_id'])
+            player_name = ((entrant or {}).get('player_name') or '').strip() or None
+        podium.append({
             'position': row['position'],
-            'house_name': row.get('label') or (_house_by_id(row.get('house_id')) or {}).get('name') or row.get('house_id'),
-        }
-        for row in placements
-    ]
+            'house_name': house['name'] if house else row.get('house_id'),
+            'player_name': player_name,
+        })
 
     return render_template('management_general_final4.html',
                            key=key,

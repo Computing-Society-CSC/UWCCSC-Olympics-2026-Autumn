@@ -39,6 +39,9 @@
             <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if row.position == '1st' %}#FFD700{% elif row.position == '2nd' %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
                 <div style="font-weight: 700; color: var(--uwc-blue);">{{ row.position }}</div>
                 <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{% if locked %}TBD{% else %}{{ row.house_name }}{% endif %}</div>
+                {% if not locked and row.player_name is defined and row.player_name %}
+                <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.15rem;">{{ row.player_name }}</div>
+                {% endif %}
                 {% if not locked and row.wins is not none and row.wins is defined %}
                 <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
                     W: {{ row.wins }} · Diff: {{ row.diff }}
@@ -52,7 +55,7 @@
 
     {% for stage in stages %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">{{ stage.label }}{% if stage.kind == 'round_robin' %} (Round Robin){% endif %}</h3>
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">{{ stage.label }}</h3>
         {% if stage.matches %}
         <div class="table-scroll">
         <table>

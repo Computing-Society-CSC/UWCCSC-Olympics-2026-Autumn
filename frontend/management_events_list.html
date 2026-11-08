@@ -65,11 +65,10 @@
                         {% elif event.event_type == 'chess' %}♟️ Chess
                         {% elif event.event_type == 'track_field' %}
                             {% if event.track_field_type == '60m' %}🏃 60m Sprint
-                            {% elif event.track_field_type == '125m' %}🏃 125m Sprint
                             {% elif event.track_field_type == '200m' %}🏃 200m Sprint
                             {% elif event.track_field_type == '400m' %}🏃 400m Sprint
-                            {% elif event.track_field_type == '800m' %}🏃 800m Sprint
-                            {% elif event.track_field_type == '4x100m' %}🏃 4×100m Relay
+                            {% elif event.track_field_type == '800m' %}🏃 800m Race
+                            {% elif event.track_field_type == '4x100m' %}🏃 100m Relay
                             {% elif event.track_field_type == 'long_jump' %}🦘 Long Jump
                             {% else %}🏃 Track & Field{% endif %}
                         {% elif event.event_type == 'general' %}
@@ -116,9 +115,9 @@
                     </span>
                     {% endif %}
                     
-                    {% if event.winner %}
+                    {% if event.winner_house or event.winner_name %}
                     <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">
-                        🏆 {{ event.winner }}
+                        🏆 {{ event.winner_house or '-' }}{% if event.winner_name %} · {{ event.winner_name }}{% endif %}
                     </span>
                     {% endif %}
                 </div>
@@ -141,7 +140,7 @@
                     {% elif event.event_type == 'general' %}
                         <a href="/{{ key }}/management/general/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
                         <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
-                        {% if event.format and event.format.draw_size == 14 %}
+                        {% if event.draw_size == 14 %}
                         <a href="/{{ key }}/management/general/{{ event._id }}/final4/" style="background: #6f42c1; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Semis &amp; Finals</a>
                         {% else %}
                         <a href="/{{ key }}/management/general/{{ event._id }}/round3/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
@@ -158,7 +157,7 @@
 
                     <!-- ========== SWIMMING & RELAY ========== -->
                     {% elif event.event_type in ['swimming', 'swimming_relay'] %}
-                        <a href="/{{ key }}/management/swimming/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
+                        <a href="/{{ key }}/management/swimming/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Heats</a>
                         <a href="/{{ key }}/management/swimming/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
 
                     <!-- ========== KAYAKING ========== -->
@@ -224,9 +223,9 @@
                 {% endif %}
                 
                 <!-- Show an existing winner at the bottom of the card. -->
-                {% if event.winner %}
+                {% if event.winner_house or event.winner_name %}
                 <div style="margin-top: 0.5rem; padding: 0.5rem; background: #f0f9f0; border-radius: 8px; font-size: 0.9rem;">
-                    <span style="color: #155724;">🏆 Winner: {{ event.winner }}</span>
+                    <span style="color: #155724;">🏆 Winner: {{ event.winner_house or '-' }}{% if event.winner_name %} · {{ event.winner_name }}{% endif %}</span>
                 </div>
                 {% endif %}
             </div>

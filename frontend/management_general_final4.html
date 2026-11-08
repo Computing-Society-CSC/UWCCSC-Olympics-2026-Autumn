@@ -176,6 +176,9 @@
             <div class="f4-podium-card">
                 <div class="f4-position">{{ row.position }}</div>
                 <div class="f4-name">{{ row.house_name }}</div>
+                {% if row.player_name %}
+                <div class="f4-player">{{ row.player_name }}</div>
+                {% endif %}
             </div>
             {% endfor %}
         </div>
@@ -269,6 +272,7 @@
     }
     .f4-position { font-weight: 700; color: var(--uwc-blue); }
     .f4-name { font-size: 1.05rem; font-weight: 600; margin-top: 0.25rem; }
+    .f4-player { font-size: 0.9rem; color: var(--text-light); margin-top: 0.15rem; }
     @media (max-width: 560px) {
         .f4-match {
             grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
