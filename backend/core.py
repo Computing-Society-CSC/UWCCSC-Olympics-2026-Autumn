@@ -42,6 +42,11 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
 db = SQLAlchemy(app)
 migrate = Migrate(app, db)
 
+# All-girls houses. Used by the mixed-vs-all-girls rule banners (management and
+# public pages) and by the placement multiplier in helpers.calculate_points().
+# Keep this list as the single source of truth instead of repeating B3/C5.
+ALL_GIRLS_HOUSE_IDS = ('B3', 'C5')
+
 
 class House(db.Model):
     __tablename__ = 'houses'
@@ -266,7 +271,10 @@ def inject_house_order():
     except SQLAlchemyError:
         app.logger.exception("Unable to load house order for template rendering")
         house_ids = []
-    return {'house_order': house_ids}
+    return {
+        'house_order': house_ids,
+        'all_girls_house_ids': ALL_GIRLS_HOUSE_IDS,
+    }
 
 
 # config.py reads EVENT_DATES and the final-day RELEASE_TIME from .env;

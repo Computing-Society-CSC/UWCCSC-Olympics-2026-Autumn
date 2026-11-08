@@ -31,7 +31,7 @@ def calculate_points(category, position, house_id, event_name=None, gender=None)
     }
     base_points = points_table.get(category, points_table['Individual'])[position]
     multiplier = 1.0
-    if house_id in ['B3', 'C5']:
+    if house_id in core.ALL_GIRLS_HOUSE_IDS:
         if category in ['Team', 'House']:
             multiplier = 1.5
         elif category == 'Individual':

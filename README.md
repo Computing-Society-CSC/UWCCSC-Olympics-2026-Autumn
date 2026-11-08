@@ -36,7 +36,19 @@ schema in `database/schema_mysql.sql`.
 - **Food Eating**: three challenge rounds, 12–1 points per round, cumulative final ranking
 - **Speed Chess**: 3 boards per fixture; win 1, draw 0.5; a 1.5–1.5 fixture goes to a head-to-head tiebreak
 - **Category**: Individual / Team / House is auto-selected from the sport and can still be overridden
-- **Gender**: each event can be tagged Male / Female / Mixed. Create separate Male and Female events for split draws; this also drives the B3/C5 placement bonus.
+- **Gender**: each event can be tagged Male / Female / Mixed. Individual events are single-gender after the 2026-11-08 update. Create separate Male and Female events for split draws; this also drives the B3/C5 placement bonus.
+
+### 1c. Mixed vs All-Girls House Rules (2026-11-08)
+
+Source: [`RuleBook/2026 Rule Updates - Mixed vs All-Girls.docx`](RuleBook/2026%20Rule%20Updates%20-%20Mixed%20vs%20All-Girls.docx). These rules apply when a mixed house plays an all-girls house (**B3 Baile, C5 Efie**). The site shows the rules and marks the all-girls side; **scores are entered manually after applying any doubling** — the site does not recalculate them. Implementation notes and the manual scoring table are in [`info/Rule_Update_2026-11-08.md`](info/Rule_Update_2026-11-08.md).
+
+- **Team-event sign-up**: participants from all-girls houses may enter at most two team events. This is managed offline; the site has no roster module.
+- **Football** (R1–R3): a mixed house may field at most 2 male players, one of them the goalkeeper; 3 substitutes (1 male, 2 female); the male:female ratio is fixed once the match starts. If the mixed house fields an all-female lineup, normal rules apply. Otherwise the all-girls house defends a smaller goal and its goals count double.
+- **Basketball**: the all-girls house chooses a size 6 or 7 ball; a mixed house may have at most 1 male player on the court, and he may not score from inside the key; female players' points count double on both teams. Manual formula: `final = team total + female points`.
+- **Volleyball**: a mixed house may have at most 2 male players in the event; male players must control their spike force; the referee may remove players.
+- **Frisbee**: a mixed house may have at most 2 male players on the field; when playing an all-girls house, the all-girls house's points count double.
+- **House events** (dodgeball, tug of war): at most one faculty member may participate and occupies one player slot; all-girls houses may field three additional players.
+- **Individual events**: no mixed male/female fields. A female participant registered for a male event competes as an additional participant in the corresponding female event. The site only warns in the event form; it does not block or move entries.
 
 Category mapping from the 2026 rulebook events list (p.4–5 colour legend):
 
