@@ -1,6 +1,7 @@
 # routes_management.py - management and admin routes
 from flask import render_template, request, redirect, url_for, jsonify, flash
 from datetime import datetime
+from sqlalchemy import inspect, text
 from . import core
 from . import formats
 
@@ -400,7 +401,68 @@ from .helpers import (
 @core.app.route('/<key>/management/')
 @login_required
 def management_home(key):
-    return render_template('management_home.html', key=key)
+    return render_template('management_home.html', key=key, debug_enabled=core.DEBUG)
+
+
+# ============= Debug-only maintenance routes =============
+def _clear_all_events(session):
+    """Delete every event plus all match, draw and result rows that reference it.
+
+    ``session`` is passed in so the deletion order can be tested against an
+    isolated database. Houses, players and settings are intentionally kept.
+    """
+    # Children first so foreign keys stay satisfied: chess boards point at chess
+    # matches, placements point at entrants, and general/other match tables point
+    # at both entrants and events.
+    session.query(core.ChessBoard).delete(synchronize_session=False)
+    session.query(core.EventPlacement).delete(synchronize_session=False)
+
+    related_models = [
+        core.GeneralMatch, core.ChessMatch,
+        core.ArcheryDartsQualifying, core.ArcheryDartsFinal,
+        core.TrackFieldHeat, core.TrackFieldFinal, core.TrackFieldLongJump,
+        core.SwimmingHeat, core.SwimmingFinal, core.KayakingResult,
+        core.EatingRound, core.FootballRound1Match, core.FootballRound2Match,
+        core.FootballRound3Match,
+    ]
+    for model in related_models:
+        session.query(model).delete(synchronize_session=False)
+
+    # Legacy tables from database/schema_mysql.sql have no ORM model but still
+    # carry an event foreign key, so clear them when they exist. Inspect through
+    # the session's own connection so this stays inside the same transaction.
+    existing_tables = set(inspect(session.connection()).get_table_names())
+    for table in ('mixed_teams', 'mixed_finals'):
+        if table in existing_tables:
+            session.execute(text(f'DELETE FROM {table}'))
+
+    session.query(core.EventEntrant).delete(synchronize_session=False)
+    session.query(core.Event).delete(synchronize_session=False)
+
+
+# These routes exist only while DEBUG=true. They are registered conditionally so
+# a production deployment (DEBUG=false) returns 404 even if someone knows the URL.
+if core.DEBUG:
+    @core.app.route('/<key>/management/debug/clear-events/', methods=['POST'])
+    @login_required
+    def debug_clear_all_events(key):
+        """Clear every event after the operator confirms by typing DELETE."""
+        if request.form.get('confirm', '').strip() != 'DELETE':
+            flash('Debug: type DELETE to confirm clearing all events.', 'error')
+            return redirect(url_for('management_home', key=key))
+
+        try:
+            event_count = core.Event.query.count()
+            _clear_all_events(core.db.session)
+            core.db.session.commit()
+            flash(
+                f'Debug: cleared all {event_count} event(s) and their result data.',
+                'success'
+            )
+        except Exception as exc:
+            core.db.session.rollback()
+            flash(f'Debug: failed to clear events: {exc}', 'error')
+        return redirect(url_for('management_home', key=key))
 
 
 def _build_house_points_breakdown():
