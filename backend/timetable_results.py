@@ -14,8 +14,8 @@ TIMETABLE_SOURCES = {
     'Badminton': (1, 'general', 'badminton'),
     'Darts': (1, 'archery_darts', 'darts'),
     'Football': (2, 'football', None),
-    'Tennis Rounds 1 and 2': (2, 'general', 'tennis'),
-    'Tennis Finals': (2, 'general', 'tennis'),
+    'Female Tennis': (2, 'general', 'tennis'),
+    'Male Tennis': (3, 'general', 'tennis'),
     'Table Tennis': (2, 'general', 'table_tennis'),
     'Basketball': (3, 'general', 'basketball'),
     'Archery': (3, 'archery_darts', 'archery'),
@@ -76,11 +76,25 @@ def _winner(match, house_names):
     return house_names.get(winner)
 
 
-def _apply_elimination(bracket, matches, house_names, hide_round2_results):
+def _apply_elimination(bracket, matches, house_names, hide_round2_results, require_matching_pairings=False):
     indexed = _match_index(matches)
     winners = {}
+    published_first = {
+        int(match['label'].split(' · ', 1)[0].rsplit(' ', 1)[1]): match['participants']
+        for round_data in bracket['rounds'] if round_data['title'] == 'Round 1'
+        for match in round_data['matches']
+    }
+
+    def current_first_round(number):
+        row = indexed.get(('1', number))
+        if require_matching_pairings and row and number in published_first:
+            actual = tuple(house_names.get(row.get(f'house{side}_id')) for side in (1, 2))
+            if sorted(actual, key=lambda name: name or '') != sorted(published_first[number]):
+                return None
+        return row
+
     for number in range(1, 7):
-        winner = _winner(indexed.get(('1', number)), house_names)
+        winner = _winner(current_first_round(number), house_names)
         if winner:
             winners[number] = winner
     if not hide_round2_results:
@@ -104,7 +118,7 @@ def _apply_elimination(bracket, matches, house_names, hide_round2_results):
                 continue
             number = int(number_text)
             if number <= 6:
-                row = indexed.get(('1', number))
+                row = current_first_round(number)
                 if row and (row.get('house1_id') or row.get('house2_id')):
                     participants = tuple(
                         house_names.get(row.get(f'house{side}_id'), 'Bye')
@@ -153,6 +167,50 @@ def _apply_precision(bracket, matches, house_names):
             match['participants'] = tuple(replacements.get(p, p) for p in match['participants'])
 
 
+def _apply_variable_bracket(bracket, matches, house_names):
+    """Resolve recorded matches without guessing the points-difference bye."""
+    indexed = _match_index(matches)
+    winners = {}
+    first_round = bracket['rounds'][0]['matches']
+    second_round = bracket['rounds'][1]['matches']
+    for number, match in enumerate(first_round, 1):
+        row = indexed.get(('1', number))
+        if not row:
+            continue
+        participants = tuple(house_names.get(row.get(f'house{side}_id')) for side in (1, 2))
+        if not all(participants) or sorted(participants) != sorted(match['participants']):
+            continue  # Ignore results from a previous draw or an incomplete match.
+        winner = _winner(row, house_names)
+        if winner:
+            winners[number] = winner
+
+    first_round_winners = set(winners.values())
+    for number, match in enumerate(second_round, 1):
+        row = indexed.get(('2', number))
+        if row:
+            actual = tuple(house_names.get(row.get(f'house{side}_id')) for side in (1, 2))
+            if all(actual) and len(set(actual)) == 2 and set(actual) <= first_round_winners:
+                match['participants'] = actual
+                winner = _winner(row, house_names)
+                if winner:
+                    printed_number = int(match['label'].split(' · ', 1)[0].rsplit(' ', 1)[1])
+                    winners[printed_number] = winner
+                continue
+        match['participants'] = tuple(
+            winners.get(int(found.group(1)), participant) if found else participant
+            for participant in match['participants']
+            for found in [re.fullmatch(r'Winner of (?:Game|Match-up) (\d+)', participant)]
+        )
+
+    for round_data in bracket['rounds'][2:]:
+        for match in round_data['matches']:
+            match['participants'] = tuple(
+                winners.get(int(found.group(1)), participant) if found else participant
+                for participant in match['participants']
+                for found in [re.fullmatch(r'Winner of (?:Game|Match-up) (\d+)', participant)]
+            )
+
+
 def resolve_timetable_brackets(brackets, events, matches_by_type, house_names, dates, final_day_released):
     """Return a request-local bracket copy populated with safe, recorded results."""
     resolved = deepcopy(brackets)
@@ -170,7 +228,10 @@ def resolve_timetable_brackets(brackets, events, matches_by_type, house_names, d
             matches = matches_by_type.get(source[1], {}).get(event['id'], [])
             if source[1] == 'archery_darts':
                 _apply_precision(bracket, matches, house_names)
+            elif bracket.get('format') in ('14-player-knockout', '10-player-round-robin'):
+                _apply_variable_bracket(bracket, matches, house_names)
             else:
                 hide_round2 = event_name.startswith('Dodgeball') and not final_day_released
-                _apply_elimination(bracket, matches, house_names, hide_round2)
+                _apply_elimination(bracket, matches, house_names, hide_round2,
+                                   require_matching_pairings=(event_name == 'Basketball'))
     return resolved

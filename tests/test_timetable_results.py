@@ -17,7 +17,8 @@ def load_module(name):
 details = load_module('timetable_details')
 results = load_module('timetable_results')
 DATES = [f'2026-11-{day:02}' for day in range(9, 15)]
-HOUSES = {'B4': 'Hogan', 'C3': 'Bandele', 'A5': 'Ruka', 'B3': 'Baile'}
+HOUSES = {'B4': 'Hogan', 'C3': 'Bandele', 'A5': 'Ruka', 'B3': 'Baile',
+          'C6': 'Ohana', 'A4': 'Ikhaya', 'A6': 'Meraki', 'B5': 'Heimat', 'A3': 'Bari'}
 
 
 def event(event_id=1, sport='frisbee', day=10, gender='Mixed', name='Frisbee', event_type='general'):
@@ -66,13 +67,65 @@ class TimetableResultTests(unittest.TestCase):
     def test_gender_date_and_ambiguous_events_are_not_mixed(self):
         female = event(1, 'badminton', 10, 'Female', 'Badminton')
         male = event(2, 'badminton', 10, 'Mixed', 'Badminton Male')
-        data = {1: [row(1, 'B4', 'C3', 'B4')], 2: [row(1, 'A5', 'B3', 'A5')]}
+        data = {1: [row(1, 'B4', 'C3', 'B4')], 2: [row(1, 'C6', 'A4', 'C6')]}
         live = resolve([female, male, event(3, 'badminton', 11, 'Female')], data)
         self.assertEqual(live['Badminton'][0]['rounds'][1]['matches'][0]['participants'][0], 'Hogan')
-        self.assertEqual(live['Badminton'][1]['rounds'][1]['matches'][0]['participants'][0], 'Ruka')
+        self.assertEqual(live['Badminton'][1]['rounds'][1]['matches'][0]['participants'][0], 'Ohana')
         duplicate = resolve([female, male, event(4, 'badminton', 10, 'Female')], data)
         self.assertEqual(duplicate['Badminton'][0]['rounds'][1]['matches'][0]['participants'][0], 'Winner of Game 1')
-        self.assertEqual(duplicate['Badminton'][1]['rounds'][1]['matches'][0]['participants'][0], 'Ruka')
+        self.assertEqual(duplicate['Badminton'][1]['rounds'][1]['matches'][0]['participants'][0], 'Ohana')
+
+    def test_new_gender_draws_have_printed_match_counts_and_times(self):
+        for sport in ('Badminton', 'Table Tennis', 'Arm Wrestling'):
+            female, male = details.TIMETABLE_BRACKETS[sport]
+            self.assertEqual([len(r['matches']) for r in female['rounds']], [7, 3, 2, 2])
+            self.assertEqual([len(r['matches']) for r in male['rounds']], [5, 2, 3])
+            self.assertEqual(female['rounds'][-1]['matches'][0]['participants'], ('Loser of ' + ('Match-up' if sport == 'Arm Wrestling' else 'Game') + ' 11', 'Loser of ' + ('Match-up' if sport == 'Arm Wrestling' else 'Game') + ' 12'))
+            self.assertIn('bye', male['rounds'][-1]['matches'][1]['participants'][1])
+        self.assertEqual(details.TIMETABLE_BRACKETS['Badminton'][1]['rounds'][1]['matches'][0]['time'], '5:00 PM')
+        self.assertEqual(details.TIMETABLE_BRACKETS['Table Tennis'][0]['rounds'][3]['matches'][1]['time'], '3:40 PM')
+
+    def test_tennis_days_and_updated_basketball_pairings(self):
+        self.assertEqual(results.TIMETABLE_SOURCES['Female Tennis'][0], 2)
+        self.assertEqual(results.TIMETABLE_SOURCES['Male Tennis'][0], 3)
+        female = details.TIMETABLE_BRACKETS['Female Tennis'][0]['rounds']
+        male = details.TIMETABLE_BRACKETS['Male Tennis'][0]['rounds']
+        self.assertEqual(female[0]['matches'][6]['participants'], ('Baile', 'Efie'))
+        self.assertEqual(female[3]['matches'][1]['time'], '4:40 PM')
+        self.assertEqual(male[0]['matches'][1]['participants'], ('Bandele', 'Ikhaya'))
+        self.assertEqual(male[2]['matches'][2]['time'], '8:00 PM')
+        basketball = details.TIMETABLE_BRACKETS['Basketball'][0]['rounds'][0]['matches']
+        self.assertEqual(basketball[1]['participants'], ('Ruka', 'Baile'))
+        self.assertEqual(basketball[2]['participants'], ('Meraki', 'Hogan'))
+
+    def test_stale_draw_results_do_not_replace_updated_pairings(self):
+        badminton = event(1, 'badminton', 10, 'Male')
+        old = row(1, 'A5', 'B3', 'A5')
+        live = resolve([badminton], {1: [old]})['Badminton'][1]['rounds']
+        self.assertEqual(live[0]['matches'][0]['participants'], ('Ohana', 'Ikhaya'))
+        self.assertEqual(live[1]['matches'][0]['participants'][0], 'Winner of Game 1')
+        basketball = event(2, 'basketball', 12)
+        stale = row(2, 'A5', 'B4', 'A5')
+        draw = resolve([basketball], {2: [stale]})['Basketball'][0]['rounds']
+        self.assertEqual(draw[0]['matches'][1]['participants'], ('Ruka', 'Baile'))
+        self.assertEqual(draw[1]['matches'][0]['participants'][1], 'Winner of Game 2')
+
+    def test_bye_is_not_guessed_from_incomplete_scores(self):
+        badminton = event(1, 'badminton', 10, 'Male')
+        first = row(1, 'C6', 'A4', 'C6')
+        rounds = resolve([badminton], {1: [first]})['Badminton'][1]['rounds']
+        self.assertEqual(rounds[1]['matches'][0]['participants'][0], 'Ohana')
+        self.assertEqual(rounds[2]['matches'][1]['participants'][1], 'Round 1 bye qualifier')
+
+    def test_new_round_two_winner_requires_current_first_round_results(self):
+        badminton = event(1, 'badminton', 10, 'Male')
+        rows = [row(1, 'C6', 'A4', 'C6'), row(2, 'B5', 'A3', 'B5'),
+                row(1, 'C6', 'B5', 'C6', round_='2')]
+        rounds = resolve([badminton], {1: rows})['Badminton'][1]['rounds']
+        self.assertEqual(rounds[2]['matches'][0]['participants'][0], 'Ohana')
+        rows[1]['winner_id'] = 'A3'
+        updated = resolve([badminton], {1: rows})['Badminton'][1]['rounds']
+        self.assertEqual(updated[2]['matches'][0]['participants'][0], 'Winner of Game 6')
 
     def test_dodgeball_day_six_results_are_hidden_until_release(self):
         dodgeball = event(1, 'dodgeball', 9)

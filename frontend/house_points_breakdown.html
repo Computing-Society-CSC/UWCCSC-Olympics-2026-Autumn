@@ -340,7 +340,13 @@
         }
 
         .total-card span {
-            font-size: 0.56rem;
+            font-size: 0.62rem;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+        }
+
+        .total-card:nth-child(3) span {
+            font-size: clamp(0.45rem, 2.4vw, 0.62rem);
             letter-spacing: 0;
         }
 
@@ -430,6 +436,10 @@
 
         .total-card span {
             font-size: 0.57rem;
+        }
+
+        .total-card:nth-child(3) span {
+            font-size: clamp(0.45rem, 2.4vw, 0.57rem);
         }
 
     }

@@ -1,4 +1,4 @@
-"""Individual start times from the Olympic 2026 Match Ups 3 schedule.
+"""Individual start times from the latest Olympic 2026 match-up schedule.
 
 Only times given in the schedule are included; an event's overview time is
 kept separately in routes_public.py.
@@ -37,16 +37,15 @@ TIMETABLE_DETAILS = {
             second_locations=['Field 1', 'Field 2', 'Field 1'],
         ),
     },
-    'Badminton': {
-        'groups': [
-            ('Female · Round 1', games(['4:30 PM', '4:30 PM', '4:45 PM', '4:45 PM', '5:00 PM', '5:00 PM'], locations=['Court 3', 'Court 4', 'Court 3', 'Court 4', 'Court 3', 'Court 4'])),
-            ('Female · Round 2', games(['7:00 PM', '7:00 PM', '7:20 PM'], start=7, locations=['Court 3', 'Court 4', 'Court 3'])),
-            ('Female · Final round', games(['7:40 PM', '8:00 PM', '8:20 PM'], start=10, locations=['Court 3'] * 3)),
-            ('Male · Round 1', games(['4:30 PM', '4:30 PM', '4:45 PM', '4:45 PM', '5:00 PM', '5:00 PM'], locations=['Court 1', 'Court 2', 'Court 1', 'Court 2', 'Court 1', 'Court 2'])),
-            ('Male · Round 2', games(['7:00 PM', '7:00 PM', '7:20 PM'], start=7, locations=['Court 1', 'Court 2', 'Court 1'])),
-            ('Male · Final round', games(['7:40 PM', '8:00 PM', '8:20 PM'], start=10, locations=['Court 2'] * 3)),
-        ],
-    },
+    'Badminton': {'groups': [
+        ('Female · Round 1', games(['4:30 PM', '4:30 PM', '4:45 PM', '4:45 PM', '5:00 PM', '5:00 PM', '5:15 PM'], locations=['Court 3', 'Court 4', 'Court 3', 'Court 4', 'Court 3', 'Court 4', 'Court 4'])),
+        ('Female · Round 2', games(['7:00 PM', '7:00 PM', '7:20 PM'], start=8, locations=['Court 3', 'Court 4', 'Court 3'])),
+        ('Female · Semi-finals', games(['7:20 PM', '7:40 PM'], start=11, locations=['Court 4', 'Court 3'])),
+        ('Female · Finals', games(['8:00 PM', '8:00 PM'], start=13, locations=['Court 4', 'Court 3'])),
+        ('Male · Round 1', games(['4:30 PM', '4:30 PM', '4:45 PM', '4:45 PM', '5:00 PM'], locations=['Court 1', 'Court 2', 'Court 1', 'Court 2', 'Court 1'])),
+        ('Male · Round 2', games(['5:00 PM', '5:15 PM'], start=6, locations=['Court 2', 'Court 2'])),
+        ('Male · Final round', games(['7:00 PM', '7:20 PM', '7:40 PM'], start=8, locations=['Court 2'] * 3)),
+    ]},
     'Darts': {
         'groups': [('Competition', [('Qualifying', '4:30–5:30 PM'), ('Semi-finals', '7:00 PM'), ('Finals', '7:30 PM')])],
     },
@@ -56,32 +55,26 @@ TIMETABLE_DETAILS = {
             ['4:15 PM', '4:30 PM', '4:45 PM'], ['5:00 PM', '7:00 PM', '7:30 PM'],
         ),
     },
-    'Tennis Rounds 1 and 2': {
-        'groups': [
-            ('Female · Round 1', games(['2:30 PM', '2:40 PM', '2:50 PM', '3:00 PM', '3:10 PM', '3:20 PM'])),
-            ('Female · Round 2', games(['3:30 PM', '3:40 PM', '3:50 PM'], start=7)),
-            ('Male · Round 1', games(['4:00 PM', '4:10 PM', '4:20 PM', '4:30 PM', '4:40 PM', '4:50 PM'])),
-            ('Male · Round 2', games(['5:00 PM', '5:10 PM', '5:20 PM'], start=7)),
-        ],
-        'note': 'The match-up schedule does not state dates for male tennis or the second rounds; these are shown with the female first round.',
-    },
-    'Tennis Finals': {
-        'groups': [
-            ('Female · Final round', games(['4:30 PM', '5:00 PM', '7:00 PM'], start=10)),
-            ('Male · Final round', games(['7:30 PM', '8:00 PM', '8:30 PM'], start=10)),
-        ],
-        'note': 'The match-up schedule does not state dates for male tennis; its final round is shown with the female final round.',
-    },
-    'Table Tennis': {
-        'groups': [
-            ('Female · Round 1', games(['2:30 PM', '2:30 PM', '2:40 PM', '2:40 PM', '2:50 PM', '2:50 PM'], locations=['Table 1', 'Table 2', 'Table 1', 'Table 2', 'Table 1', 'Table 2'])),
-            ('Female · Round 2', games(['3:00 PM', '3:00 PM', '3:10 PM'], start=7, locations=['Table 1', 'Table 2', 'Table 1'])),
-            ('Female · Final round', games(['3:20 PM', '3:30 PM', '3:40 PM'], start=10, locations=['Table 2'] * 3)),
-            ('Male · Round 1', games(['2:30 PM', '2:30 PM', '2:40 PM', '2:40 PM', '2:50 PM', '2:50 PM'], locations=['Table 3', 'Table 4', 'Table 3', 'Table 4', 'Table 3', 'Table 4'])),
-            ('Male · Round 2', games(['3:00 PM', '3:00 PM', '3:10 PM'], start=7, locations=['Table 3', 'Table 4', 'Table 3'])),
-            ('Male · Final round', games(['3:20 PM', '3:30 PM', '3:40 PM'], start=10, locations=['Table 3'] * 3)),
-        ],
-    },
+    'Female Tennis': {'groups': [
+        ('Female · Round 1', games(['2:30 PM', '2:40 PM', '2:50 PM', '3:00 PM', '3:10 PM', '3:20 PM', '3:30 PM'])),
+        ('Female · Round 2', games(['3:40 PM', '3:50 PM', '4:00 PM'], start=8)),
+        ('Female · Semi-finals', games(['4:10 PM', '4:20 PM'], start=11)),
+        ('Female · Finals', games(['4:30 PM', '4:40 PM'], start=13)),
+    ]},
+    'Male Tennis': {'groups': [
+        ('Male · Round 1', games(['4:30 PM', '4:40 PM', '4:50 PM', '5:00 PM', '5:10 PM'])),
+        ('Male · Round 2', games(['5:20 PM', '7:00 PM'], start=6)),
+        ('Male · Final round', games(['7:20 PM', '7:40 PM', '8:00 PM'], start=8, locations=['Court 2'] * 3)),
+    ]},
+    'Table Tennis': {'groups': [
+        ('Female · Round 1', games(['2:30 PM', '2:30 PM', '2:40 PM', '2:40 PM', '2:50 PM', '2:50 PM', '3:00 PM'], locations=['Table 1', 'Table 2', 'Table 1', 'Table 2', 'Table 1', 'Table 2', 'Table 1'])),
+        ('Female · Round 2', games(['3:10 PM', '3:10 PM', '3:20 PM'], start=8, locations=['Table 1', 'Table 2', 'Table 1'])),
+        ('Female · Semi-finals', games(['3:30 PM', '3:30 PM'], start=11, locations=['Table 1', 'Table 2'])),
+        ('Female · Finals', games(['3:40 PM', '3:40 PM'], start=13, locations=['Table 1', 'Table 2'])),
+        ('Male · Round 1', games(['2:30 PM', '2:30 PM', '2:40 PM', '2:40 PM', '2:50 PM'], locations=['Table 1', 'Table 2', 'Table 1', 'Table 2', 'Table 1'])),
+        ('Male · Round 2', games(['3:00 PM', '3:00 PM'], start=6, locations=['Table 1', 'Table 2'])),
+        ('Male · Final round', games(['3:10 PM', '3:20 PM', '3:30 PM'], start=8, locations=['Table 2'] * 3)),
+    ]},
     'Basketball': {
         'groups': rounds(
             ['4:30 PM', '4:40 PM', '4:50 PM', '5:00 PM', '5:10 PM', '5:20 PM'],
@@ -98,7 +91,7 @@ TIMETABLE_DETAILS = {
         ),
     },
     'Arm Wrestling': {
-        'groups': [('Round 1', [('Match-up 1', '5:30 PM')])],
+        'groups': [],
         'note': 'The match-up schedule does not specify start times for the remaining match-ups.',
     },
     'Speed Chess': {
@@ -157,27 +150,44 @@ FIRST_ROUND_PAIRINGS = {
     ('Tug of War', ''): [('Bari', 'Bayt'), ('Ruka', 'Domus'), ('Baile', 'Meraki'), ('Heimat', 'Ohana'), ('Ikhaya', 'Bandele'), ('Efie', 'Hogan')],
     ('Dodgeball Round 1', ''): [('Efie', 'Baile'), ('Hogan', 'Ohana'), ('Ruka', 'Domus'), ('Ikhaya', 'Bayt'), ('Bari', 'Meraki'), ('Heimat', 'Bandele')],
     ('Ultimate Frisbee', ''): [('Hogan', 'Bandele'), ('Ruka', 'Baile'), ('Efie', 'Bari'), ('Domus', 'Ohana'), ('Ikhaya', 'Heimat'), ('Bayt', 'Meraki')],
-    ('Badminton', 'Female'): [('Bandele', 'Hogan'), ('Ikhaya', 'Domus'), ('Efie', 'Bari'), ('Meraki', 'Ohana'), ('Baile', 'Heimat'), ('Bayt', 'Ruka')],
-    ('Badminton', 'Male'): [('Ohana', 'Ikhaya'), ('Heimat', 'Bari'), ('Domus', 'Bandele'), ('Hogan', 'Meraki'), ('Baile', 'Ruka'), ('Efie', 'Bayt')],
+    ('Badminton', 'Female'): [('Bandele', 'Hogan'), ('Ikhaya', 'Domus'), ('Efie', 'Bari'), ('Meraki', 'Ohana'), ('Baile', 'Heimat'), ('Bayt', 'Ruka'), ('Baile', 'Efie')],
+    ('Badminton', 'Male'): [('Ohana', 'Ikhaya'), ('Heimat', 'Bari'), ('Domus', 'Bandele'), ('Hogan', 'Meraki'), ('Bayt', 'Ruka')],
     ('Football', ''): [('Ruka', 'Bandele'), ('Heimat', 'Domus'), ('Bayt', 'Ikhaya'), ('Efie', 'Ohana'), ('Bari', 'Meraki'), ('Hogan', 'Baile')],
-    ('Tennis Rounds 1 and 2', 'Female'): [('Hogan', 'Ruka'), ('Ikhaya', 'Meraki'), ('Domus', 'Bandele'), ('Baile', 'Bari'), ('Bayt', 'Heimat'), ('Ohana', 'Efie')],
-    ('Tennis Rounds 1 and 2', 'Male'): [('Domus', 'Bayt'), ('Efie', 'Meraki'), ('Bandele', 'Ikhaya'), ('Heimat', 'Ohana'), ('Bari', 'Hogan'), ('Ruka', 'Baile')],
-    ('Table Tennis', 'Female'): [('Bayt', 'Efie'), ('Hogan', 'Meraki'), ('Baile', 'Bari'), ('Domus', 'Bandele'), ('Ruka', 'Heimat'), ('Ohana', 'Ikhaya')],
-    ('Table Tennis', 'Male'): [('Bayt', 'Domus'), ('Ruka', 'Meraki'), ('Baile', 'Heimat'), ('Efie', 'Ohana'), ('Bari', 'Hogan'), ('Bandele', 'Ikhaya')],
-    ('Basketball', ''): [('Ikhaya', 'Ohana'), ('Ruka', 'Hogan'), ('Meraki', 'Baile'), ('Domus', 'Efie'), ('Bari', 'Heimat'), ('Bayt', 'Bandele')],
+    ('Female Tennis', 'Female'): [('Ruka', 'Hogan'), ('Ikhaya', 'Meraki'), ('Efie', 'Bari'), ('Domus', 'Bandele'), ('Baile', 'Bari'), ('Bayt', 'Heimat'), ('Baile', 'Efie')],
+    ('Male Tennis', 'Male'): [('Domus', 'Bayt'), ('Bandele', 'Ikhaya'), ('Heimat', 'Ohana'), ('Bari', 'Hogan'), ('Meraki', 'Ruka')],
+    ('Table Tennis', 'Female'): [('Bayt', 'Efie'), ('Hogan', 'Meraki'), ('Baile', 'Bari'), ('Domus', 'Bandele'), ('Ruka', 'Heimat'), ('Ohana', 'Ikhaya'), ('Baile', 'Efie')],
+    ('Table Tennis', 'Male'): [('Bayt', 'Domus'), ('Ruka', 'Meraki'), ('Heimat', 'Ohana'), ('Hogan', 'Bari'), ('Bandele', 'Ikhaya')],
+    ('Basketball', ''): [('Ikhaya', 'Ohana'), ('Ruka', 'Baile'), ('Meraki', 'Hogan'), ('Domus', 'Efie'), ('Bari', 'Heimat'), ('Bayt', 'Bandele')],
     ('Volleyball', ''): [('Efie', 'Heimat'), ('Ruka', 'Bandele'), ('Meraki', 'Hogan'), ('Domus', 'Bayt'), ('Ikhaya', 'Ohana'), ('Baile', 'Bari')],
-    ('Arm Wrestling', ''): [('Domus', 'Heimat'), ('Ohana', 'Bandele'), ('Meraki', 'Hogan'), ('Efie', 'Bayt'), ('Ikhaya', 'Bari'), ('Baile', 'Ruka')],
+    ('Arm Wrestling', 'Female'): [('Bayt', 'Efie'), ('Hogan', 'Meraki'), ('Baile', 'Bari'), ('Domus', 'Bandele'), ('Ruka', 'Heimat'), ('Ohana', 'Ikhaya'), ('Baile', 'Efie')],
+    ('Arm Wrestling', 'Male'): [('Domus', 'Heimat'), ('Ohana', 'Bandele'), ('Meraki', 'Hogan'), ('Bari', 'Ikhaya'), ('Bayt', 'Ruka')],
     ('Speed Chess', ''): [('Heimat', 'Domus'), ('Ruka', 'Meraki'), ('Bari', 'Ikhaya'), ('Bayt', 'Ohana'), ('Baile', 'Hogan'), ('Bandele', 'Efie')],
 }
 
-# These events specify only the first match time, but show all twelve pairings.
-for event_name, match_name in [('Tug of War', 'Pull'), ('Arm Wrestling', 'Match-up')]:
+# Tug of war specifies only the first pull time.
+for event_name, match_name in [('Tug of War', 'Pull')]:
     first_time = TIMETABLE_DETAILS[event_name]['groups'][0][1][0][1]
     TIMETABLE_DETAILS[event_name]['groups'] = [
         ('Round 1', [(f'{match_name} {n}', first_time if n == 1 else 'Time not specified') for n in range(1, 7)]),
         ('Round 2', [(f'{match_name} {n}', 'Time not specified') for n in range(7, 10)]),
         ('Final round', [(f'{match_name} {n}', 'Time not specified') for n in range(10, 13)]),
     ]
+
+
+def _untimed_matchups(start, count, first_time=None):
+    return [(f'Match-up {number}', first_time if number == 1 else 'Time not specified')
+            for number in range(start, start + count)]
+
+
+TIMETABLE_DETAILS['Arm Wrestling']['groups'] = [
+    ('Female · Round 1', _untimed_matchups(1, 7, '5:30 PM')),
+    ('Female · Round 2', _untimed_matchups(8, 3)),
+    ('Female · Semi-finals', _untimed_matchups(11, 2)),
+    ('Female · Finals', _untimed_matchups(13, 2)),
+    ('Male · Round 1', _untimed_matchups(1, 5, '5:30 PM')),
+    ('Male · Round 2', _untimed_matchups(6, 2)),
+    ('Male · Final round', _untimed_matchups(8, 3)),
+]
 
 
 def _match_pair(event_name, category, match_number):
@@ -193,11 +203,68 @@ def _match_pair(event_name, category, match_number):
     return (f'Winner of {match_type} {first}', f'Winner of {match_type} {second}')
 
 
+def _variable_bracket(event_name, category):
+    """Build the printed 14-player knockout or 10-player round-robin draw."""
+    groups = {
+        title.split(' · ', 1)[1]: rows
+        for title, rows in TIMETABLE_DETAILS[event_name]['groups']
+        if title.startswith(category + ' · ')
+    }
+    pairings = FIRST_ROUND_PAIRINGS[(event_name, category)]
+    match_type = 'Match-up' if event_name == 'Arm Wrestling' else 'Game'
+
+    def create_round(title, participants):
+        rows = groups[title]
+        if len(rows) != len(participants):
+            raise ValueError(f'{event_name} {category} {title} has inconsistent match data')
+        return {'title': title, 'matches': [
+            {'label': label, 'time': time, 'participants': pair}
+            for (label, time), pair in zip(rows, participants)
+        ]}
+
+    def winner(number):
+        return f'Winner of {match_type} {number}'
+
+    def loser(number):
+        return f'Loser of {match_type} {number}'
+
+    if category == 'Female':
+        rounds_data = [
+            create_round('Round 1', pairings),
+            create_round('Round 2', [(winner(1), winner(2)), (winner(3), winner(4)), (winner(5), winner(6))]),
+            create_round('Semi-finals', [(winner(8), winner(9)), (winner(10), 'Round 1 bye qualifier')]),
+            create_round('Finals', [(loser(11), loser(12)), (winner(11), winner(12))]),
+        ]
+        rounds_data[-1]['matches'][0]['label'] += ' · 3rd place'
+        rounds_data[-1]['matches'][1]['label'] += ' · Final'
+        format_name = '14-player-knockout'
+        destination = 'the semi-finals'
+    else:
+        rounds_data = [
+            create_round('Round 1', pairings),
+            create_round('Round 2', [(winner(1), winner(2)), (winner(3), winner(4))]),
+            create_round('Final round', [(winner(6), winner(7)), (winner(7), 'Round 1 bye qualifier'), ('Round 1 bye qualifier', winner(6))]),
+        ]
+        format_name = '10-player-round-robin'
+        destination = 'the final round robin'
+
+    return {
+        'category': category,
+        'format': format_name,
+        'note': (
+            f'The round 1 winner with the largest points difference receives a bye to {destination}. '
+            'A tie for the bye is decided by rock, paper, scissors. Round 2 pairings depend on the bye selection.'
+        ),
+        'rounds': rounds_data,
+    }
+
+
 def _build_brackets():
     """Convert timed match groups to rounds while preserving their displayed day."""
     brackets = {}
     for event_name, details in TIMETABLE_DETAILS.items():
-        if event_name in {'Track and Field', 'Swimming', 'Darts', 'Archery'}:
+        if event_name in {'Track and Field', 'Swimming', 'Darts', 'Archery',
+                          'Badminton', 'Female Tennis', 'Male Tennis', 'Table Tennis', 'Arm Wrestling'}:
             continue
         categories = {}
         for title, rows in details['groups']:
@@ -217,6 +284,14 @@ def _build_brackets():
             {'category': category, 'rounds': event_rounds}
             for category, event_rounds in categories.items()
         ]
+    for event_name, categories in (
+        ('Badminton', ('Female', 'Male')),
+        ('Female Tennis', ('Female',)),
+        ('Male Tennis', ('Male',)),
+        ('Table Tennis', ('Female', 'Male')),
+        ('Arm Wrestling', ('Female', 'Male')),
+    ):
+        brackets[event_name] = [_variable_bracket(event_name, category) for category in categories]
     for event_name in ('Darts', 'Archery'):
         brackets[event_name] = [{'category': '', 'rounds': [
             {'title': 'Qualifying', 'matches': [
