@@ -68,7 +68,9 @@
     <form method="POST">
         <div class="card-panel" style="margin-bottom: 2rem;">
             {% if event.general_type == 'badminton' %}
-            <div style="margin-bottom: 1rem; color: var(--text-light);">Round 3: best of 3 sets (first to 2 sets)</div>
+            <div style="margin-bottom: 1rem; color: var(--text-light);">
+                Round 3: best of 3 sets (first to 2 sets). Leave a side blank when it scored 0.
+            </div>
             {% elif event.general_type == 'tennis' %}
             <div style="margin-bottom: 1rem; color: var(--text-light);">
                 Round 3: first to 4 sets wins the match. For each set, enter the final tennis score using 0, 15, 30, 40, or Win. Exactly one side must be Win for each completed set.
@@ -92,9 +94,9 @@
                 {% set val_2 = form_data.get(key_2) %}
                 <div class="set-row">
                     <div style="text-align: right; color: var(--text-light);">Set {{ i }}</div>
-                    <input type="text" name="set{{ i }}_1_{{ m._id }}" value="{{ val_1 if val_1 is not none else (set_values[0] if set_values[0] is not none else 'N/A') }}"
+                    <input type="text" name="set{{ i }}_1_{{ m._id }}" value="{{ val_1 if val_1 is not none else (set_values[0] if set_values[0] is not none else '') }}"
                            style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
-                    <input type="text" name="set{{ i }}_2_{{ m._id }}" value="{{ val_2 if val_2 is not none else (set_values[1] if set_values[1] is not none else 'N/A') }}"
+                    <input type="text" name="set{{ i }}_2_{{ m._id }}" value="{{ val_2 if val_2 is not none else (set_values[1] if set_values[1] is not none else '') }}"
                            style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                 </div>
                 {% if err %}
@@ -195,8 +197,8 @@
                 <div class="match-winner-cell">
                     <select name="winner_{{ m._id }}" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select Winner</option>
-                        {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.winner_id == m.house1_id %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
-                        {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.winner_id == m.house2_id %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
+                        {% if m.house1_id %}<option value="{% if m.entrant1_id %}e{{ m.entrant1_id }}{% else %}{{ m.house1_id }}{% endif %}" {% if (m.entrant1_id and m.winner_entrant_id == m.entrant1_id) or (not m.entrant1_id and m.winner_id == m.house1_id) %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{% if m.entrant2_id %}e{{ m.entrant2_id }}{% else %}{{ m.house2_id }}{% endif %}" {% if (m.entrant2_id and m.winner_entrant_id == m.entrant2_id) or (not m.entrant2_id and m.winner_id == m.house2_id) %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
                     </select>
                 </div>
                 {% else %}
@@ -215,6 +217,17 @@
             </button>
         </div>
     </form>
+
+    <div class="danger-zone">
+        <div>
+            <strong>Clear Round 3 results</strong>
+            <p>Deletes the round-robin results (and podium points), keeps Round 1 and Round 2.</p>
+        </div>
+        <form method="POST" onsubmit="return confirm('Clear Round 3 results? Round 1 and Round 2 are kept.');">
+            <input type="hidden" name="action" value="clear_stage">
+            <button type="submit" class="danger-button">Clear Round 3 results</button>
+        </form>
+    </div>
 
     {% if standings %}
     <div style="background: #e8f4f8; --frozen-col-bg: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
@@ -343,6 +356,33 @@
         .dodgeball-inputs {
             grid-template-columns: minmax(0, 1fr);
         }
+    }
+    .danger-zone {
+        margin-top: 1.5rem;
+        padding: 1rem 1.25rem;
+        border: 1px dashed #f1aeb5;
+        border-radius: var(--border-radius-card);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: center;
+        justify-content: space-between;
+        background: #fff8f8;
+    }
+    .danger-zone p {
+        margin: 0.35rem 0 0;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+    .danger-button {
+        background: white;
+        color: #b02a37;
+        border: 1px solid #dc3545;
+        padding: 0.65rem 1.2rem;
+        border-radius: 10px;
+        font-size: 0.95rem;
+        cursor: pointer;
+        white-space: nowrap;
     }
 </style>
 {% endblock %}

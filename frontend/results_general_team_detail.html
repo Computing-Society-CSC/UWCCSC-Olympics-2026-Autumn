@@ -31,26 +31,29 @@
     </div>
     {% endif %}
 
-    {% if standings %}
+    {% if podium %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Top 3 Podium</h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
             {% for row in podium %}
             <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if row.position == '1st' %}#FFD700{% elif row.position == '2nd' %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
                 <div style="font-weight: 700; color: var(--uwc-blue);">{{ row.position }}</div>
-                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
+                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{% if locked %}TBD{% else %}{{ row.house_name }}{% endif %}</div>
+                {% if not locked and row.wins is not none and row.wins is defined %}
                 <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
                     W: {{ row.wins }} · Diff: {{ row.diff }}
                 </div>
+                {% endif %}
             </div>
             {% endfor %}
         </div>
     </div>
     {% endif %}
 
+    {% for stage in stages %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 1</h3>
-        {% if round1_matches %}
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">{{ stage.label }}{% if stage.kind == 'round_robin' %} (Round Robin){% endif %}</h3>
+        {% if stage.matches %}
         <div class="table-scroll">
         <table>
             <thead>
@@ -60,187 +63,30 @@
                     <th>House 2</th>
                     {% if winner_only %}
                     <th style="width: 200px;">Winner</th>
-                    {% elif is_badminton %}
-                    <th style="width: 220px;">Sets</th>
-                    <th style="width: 140px;">Match</th>
                     {% else %}
-                    <th style="width: 140px;">Score</th>
+                    <th style="width: 240px;">{% if is_badminton %}Sets{% else %}Score{% endif %}</th>
                     {% endif %}
                 </tr>
             </thead>
             <tbody>
-                {% for m in round1_matches %}
+                {% for m in stage.matches %}
                 <tr>
                     <td>#{{ m.match_number }}</td>
                     <td>{{ m.house1_name }}</td>
                     <td>{{ m.house2_name }}</td>
-                    {% if winner_only %}
-                    <td>{% if locked %}TBD{% else %}{{ m.winner_name if m.winner_name else '-' }}{% endif %}</td>
-                    {% elif is_badminton %}
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {% if m.set_scores %}
-                            {{ m.set_scores|map('join', '-')|join(', ') }}
-                        {% else %}
-                            -
-                        {% endif %}
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
-                        {% endif %}
-                    </td>
-                    {% else %}
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
-                        {% endif %}
-                    </td>
-                    {% endif %}
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        </div>
-        {% else %}
-        <div style="color: var(--text-light);">Round 1 has not been generated yet.</div>
-        {% endif %}
-    </div>
-
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 2</h3>
-        {% if round2_matches %}
-        <div class="table-scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 80px;">Match</th>
-                    <th>House 1</th>
-                    <th>House 2</th>
-                    {% if winner_only %}
-                    <th style="width: 200px;">Winner</th>
-                    {% elif is_badminton %}
-                    <th style="width: 220px;">Sets</th>
-                    <th style="width: 140px;">Match</th>
-                    {% else %}
-                    <th style="width: 140px;">Score</th>
-                    {% endif %}
-                </tr>
-            </thead>
-            <tbody>
-                {% for m in round2_matches %}
-                <tr>
-                    <td>#{{ m.match_number }}</td>
-                    <td>{{ m.house1_name }}</td>
-                    <td>{{ m.house2_name }}</td>
-                    {% if winner_only %}
-                    <td>{% if locked %}TBD{% else %}{{ m.winner_name if m.winner_name else '-' }}{% endif %}</td>
-                    {% elif is_badminton %}
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {% if m.set_scores %}
-                            {{ m.set_scores|map('join', '-')|join(', ') }}
-                        {% else %}
-                            -
-                        {% endif %}
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }} sets
-                        {% endif %}
-                    </td>
-                    {% else %}
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
-                        {% endif %}
-                    </td>
-                    {% endif %}
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        </div>
-        {% else %}
-        <div style="color: var(--text-light);">Round 2 has not been generated yet.</div>
-        {% endif %}
-    </div>
-
-    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
-        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round 3 (Round Robin)</h3>
-        {% if round3_matches %}
-        <div class="table-scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 80px;">Match</th>
-                    <th>House 1</th>
-                    <th>House 2</th>
-                    {% if is_dodgeball %}
-                    <th style="width: 120px;">Left (H1)</th>
-                    <th style="width: 120px;">Left (H2)</th>
-                    <th style="width: 200px;">Winner</th>
-                    {% elif winner_only %}
-                    <th style="width: 200px;">Winner</th>
-                    {% elif is_badminton %}
-                    <th style="width: 220px;">Sets</th>
-                    <th style="width: 140px;">Match</th>
-                    {% elif is_tennis %}
-                    <th style="width: 240px;">Sets</th>
-                    <th style="width: 140px;">Match</th>
-                    {% else %}
-                    <th style="width: 140px;">Score</th>
-                    {% endif %}
-                </tr>
-            </thead>
-            <tbody>
-                {% for m in round3_matches %}
-                <tr>
-                    <td>#{{ m.match_number }}</td>
-                    <td>{{ m.house1_name }}</td>
-                    <td>{{ m.house2_name }}</td>
-                    {% if is_dodgeball %}
-                    <td>{% if locked %}TBD{% else %}{{ m.left1 if m.left1 is not none else '-' }}{% endif %}</td>
-                    <td>{% if locked %}TBD{% else %}{{ m.left2 if m.left2 is not none else '-' }}{% endif %}</td>
-                    <td>{% if locked %}TBD{% else %}{{ m.winner_name if m.winner_name else '-' }}{% endif %}</td>
+                    {% if m.bye %}
+                    <td>BYE</td>
                     {% elif winner_only %}
                     <td>{% if locked %}TBD{% else %}{{ m.winner_name if m.winner_name else '-' }}{% endif %}</td>
-                    {% elif is_badminton %}
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {% if m.set_scores %}
-                            {{ m.set_scores|map('join', '-')|join(', ') }}
-                        {% else %}
-                            -
-                        {% endif %}
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }} sets
-                        {% endif %}
-                    </td>
-                    {% elif is_tennis %}
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {% if m.set_scores %}
-                            {{ m.set_scores|map('join', '-')|join(', ') }}
-                        {% else %}
-                            -
-                        {% endif %}
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
-                        {% endif %}
-                    </td>
                     {% else %}
                     <td>
                         {% if locked %}TBD{% else %}
-                        {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
+                        {% if m.set_scores %}
+                            {% for s in m.set_scores %}{{ s[0] }}-{{ s[1] }}{% if not loop.last %}, {% endif %}{% endfor %}
+                            <span style="color: var(--text-light);">({{ m.score1 if m.score1 is not none else '-' }}–{{ m.score2 if m.score2 is not none else '-' }})</span>
+                        {% else %}
+                            {{ m.score1 if m.score1 is not none else '-' }} : {{ m.score2 if m.score2 is not none else '-' }}
+                        {% endif %}
                         {% endif %}
                     </td>
                     {% endif %}
@@ -250,13 +96,14 @@
         </table>
         </div>
         {% else %}
-        <div style="color: var(--text-light);">Round 3 has not been generated yet.</div>
+        <div style="color: var(--text-light);">{{ stage.label }} has not been generated yet.</div>
         {% endif %}
     </div>
+    {% endfor %}
 
+    {% if standings %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Standings</h3>
-        {% if standings %}
         <div class="table-scroll">
         <table>
             <thead>
@@ -291,9 +138,7 @@
             </tbody>
         </table>
         </div>
-        {% else %}
-        <div style="color: var(--text-light);">Standings not available yet.</div>
-        {% endif %}
     </div>
+    {% endif %}
 </div>
 {% endblock %}

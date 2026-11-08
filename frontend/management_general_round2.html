@@ -7,21 +7,125 @@
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 2</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if stage2 and stage2.byes %}
+                Winners paired in order; one winner gets a bye (largest Round 1 points difference)
+                {% else %}
                 Winners paired in order (w1 vs w2, w3 vs w4, w5 vs w6)
+                {% endif %}
             </p>
         </div>
         <div class="page-actions">
+            {% if has_semifinals %}
+            <a href="/{{ key }}/management/general/{{ event._id }}/final4/" style="background: #6f42c1; color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Semis &amp; Finals</a>
+            {% endif %}
             <a href="/{{ key }}/management/general/{{ event._id }}/round1/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Round 1</a>
             <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
         </div>
     </div>
 
+    {% if matches and stage2 and stage2.byes %}
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem 1.25rem; margin-bottom: 1.25rem; color: #133a55;">
+        <strong>Round 2 bye:</strong>
+        {% if bye_ties %}
+        the largest Round 1 points difference is tied at <strong>+{{ bye_ties[0].diff }}</strong>:
+        <strong>{{ bye_ties | map(attribute='label') | join(', ') }}</strong>.
+        The draw currently gives the bye to <strong>{{ bye_label or current_bye_label or 'the first qualifier' }}</strong>;
+        change it below (or settle it with rock-paper-scissors).
+        {% elif bye_label %}
+        <strong>{{ bye_label }}</strong> — already recorded as a one-sided match, so it advances automatically.
+        {% elif bye_candidate %}
+        automatic pick: <strong>{{ bye_candidate.label }}</strong> (+{{ bye_candidate.diff }}) — largest Round 1 points difference.
+        {% else %}
+        no completed Round 1 matches yet.
+        {% endif %}
+        <br>
+        <span style="font-size: 0.9rem;">The bye counts as a Round 2 match: its winner joins the other two winners in the final stage.</span>
+
+        {% if bye_options %}
+        <form method="POST" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem;">
+            <input type="hidden" name="action" value="rebuild_bye">
+            <select name="bye_entrant_id" style="flex: 1 1 220px; min-width: 0; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                <option value="">Change the bye…</option>
+                {% for option in bye_options %}
+                <option value="{{ option.entrant_id }}">{{ option.label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" style="background: var(--uwc-blue); color: white; padding: 0.6rem 1.2rem; border: none; border-radius: 20px; cursor: pointer;">
+                Rebuild Round 2 with this bye
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if can_pair %}
+    <details class="manual-pair-card">
+        <summary>
+            Set the Round 2 pairings manually (optional — leaving this closed keeps the automatic pairing)
+        </summary>
+        <form method="POST" class="manual-pair-form">
+            <input type="hidden" name="action" value="pair_round2">
+            <p class="manual-pair-note">
+                The lists are pre-filled with the current pairing (or the automatic proposal).
+                Saving replaces the Round 2 fixtures and clears any Round 2 results and later stages.
+            </p>
+            {% for row in pair_rows %}
+            <div class="manual-pair-row">
+                <div class="manual-pair-label">Match {{ row.index }}</div>
+                <select name="pair{{ row.index }}_side1" class="house-select"
+                        style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">Select…</option>
+                    {% for option in winner_options %}
+                    <option value="{{ option.key }}" {% if row.left == option.key %}selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                </select>
+                <div class="manual-pair-vs">vs</div>
+                <select name="pair{{ row.index }}_side2" class="house-select"
+                        style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">Select…</option>
+                    {% for option in winner_options %}
+                    <option value="{{ option.key }}" {% if row.right == option.key %}selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endfor %}
+
+            {% if stage2 and stage2.byes %}
+            <div class="manual-pair-row">
+                <div class="manual-pair-label">Bye</div>
+                <select name="bye_winner" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">Select…</option>
+                    {% for option in winner_options %}
+                    <option value="{{ option.key }}" {% if current_bye == option.key %}selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                </select>
+                <div></div>
+            </div>
+            {% endif %}
+
+            <button type="submit" style="width: 100%; margin-top: 0.75rem; background: #6f42c1; color: white; padding: 0.9rem; border: none; border-radius: 8px; cursor: pointer;">
+                Save manual pairings
+            </button>
+        </form>
+    </details>
+    {% endif %}
+
     {% if not matches %}
     <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 2rem; text-align: center;">
+        {% if can_pair %}
+        <p style="color: #856404; margin-bottom: 1rem;">
+            Round 2 has no fixtures right now. Round 1 is complete, so you can build the pairings with the manual
+            panel above, or re-save Round 1 scores to generate them automatically.
+        </p>
+        <a href="/{{ key }}/management/general/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border-radius: 30px; text-decoration: none;">
+            Go to Round 1
+        </a>
+        {% else %}
         <p style="color: #856404; margin-bottom: 1rem;">Round 2 has not been generated yet. Complete Round 1 first.</p>
         <a href="/{{ key }}/management/general/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border-radius: 30px; text-decoration: none;">
             Go to Round 1
         </a>
+        {% endif %}
     </div>
     {% else %}
 
@@ -68,12 +172,22 @@
     <form method="POST">
         <div class="card-panel">
             {% if event.general_type == 'badminton' %}
-            <div style="margin-bottom: 1rem; color: var(--text-light);">Round 2: best of 3 sets (first to 2 sets)</div>
+            <div style="margin-bottom: 1rem; color: var(--text-light);">
+                Round 2: best of 3 sets (first to 2 sets). Leave a side blank when it scored 0.
+            </div>
             {% elif event.general_type == 'tennis' %}
             <div style="margin-bottom: 1rem; color: var(--text-light);">Round 2: 1 game to 11 points</div>
             {% endif %}
             {% for m in matches %}
-            {% if event.general_type == 'badminton' %}
+            {% if m.bye %}
+            <div class="match-row" style="opacity: 0.85; background: #f7fbfd; border-radius: 10px;">
+                <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}</div>
+                <div style="text-align: center; color: var(--text-light); font-size: 0.9rem;">
+                    BYE — advanced to the next stage
+                </div>
+                <div style="font-weight: 600; padding-left: 0.5rem; color: var(--text-light);">—</div>
+            </div>
+            {% elif event.general_type == 'badminton' %}
             <div style="margin-bottom: 1rem;">
                 <div class="set-row-head">
                     <div></div>
@@ -93,9 +207,9 @@
                 {% set val_2 = form_data.get(key_2) %}
                 <div class="set-row">
                     <div style="text-align: right; color: var(--text-light);">Set {{ i }}</div>
-                    <input type="text" name="set{{ i }}_1_{{ m._id }}" value="{{ val_1 if val_1 is not none else (set_values[0] if set_values[0] is not none else 'N/A') }}"
+                    <input type="text" name="set{{ i }}_1_{{ m._id }}" value="{{ val_1 if val_1 is not none else (set_values[0] if set_values[0] is not none else '') }}"
                            style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
-                    <input type="text" name="set{{ i }}_2_{{ m._id }}" value="{{ val_2 if val_2 is not none else (set_values[1] if set_values[1] is not none else 'N/A') }}"
+                    <input type="text" name="set{{ i }}_2_{{ m._id }}" value="{{ val_2 if val_2 is not none else (set_values[1] if set_values[1] is not none else '') }}"
                            style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
                 </div>
                 {% if err %}
@@ -124,8 +238,8 @@
                     <select name="winner_{{ m._id }}" {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
                             style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select Winner</option>
-                        {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.winner_id == m.house1_id %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
-                        {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.winner_id == m.house2_id %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
+                        {% if m.house1_id %}<option value="{% if m.entrant1_id %}e{{ m.entrant1_id }}{% else %}{{ m.house1_id }}{% endif %}" {% if (m.entrant1_id and m.winner_entrant_id == m.entrant1_id) or (not m.entrant1_id and m.winner_id == m.house1_id) %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{% if m.entrant2_id %}e{{ m.entrant2_id }}{% else %}{{ m.house2_id }}{% endif %}" {% if (m.entrant2_id and m.winner_entrant_id == m.entrant2_id) or (not m.entrant2_id and m.winner_id == m.house2_id) %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
                     </select>
                     {% if event.general_type == 'dodgeball' %}
                     <select name="dq_{{ m._id }}" style="width: 100%; margin-top: 0.4rem; padding: 0.6rem; border: 1px solid #f5c2c7; border-radius: 8px; color: #a61b1b;">
@@ -151,7 +265,7 @@
             {% if has_later_rounds %}
             <label style="display:flex;gap:.6rem;align-items:flex-start;margin-top:1rem;padding:.85rem;background:#fff3cd;border-radius:10px;color:#856404;font-size:.9rem;">
                 <input type="checkbox" name="rebuild_later" value="1" style="margin-top:.2rem;">
-                <span><strong>Upload scores and rebuild later rounds</strong> — Round 3 fixtures and results will be cleared and regenerated from the new winners.</span>
+                <span><strong>Upload scores and rebuild later rounds</strong> — {{ 'the semifinals, 3rd-place match and final' if has_semifinals else 'Round 3' }} will be cleared and regenerated from the new winners.</span>
             </label>
             {% endif %}
 
@@ -160,6 +274,89 @@
             </button>
         </div>
     </form>
+
+    <div class="danger-zone">
+        <div>
+            <strong>Clear Round 2 results</strong>
+            <p>Deletes Round 2 and every later round, keeps Round 1. Re-saving Round 1 scores (or the manual
+               pairing panel) regenerates Round 2.</p>
+        </div>
+        <form method="POST" onsubmit="return confirm('Clear Round 2 and every later round? Round 1 results are kept.');">
+            <input type="hidden" name="action" value="clear_stage">
+            <button type="submit" class="danger-button">Clear Round 2 results</button>
+        </form>
+    </div>
     {% endif %}
 </div>
+
+<style>
+    .manual-pair-card {
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        padding: 1rem 1.25rem;
+        margin-bottom: 1.5rem;
+        box-shadow: var(--shadow-subtle);
+    }
+    .manual-pair-card summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--uwc-blue);
+    }
+    .manual-pair-form { margin-top: 0.75rem; }
+    .manual-pair-note {
+        color: var(--text-light);
+        font-size: 0.85rem;
+        margin-bottom: 0.75rem;
+    }
+    .manual-pair-row {
+        display: grid;
+        grid-template-columns: 90px minmax(0, 1fr) 32px minmax(0, 1fr);
+        gap: 0.5rem;
+        align-items: center;
+        margin-bottom: 0.5rem;
+    }
+    .manual-pair-label {
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+    .manual-pair-vs {
+        text-align: center;
+        color: var(--text-light);
+        font-size: 0.8rem;
+    }
+    @media (max-width: 560px) {
+        .manual-pair-row {
+            grid-template-columns: 64px minmax(0, 1fr);
+        }
+        .manual-pair-vs { display: none; }
+        .manual-pair-row select:nth-of-type(2) { grid-column: 2; }
+    }
+    .danger-zone {
+        margin-top: 1.5rem;
+        padding: 1rem 1.25rem;
+        border: 1px dashed #f1aeb5;
+        border-radius: var(--border-radius-card);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: center;
+        justify-content: space-between;
+        background: #fff8f8;
+    }
+    .danger-zone p {
+        margin: 0.35rem 0 0;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+    .danger-button {
+        background: white;
+        color: #b02a37;
+        border: 1px solid #dc3545;
+        padding: 0.65rem 1.2rem;
+        border-radius: 10px;
+        font-size: 0.95rem;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+</style>
 {% endblock %}

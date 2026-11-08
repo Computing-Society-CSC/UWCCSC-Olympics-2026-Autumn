@@ -4,11 +4,14 @@ from datetime import datetime, timedelta
 import os
 from sqlalchemy import or_
 from . import core
+from . import formats
 from .helpers import (
     is_final_day_released,
     calculate_event_points,
     get_event_dates,
     get_event_start_time,
+    event_placements,
+    event_placement_map,
 )
 
 
@@ -145,14 +148,14 @@ def _get_public_points_context():
 
 
 def _final_ranking_map_from_event(event):
-    stored = event.get('final_ranking') if isinstance(event, dict) else None
-    if isinstance(stored, dict):
-        return {
-            house_id: position
-            for house_id, position in stored.items()
-            if position in ('1st', '2nd', '3rd')
-        }
-    return {}
+    """House-level view of the final ranking (draw placements win over the map)."""
+    if not isinstance(event, dict):
+        return {}
+    return {
+        house_id: position
+        for house_id, position in event_placement_map(event).items()
+        if position in ('1st', '2nd', '3rd')
+    }
 
 
 def _public_podium(rows, event, key='house_id'):
@@ -211,6 +214,34 @@ def _build_public_house_points_breakdown():
     player_cache = {}
     for event in events:
         category = event.get('category', 'Individual')
+
+        # Draw events store entrant-level placements; a house may hold two
+        # podium places and each one scores separately.
+        positions = event_placements(event)
+        if positions:
+            for row in positions:
+                house_id = row.get('house_id')
+                pos = row.get('position')
+                if house_id not in house_rows or pos not in ('1st', '2nd', '3rd'):
+                    continue
+                player = _player_by_house(house_id)
+                if not player:
+                    continue
+                points = calculate_event_points(event, pos, house_id)
+                house_rows[house_id]['points'] += points
+                house_rows[house_id]['entries'].append({
+                    'type': 'event',
+                    'event_id': event.get('_id'),
+                    'event_name': event.get('name', 'Unnamed Event'),
+                    'event_type': event.get('event_type', 'general'),
+                    'category': category,
+                    'position': pos,
+                    'player_name': row.get('label') or player.get('name', 'Unknown Player'),
+                    'points': points,
+                    'start_time': event.get('start_time'),
+                    'location': event.get('location', 'TBD')
+                })
+            continue
 
         # Manual final ranking maps may contain equal ranks; they take
         # precedence over the legacy 1st/2nd/3rd podium columns.
@@ -539,16 +570,35 @@ def _track_field_has_finals(track_field_type):
 
 
 def _compute_general_standings(round3_matches, general_type):
+    """Rank the round-robin finalists.
+
+    Entries are keyed by the draw slot (``e<id>``) when the event has entrants,
+    so two players from the same house stay separate; legacy events keep using
+    the house id and behave exactly as before.
+    """
     standings = {}
+
+    def side(match, index):
+        entrant_id = match.get(f'entrant{index}_id')
+        house_id = match.get(f'house{index}_id')
+        key = f"e{entrant_id}" if entrant_id else house_id
+        return key, {
+            'key': key,
+            'house_id': house_id,
+            'entrant_id': entrant_id,
+            'house_name': match.get(f'house{index}_name') or 'N/A',
+        }
+
     for match in round3_matches:
-        h1 = match.get('house1_id')
-        h2 = match.get('house2_id')
-        for hid in [h1, h2]:
-            if not hid:
+        keys = {}
+        for index in (1, 2):
+            key, info = side(match, index)
+            keys[index] = key
+            if not key:
                 continue
-            if hid not in standings:
-                standings[hid] = {
-                    'house_id': hid,
+            if key not in standings:
+                standings[key] = {
+                    **info,
                     'wins': 0,
                     'losses': 0,
                     'points_for': 0,
@@ -559,10 +609,9 @@ def _compute_general_standings(round3_matches, general_type):
         if match.get('status') != 'completed':
             continue
 
-        score1 = match.get('score1', 0)
-        score2 = match.get('score2', 0)
+        score1 = match.get('score1', 0) or 0
+        score2 = match.get('score2', 0) or 0
         if general_type == 'badminton':
-            # score1/score2 are games won; the rulebook tiebreak compares rally points.
             points1 = points2 = 0
             for set_score in match.get('set_scores') or []:
                 try:
@@ -572,43 +621,47 @@ def _compute_general_standings(round3_matches, general_type):
                     continue
         else:
             points1, points2 = score1, score2
-        if h1:
-            standings[h1]['points_for'] += points1
-            standings[h1]['points_against'] += points2
-        if h2:
-            standings[h2]['points_for'] += points2
-            standings[h2]['points_against'] += points1
 
-        if match.get('winner_id') == h1:
-            standings[h1]['wins'] += 1
-            if h2:
-                standings[h2]['losses'] += 1
+        if keys[1]:
+            standings[keys[1]]['points_for'] += points1
+            standings[keys[1]]['points_against'] += points2
+        if keys[2]:
+            standings[keys[2]]['points_for'] += points2
+            standings[keys[2]]['points_against'] += points1
+
+        winner_entrant = match.get('winner_entrant_id')
+        if not winner_entrant and isinstance(match.get('extra'), dict):
+            winner_entrant = match['extra'].get('winner_entrant_id')
+        if winner_entrant:
+            winner_side = 1 if winner_entrant == match.get('entrant1_id') else 2
+        else:
+            winner_side = 1 if match.get('winner_id') == match.get('house1_id') else 2
+
+        winner_key = keys.get(winner_side)
+        loser_key = keys.get(2 if winner_side == 1 else 1)
+        if winner_key:
+            standings[winner_key]['wins'] += 1
             if general_type == 'dodgeball':
-                standings[h1]['survivors'] += match.get('left1', 0) or 0
-        elif match.get('winner_id') == h2:
-            standings[h2]['wins'] += 1
-            if h1:
-                standings[h1]['losses'] += 1
-            if general_type == 'dodgeball':
-                standings[h2]['survivors'] += match.get('left2', 0) or 0
+                standings[winner_key]['survivors'] += (
+                    match.get('left1', 0) if winner_side == 1 else match.get('left2', 0)
+                ) or 0
+        if loser_key:
+            standings[loser_key]['losses'] += 1
 
     ranked = list(standings.values())
     for row in ranked:
         row['diff'] = row['points_for'] - row['points_against']
         house = _house_by_id(row['house_id'])
-        row['house_name'] = house['name'] if house else row['house_id']
+        if not row.get('house_name') or row['house_name'] == 'N/A':
+            row['house_name'] = house['name'] if house else row['house_id']
 
     if general_type == 'dodgeball':
         ranked.sort(key=lambda x: (x['wins'], x['survivors'], x['house_name']), reverse=True)
     elif general_type == 'badminton':
-        # Rulebook: games won first, then rally points.
         ranked.sort(key=lambda x: (x['wins'], x['points_for'], x['house_name']), reverse=True)
-    elif general_type == 'tennis':
-        ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     else:
         ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     return ranked
-
 
 @core.app.route('/results/')
 def results_index():
@@ -1361,58 +1414,67 @@ def results_general_team_detail(event_id):
 
     houses = _all_houses()
     house_map = {h['_id']: h for h in houses}
+    plan = formats.plan_for_event(event)
 
-    round1_matches = _rows_to_dicts(
-        core.GeneralMatch.query
-        .filter_by(event_id=event_obj_id, round='1')
-        .order_by(core.GeneralMatch.match_number)
-        .all()
+    def load_stage(round_key):
+        rows = _rows_to_dicts(
+            core.GeneralMatch.query
+            .filter_by(event_id=event_obj_id, round=str(round_key))
+            .order_by(core.GeneralMatch.match_number)
+            .all()
+        )
+        for m in rows:
+            if m.get('bye'):
+                m['house2_name'] = 'BYE'
+            for side in (1, 2):
+                if m.get(f'house{side}_name'):
+                    continue
+                house = house_map.get(m.get(f'house{side}_id'))
+                m[f'house{side}_name'] = house['name'] if house else 'N/A'
+            if winner_only and m.get('winner_id') and not m.get('winner_name'):
+                entrant_id = m.get('winner_entrant_id')
+                if entrant_id and entrant_id == m.get('entrant1_id'):
+                    m['winner_name'] = m['house1_name']
+                elif entrant_id and entrant_id == m.get('entrant2_id'):
+                    m['winner_name'] = m['house2_name']
+                elif m.get('winner_id') == m.get('house1_id'):
+                    m['winner_name'] = m['house1_name']
+                else:
+                    m['winner_name'] = m['house2_name']
+        return rows
+
+    stages = []
+    for stage in plan['stages']:
+        stages.append({
+            'key': stage['key'],
+            'label': stage['label'],
+            'kind': stage['kind'],
+            'matches': load_stage(stage['key']),
+        })
+
+    round3_matches = next(
+        (stage['matches'] for stage in stages if stage['key'] == '3'), []
     )
-    round2_matches = _rows_to_dicts(
-        core.GeneralMatch.query
-        .filter_by(event_id=event_obj_id, round='2')
-        .order_by(core.GeneralMatch.match_number)
-        .all()
-    )
-    round3_matches = _rows_to_dicts(
-        core.GeneralMatch.query
-        .filter_by(event_id=event_obj_id, round='3')
-        .order_by(core.GeneralMatch.match_number)
-        .all()
-    )
+    standings = _compute_general_standings(round3_matches, event.get('general_type')) \
+        if round3_matches else []
+    if standings:
+        standings = _order_rows_by_final_ranking(standings, event)
 
-    for m in round1_matches:
-        if not m.get('house1_name'):
-            h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
-            m['house1_name'] = h1['name'] if h1 else 'N/A'
-        if not m.get('house2_name'):
-            h2 = house_map.get(m.get('house2_id')) if m.get('house2_id') else None
-            m['house2_name'] = h2['name'] if h2 else 'N/A'
-        if winner_only and m.get('winner_id'):
-            w = house_map.get(m.get('winner_id'))
-            m['winner_name'] = w['name'] if w else 'N/A'
-
-    for m in round2_matches:
-        h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
-        h2 = house_map.get(m.get('house2_id')) if m.get('house2_id') else None
-        m['house1_name'] = h1['name'] if h1 else 'N/A'
-        m['house2_name'] = h2['name'] if h2 else 'N/A'
-        if winner_only and m.get('winner_id'):
-            w = house_map.get(m.get('winner_id'))
-            m['winner_name'] = w['name'] if w else 'N/A'
-
-    for m in round3_matches:
-        h1 = house_map.get(m.get('house1_id')) if m.get('house1_id') else None
-        h2 = house_map.get(m.get('house2_id')) if m.get('house2_id') else None
-        m['house1_name'] = h1['name'] if h1 else 'N/A'
-        m['house2_name'] = h2['name'] if h2 else 'N/A'
-        if winner_only and m.get('winner_id'):
-            w = house_map.get(m.get('winner_id'))
-            m['winner_name'] = w['name'] if w else 'N/A'
-
-    standings = _compute_general_standings(round3_matches, event.get('general_type'))
-    standings = _order_rows_by_final_ranking(standings, event)
-    podium = _public_podium(standings, event)
+    placements = event_placements(event)
+    if placements:
+        podium = [
+            {
+                'position': row['position'],
+                'house_name': row.get('label')
+                or (_house_by_id(row.get('house_id')) or {}).get('name')
+                or row.get('house_id'),
+                'wins': None,
+                'diff': None,
+            }
+            for row in placements
+        ]
+    else:
+        podium = _public_podium(standings, event)
 
     return render_template(
         'results_general_team_detail.html',
@@ -1422,9 +1484,7 @@ def results_general_team_detail(event_id):
         is_tennis=is_tennis,
         is_dodgeball=is_dodgeball,
         winner_only=winner_only,
-        round1_matches=round1_matches,
-        round2_matches=round2_matches,
-        round3_matches=round3_matches,
+        stages=stages,
         standings=standings,
         podium=podium
     )

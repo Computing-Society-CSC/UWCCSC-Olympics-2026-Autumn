@@ -2,6 +2,7 @@
 from flask import render_template, request, redirect, url_for, jsonify, flash
 from datetime import datetime
 from . import core
+from . import formats
 
 
 def _model_to_dict(row):
@@ -152,6 +153,236 @@ def _default_event_category(event_type, general_type=None, track_field_type=None
     return 'Individual'
 
 
+DRAW_FORMAT_KEY = 'format'
+
+
+def _event_draw_size(event):
+    """Return the configured draw size, or None for a legacy 12-house event.
+
+    ``_event_by_id`` returns the model dict with ``extra`` merged to the top
+    level, so look for ``format`` in both places.
+    """
+    if not isinstance(event, dict):
+        return None
+    fmt = event.get(DRAW_FORMAT_KEY)
+    if not isinstance(fmt, dict):
+        extra = event.get('extra')
+        fmt = extra.get(DRAW_FORMAT_KEY) if isinstance(extra, dict) else None
+    if not isinstance(fmt, dict) or not fmt.get('draw_size'):
+        return None
+    return formats.normalize_draw_size(fmt['draw_size'])
+
+
+def _draw_plan(event):
+    return formats.plan_for(_event_draw_size(event) or formats.DEFAULT_DRAW_SIZE)
+
+
+def _event_entrants(event_obj_id):
+    rows = (
+        core.EventEntrant.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.EventEntrant.slot_no)
+        .all()
+    )
+    return _rows_to_dicts(rows)
+
+
+def _store_event_extra(event_obj_id, values):
+    """Merge keys into ``events.extra`` without dropping unrelated keys."""
+    event_model = core.db.session.get(core.Event, event_obj_id)
+    if not event_model:
+        return
+    extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
+    extra.update(values)
+    event_model.extra = extra or None
+
+
+def _clear_event_extra_keys(event_obj_id, keys):
+    event_model = core.db.session.get(core.Event, event_obj_id)
+    if not event_model:
+        return
+    extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
+    for key in keys:
+        extra.pop(key, None)
+    event_model.extra = extra or None
+
+
+def _entrant_labels(entrants):
+    """Map entrant id -> display label.
+
+    A participant name entered on the Round 1 draw sheet is shown together with
+    the house, so later stages keep the house visible for scoring
+    ("Alice (Baile)"). Seats without a name fall back to the house, numbered when
+    that house entered twice.
+    """
+    totals = {}
+    for entrant in entrants:
+        house_id = entrant.get('house_id')
+        totals[house_id] = totals.get(house_id, 0) + 1
+
+    seen = {}
+    labels = {}
+    for entrant in entrants:
+        house_id = entrant.get('house_id')
+        house = _house_by_id(house_id)
+        house_name = house['name'] if house else house_id
+        seen[house_id] = seen.get(house_id, 0) + 1
+        player_name = (entrant.get('player_name') or '').strip()
+        if player_name:
+            labels[entrant['_id']] = f"{player_name} ({house_name})"
+        elif totals.get(house_id, 0) > 1:
+            labels[entrant['_id']] = f"{house_name} {seen[house_id]}"
+        else:
+            labels[entrant['_id']] = house_name
+    return labels
+
+
+def _entrant_by_id(entrant_id):
+    try:
+        return _model_to_dict(core.db.session.get(core.EventEntrant, int(entrant_id)))
+    except (TypeError, ValueError):
+        return None
+
+
+def _winner_side_from_form(match, raw_value):
+    """Return 1 or 2 for a submitted winner, accepting entrant or house values."""
+    raw_value = (raw_value or '').strip()
+    if not raw_value:
+        return None
+    if raw_value.startswith('e'):
+        try:
+            entrant_id = int(raw_value[1:])
+        except ValueError:
+            return None
+        if match.get('entrant1_id') == entrant_id:
+            return 1
+        if match.get('entrant2_id') == entrant_id:
+            return 2
+        return None
+    if raw_value == match.get('house1_id'):
+        return 1
+    if raw_value == match.get('house2_id'):
+        return 2
+    return None
+
+
+def _apply_general_winner(row, match, side):
+    """Record the winning side, keeping the winning draw slot when there is one."""
+    if side == 1:
+        house_id = match.get('house1_id')
+        entrant_id = match.get('entrant1_id')
+    else:
+        house_id = match.get('house2_id')
+        entrant_id = match.get('entrant2_id')
+    if not house_id:
+        return None
+    row.winner_id = house_id
+    row.status = 'completed'
+    extra = dict(row.extra) if isinstance(row.extra, dict) else {}
+    if entrant_id:
+        extra['winner_entrant_id'] = entrant_id
+    else:
+        extra.pop('winner_entrant_id', None)
+    row.extra = extra or None
+    return house_id
+
+
+def _general_match_diff(match, general_type):
+    """Points difference of a finished match, used to pick the Round 2 bye."""
+    if general_type == 'badminton':
+        points1 = points2 = 0
+        for set_score in match.get('set_scores') or []:
+            try:
+                points1 += int(set_score[0] or 0)
+                points2 += int(set_score[1] or 0)
+            except (TypeError, ValueError, IndexError):
+                continue
+        return abs(points1 - points2)
+    if general_type == 'dodgeball':
+        return abs((match.get('left1') or 0) - (match.get('left2') or 0))
+    score1 = match.get('score1')
+    score2 = match.get('score2')
+    if score1 is None or score2 is None:
+        return 0
+    return abs(score1 - score2)
+
+
+def _round1_bye_ranking(round1_matches, general_type):
+    """Rank the Round 1 winners by points difference, largest first.
+
+    Returns ``[(diff, winner_row), ...]``; ``winner_row`` is the shape produced by
+    ``_match_winner_side_row`` so the caller can build a match straight away.
+    """
+    ranked = []
+    for match in round1_matches:
+        if match.get('status') != 'completed' or not match.get('winner_id'):
+            continue
+        row = _match_winner_side_row(match)
+        if not row:
+            continue
+        ranked.append((_general_match_diff(match, general_type), row))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return ranked
+
+
+def _round1_bye_leaders(round1_matches, general_type):
+    """Winners tied for the largest Round 1 points difference (1 = unique)."""
+    ranked = _round1_bye_ranking(round1_matches, general_type)
+    if not ranked:
+        return []
+    best = ranked[0][0]
+    return [
+        {'diff': diff, 'key': _winner_key(row),
+         'label': row.get('label') or row.get('house_id')}
+        for diff, row in ranked
+        if diff == best
+    ]
+
+
+def _round1_bye_candidate(round1_matches, general_type):
+    """Return the Round 1 match whose winner has the largest points difference.
+
+    Returns ``None`` when the lead is tied (or nothing is finished): the draw then
+    falls back to the first completed match in order and the manager picks the bye
+    on the Round 2 page.
+    """
+    ranked = _round1_bye_ranking(round1_matches, general_type)
+    if not ranked:
+        return None
+    best = ranked[0][0]
+    leaders = [row for diff, row in ranked if diff == best]
+    if len(leaders) > 1:
+        return None
+    winner_key = _winner_key(leaders[0])
+    for match in round1_matches:
+        if match.get('status') != 'completed' or not match.get('winner_id'):
+            continue
+        row = _match_winner_side_row(match)
+        if row and _winner_key(row) == winner_key:
+            return match
+    return None
+
+
+def _winner_entrant_id(match):
+    """Winning slot of a finished match (falls back to the winning house).
+
+    ``_rows_to_dicts`` merges a row's JSON ``extra`` into the dict, so
+    ``winner_entrant_id`` is read from the top level here.
+    """
+    if not match:
+        return None
+    entrant_id = match.get('winner_entrant_id')
+    if not entrant_id:
+        extra = match.get('extra')
+        if isinstance(extra, dict):
+            entrant_id = extra.get('winner_entrant_id')
+    if entrant_id:
+        return entrant_id
+    if match.get('winner_id') == match.get('house1_id'):
+        return match.get('entrant1_id')
+    return match.get('entrant2_id')
+
+
 from .helpers import (
     login_required,
     calculate_event_points,
@@ -161,6 +392,8 @@ from .helpers import (
     get_event_dates,
     get_configured_start_date,
     clear_event_schedule_cache,
+    event_placements,
+    event_placement_map,
 )
 
 # ============= Management routes =============
@@ -197,6 +430,34 @@ def _build_house_points_breakdown():
 
     for event in events:
         category = event.get('category', 'Individual')
+
+        # Draw events store entrant-level placements: one house can hold two
+        # podium places, and each placement scores separately.
+        positions = event_placements(event)
+        if positions:
+            for row in positions:
+                house_id = row.get('house_id')
+                pos = row.get('position')
+                if house_id not in house_lookup or pos not in FINAL_POSITION_ORDER:
+                    continue
+                player = _player_by_house(house_id)
+                if not player:
+                    continue
+                points = calculate_event_points(event, pos, house_id)
+                house_lookup[house_id]['competition_points'] += points
+                house_lookup[house_id]['entries'].append({
+                    'type': 'event',
+                    'event_id': event['_id'],
+                    'event_name': event.get('name', 'Unnamed Event'),
+                    'event_type': event.get('event_type', 'general'),
+                    'category': category,
+                    'position': pos,
+                    'player_name': row.get('label') or player.get('name', 'Unknown Player'),
+                    'points': points,
+                    'start_time': event.get('start_time'),
+                    'location': event.get('location', 'TBD')
+                })
+            continue
 
         # Manual final ranking maps (general / football / archery / long jump)
         # may contain equal ranks, so they take precedence over the three
@@ -428,7 +689,29 @@ def management_create_event(key):
             )
         new_event['category'] = category
 
+        # 2026-11 individual events are split into Male and Female events, so a
+        # missing half or an accidental duplicate is easy to miss in a long list.
+        duplicate_note = None
+        if event_type == 'general' and new_event.get('general_type'):
+            existing = core.Event.query.filter_by(
+                event_type='general', gender=gender
+            ).filter(core.Event.general_type == new_event['general_type']).all()
+            if existing:
+                duplicate_note = (
+                    f"A {gender} {new_event['general_type']} event already exists "
+                    f"({existing[0].name}). Delete the duplicate or edit it instead of adding a second one."
+                )
+        else:
+            existing = core.Event.query.filter_by(name=name, gender=gender).all()
+            if existing:
+                duplicate_note = (
+                    f"An event named '{name}' ({gender}) already exists. "
+                    "Check that this is not a duplicate."
+                )
+
         _create_event_from_data(new_event)
+        if duplicate_note:
+            flash(f"Warning: {duplicate_note}", 'error')
         if core.Event.query.filter_by(name=name).count() > 1:
             flash('Warning: another event with the same name already exists. Check for a duplicate.', 'info')
         flash('Event created successfully!', 'success')
@@ -484,11 +767,36 @@ def _parse_penalty_seconds(raw):
     return value
 
 
+def _error_summary(form_errors, limit=4):
+    """Turn collected field errors into one readable sentence for the flash."""
+    messages = []
+    for message in form_errors.values():
+        text = (message or '').strip().rstrip('.')
+        if text and text not in messages:
+            messages.append(text)
+    if not messages:
+        return ''
+    shown = messages[:limit]
+    if len(shown) > 1:
+        shown = [shown[0]] + [text[0].lower() + text[1:] for text in shown[1:]]
+    summary = '; '.join(shown)
+    if len(messages) > limit:
+        summary += f' (+{len(messages) - limit} more)'
+    return summary + '.'
+
+
 def _parse_badminton_set_value(raw_value):
+    """Return the entered points, or ``None`` when the box was left blank.
+
+    A blank side is treated as 0 by the caller, so a 21-0 set only needs the 21.
+    """
     raw_value = (raw_value or '').strip()
     if raw_value == '' or _is_na(raw_value):
         return None
-    return int(raw_value)
+    value = int(raw_value)
+    if value < 0:
+        raise ValueError('Scores cannot be negative.')
+    return value
 
 
 def _process_badminton_match_submission(match_id, request_form, form_errors):
@@ -506,17 +814,19 @@ def _process_badminton_match_submission(match_id, request_form, form_errors):
             score1 = _parse_badminton_set_value(raw1)
             score2 = _parse_badminton_set_value(raw2)
         except ValueError:
-            form_errors[error_key] = 'Use a number or N/A.'
+            form_errors[error_key] = 'Use a number for the score, or leave it blank for 0.'
             continue
 
         if score1 is None and score2 is None:
-            continue
-        if score1 is None or score2 is None:
-            form_errors[error_key] = 'Both sides are required, or set both to N/A.'
+            # Both sides empty: the set was not played.
             continue
         if match_finished:
-            form_errors[error_key] = 'Match already decided. Leave remaining sets as N/A.'
+            form_errors[error_key] = 'Match already decided. Leave the remaining sets blank.'
             continue
+
+        # A blank side means 0 points.
+        score1 = 0 if score1 is None else score1
+        score2 = 0 if score2 is None else score2
         if score1 == score2:
             form_errors[error_key] = 'Badminton sets cannot be tied.'
             continue
@@ -1356,6 +1666,8 @@ def _clear_event_final_ranking(event_model):
     event_model.manual_2nd_player_id = None
     event_model.manual_3rd_player_id = None
     event_model.status = 0
+    if getattr(event_model, 'id', None):
+        core.EventPlacement.query.filter_by(event_id=event_model.id).delete()
 
 
 def _reverse_podium_points(event_obj_id):
@@ -2180,36 +2492,96 @@ FINAL_POSITIONS = {'1': '1st', '2': '2nd', '3': '3rd'}
 
 
 def _final_ranking_map_from_event(event):
-    """Return the manual final ranking map stored in an event, e.g. {house_id: '1st'}."""
-    stored = event.get(FINAL_RANKING_KEY) if isinstance(event, dict) else None
-    if isinstance(stored, dict):
-        return {
-            house_id: position
-            for house_id, position in stored.items()
-            if position in FINAL_POSITION_ORDER
-        }
-    return {}
+    """Return the final ranking as ``{house_id: '1st'}``.
+
+    Placements win over the legacy ``extra['final_ranking']`` map, so pages that
+    only need a house order keep working for draw events too. A house with two
+    podium places is represented by its best position here; use
+    :func:`helpers.event_placements` for point calculation.
+    """
+    if not isinstance(event, dict):
+        return {}
+    return {
+        house_id: position
+        for house_id, position in event_placement_map(event).items()
+        if position in FINAL_POSITION_ORDER
+    }
 
 
-def _parse_final_ranking_form(form, valid_house_ids):
-    """Read rank_<house_id> fields; equal ranks are allowed. Returns None when incomplete."""
+def _ranking_key_for_placement(row):
+    entrant_id = row.get('entrant_id')
+    if entrant_id:
+        return f"e{entrant_id}"
+    return row.get('house_id')
+
+
+def _placement_keys_map(event):
+    """Return ``{key: position}`` keyed by draw slot (``e<id>``) or house id."""
+    positions = {}
+    for row in event_placements(event):
+        key = _ranking_key_for_placement(row)
+        if key and row.get('position'):
+            positions[key] = row['position']
+    return positions
+
+
+def _parse_final_ranking_form(form, valid_keys):
+    """Read rank_<key> fields; equal ranks are allowed. Returns None when incomplete."""
     ranking_map = {}
-    for house_id in valid_house_ids:
-        raw_rank = (form.get(f'rank_{house_id}') or '').strip()
+    for key in valid_keys:
+        raw_rank = (form.get(f'rank_{key}') or '').strip()
         if raw_rank not in FINAL_POSITIONS:
             return None
-        ranking_map[house_id] = FINAL_POSITIONS[raw_rank]
+        ranking_map[key] = FINAL_POSITIONS[raw_rank]
     return ranking_map
 
 
 def _apply_final_ranking(event_obj_id, ranking_map):
-    """Store a manual final ranking; House points are derived from this map."""
+    """Store a manual final ranking; House points are derived from the placements.
+
+    Keys are draw slots (``e<entrant id>``) for individual draws and house ids
+    for every legacy event. One house may hold two placements, which is why the
+    ranking is written to ``event_placements`` instead of a ``house -> rank`` map.
+    """
     event_model = core.db.session.get(core.Event, event_obj_id)
     if not event_model or not ranking_map:
         return False
 
+    entrants = _event_entrants(event_obj_id)
+    labels = _entrant_labels(entrants) if entrants else {}
+
+    core.EventPlacement.query.filter_by(event_id=event_obj_id).delete()
+
+    house_map = {}
+    ordered_house_ids = []
+    for key, position in ranking_map.items():
+        entrant_id = None
+        house_id = key
+        label = None
+        if isinstance(key, str) and key.startswith('e'):
+            entrant = _entrant_by_id(key[1:])
+            if not entrant or entrant.get('event_id') != event_obj_id:
+                continue
+            entrant_id = entrant['_id']
+            house_id = entrant['house_id']
+            label = labels.get(entrant_id)
+        if not house_id:
+            continue
+        core.db.session.add(core.EventPlacement(
+            event_id=event_obj_id,
+            position=position,
+            entrant_id=entrant_id,
+            house_id=house_id,
+            label=label,
+        ))
+        ordered_house_ids.append((position, house_id))
+        # Legacy consumers read a house map; keep the best position per house.
+        current = house_map.get(house_id)
+        if current is None or FINAL_POSITION_ORDER.index(position) < FINAL_POSITION_ORDER.index(current):
+            house_map[house_id] = position
+
     extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
-    extra[FINAL_RANKING_KEY] = dict(ranking_map)
+    extra[FINAL_RANKING_KEY] = house_map
     event_model.extra = extra
     event_model.status = 2
 
@@ -2221,7 +2593,7 @@ def _apply_final_ranking(event_obj_id, ranking_map):
         ('3rd', 'manual_3rd_player_id'),
     ):
         house_id = next(
-            (house for house, rank in ranking_map.items() if rank == position),
+            (house for pos, house in ordered_house_ids if pos == position),
             None
         )
         player = _player_by_house(house_id) if house_id else None
@@ -2690,7 +3062,8 @@ def management_archery_darts_finals(key, event_id):
 
 
 # ============= General Bracket Events =============
-def _create_general_match(event_obj_id, round_num, match_number, house1_id, house2_id, house1_name, house2_name):
+def _create_general_match(event_obj_id, round_num, match_number, house1_id, house2_id,
+                          house1_name, house2_name, entrant1_id=None, entrant2_id=None):
     match = core.GeneralMatch()
     _apply_fields(match, {
         'event_id': event_obj_id,
@@ -2700,6 +3073,8 @@ def _create_general_match(event_obj_id, round_num, match_number, house1_id, hous
         'house2_id': house2_id,
         'house1_name': house1_name,
         'house2_name': house2_name,
+        'entrant1_id': entrant1_id,
+        'entrant2_id': entrant2_id,
         'score1': 0,
         'score2': 0,
         'winner_id': None,
@@ -2707,16 +3082,58 @@ def _create_general_match(event_obj_id, round_num, match_number, house1_id, hous
     })
 
     if house1_id and not house2_id:
+        # Bye / walkover: the single side advances immediately.
         match.winner_id = house1_id
         match.status = 'completed'
+        if entrant1_id:
+            extra = dict(match.extra) if isinstance(match.extra, dict) else {}
+            extra['winner_entrant_id'] = entrant1_id
+            extra['bye'] = True
+            match.extra = extra
     elif house2_id and not house1_id:
         match.winner_id = house2_id
         match.status = 'completed'
+        if entrant2_id:
+            extra = dict(match.extra) if isinstance(match.extra, dict) else {}
+            extra['winner_entrant_id'] = entrant2_id
+            extra['bye'] = True
+            match.extra = extra
     elif not house1_id and not house2_id:
         match.status = 'completed'
 
     core.db.session.add(match)
     return match
+
+
+def _winner_side(match):
+    """Return 1 or 2 for the winning side of a finished general match."""
+    winner_id = match.get('winner_id')
+    if not winner_id:
+        return None
+    entrant_id = _winner_entrant_id(match)
+    if entrant_id:
+        if entrant_id == match.get('entrant1_id'):
+            return 1
+        if entrant_id == match.get('entrant2_id'):
+            return 2
+    if winner_id == match.get('house1_id'):
+        return 1
+    if winner_id == match.get('house2_id'):
+        return 2
+    return None
+
+
+def _match_winner_side_row(match):
+    """Describe the winning side of a match: house, draw slot and display label."""
+    side = _winner_side(match)
+    if side is None:
+        return None
+    return {
+        'house_id': match.get('house1_id' if side == 1 else 'house2_id'),
+        'entrant_id': match.get('entrant1_id' if side == 1 else 'entrant2_id'),
+        'label': match.get('house1_name' if side == 1 else 'house2_name'),
+        'match': match,
+    }
 
 
 def _general_apply_dodgeball_dq(row, match, match_id, form):
@@ -2728,14 +3145,16 @@ def _general_apply_dodgeball_dq(row, match, match_id, form):
     extra = dict(row.extra) if isinstance(row.extra, dict) else {}
 
     if dq_house_id and dq_house_id in (match.get('house1_id'), match.get('house2_id')):
-        other_house_id = (
-            match.get('house2_id') if dq_house_id == match.get('house1_id')
-            else match.get('house1_id')
-        )
+        if dq_house_id == match.get('house1_id'):
+            side = 2
+        else:
+            side = 1
+        other_house_id = match.get('house2_id' if side == 1 else 'house1_id')
+        if not other_house_id:
+            return False
         extra['dq_house_id'] = dq_house_id
         row.extra = extra
-        row.winner_id = other_house_id
-        row.status = 'completed'
+        _apply_general_winner(row, match, side)
         return True
 
     if 'dq_house_id' in extra:
@@ -2744,87 +3163,467 @@ def _general_apply_dodgeball_dq(row, match, match_id, form):
     return False
 
 
-def _generate_general_round2(event_obj_id):
-    round1_matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
-        event_id=event_obj_id, round='1'
-    ).order_by(core.GeneralMatch.match_number).all())
+def _general_round2_pairs(winners, bye_entry):
+    """Return the Round 2 pairings, leaving the bye slot unpaired."""
+    remaining = [winner for winner in winners if winner is not bye_entry]
+    pairs = []
+    for index in range(0, len(remaining) - 1, 2):
+        pairs.append((remaining[index], remaining[index + 1]))
+    if len(remaining) % 2 == 1:
+        pairs.append((remaining[-1], None))
+    return pairs
 
-    winners = []
-    for m in round1_matches:
-        if m.get('winner_id'):
-            winners.append(m['winner_id'])
 
-    core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='2').delete()
-    core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').delete()
+def _winner_key(row):
+    """Stable id for a winning side: draw slot when present, else the house."""
+    if row.get('entrant_id'):
+        return f"e{row['entrant_id']}"
+    return row.get('house_id')
 
-    for i in range(0, len(winners), 2):
-        house1_id = winners[i]
-        house2_id = winners[i + 1] if i + 1 < len(winners) else None
-        house1 = _house_by_id(house1_id) if house1_id else None
-        house2 = _house_by_id(house2_id) if house2_id else None
+
+def _side_key(match, side):
+    """Stable id for one side of a stored match (``e<id>`` or house id)."""
+    entrant_id = match.get(f'entrant{side}_id')
+    if entrant_id:
+        return f"e{entrant_id}"
+    return match.get(f'house{side}_id')
+
+
+GENERAL_STAGE_ORDER = ('1', '2', '3', 'sf', 'bronze', 'gold')
+
+
+def _clear_general_stage(event_obj_id, stage_key):
+    """Delete one stage and every later stage, then drop the podium.
+
+    Entrants and the event's ``format`` are kept, so clearing Round 1 brings the
+    draw sheet back with the same names for editing. Returns the removed stages.
+    """
+    if stage_key not in GENERAL_STAGE_ORDER:
+        return []
+    stages = GENERAL_STAGE_ORDER[GENERAL_STAGE_ORDER.index(stage_key):]
+    for round_key in stages:
+        core.GeneralMatch.query.filter_by(event_id=event_obj_id, round=round_key).delete()
+
+    _reverse_podium_points(event_obj_id)
+    _clear_event_extra_keys(event_obj_id, ('bye_entrant_id', 'bye_label', 'pending_bye_key'))
+    core.db.session.commit()
+    return list(stages)
+
+
+def _stage_winners(event_obj_id, round_key):
+    """Winning sides of ``round_key`` in match order, plus a key -> row lookup."""
+    winners = [
+        row for row in (
+            _match_winner_side_row(match) for match in _general_matches(event_obj_id, round_key)
+        ) if row
+    ]
+    return winners, {_winner_key(row): row for row in winners}
+
+
+def _propose_round2(event_obj_id, bye_entrant_id=None, bye_key=None):
+    """Return (winners, pairs, bye_entry) for Round 2.
+
+    Pairing order is the Round 1 match order. The bye goes to, in order of
+    priority: an explicitly chosen qualifier (``bye_key`` / ``bye_entrant_id``),
+    otherwise the winner with the largest Round 1 points difference, otherwise
+    the first qualifier when that difference is tied (confirmed 2026-11-08).
+    """
+    event = _event_by_id(event_obj_id)
+    plan = _draw_plan(event)
+    stage2 = formats.stage_by_key(plan, '2') or {}
+    round1_matches = _general_matches(event_obj_id, '1')
+
+    winners = [
+        row for row in (_match_winner_side_row(match) for match in round1_matches) if row
+    ]
+
+    bye_entry = None
+    if stage2.get('byes') and len(winners) % 2 == 1:
+        if bye_key:
+            bye_entry = next(
+                (row for row in winners if _winner_key(row) == bye_key),
+                None
+            )
+        if bye_entry is None and bye_entrant_id is not None:
+            bye_entry = next(
+                (row for row in winners if str(row.get('entrant_id')) == str(bye_entrant_id)),
+                None
+            )
+        if bye_entry is None:
+            leaders = _round1_bye_leaders(round1_matches, event.get('general_type'))
+            if len(leaders) == 1:
+                leader_key = leaders[0]['key']
+                bye_entry = next(
+                    (row for row in winners if _winner_key(row) == leader_key),
+                    None
+                )
+        if bye_entry is None and winners:
+            # Points difference is tied (or no scores yet): keep the draw order and
+            # let the manager pick the bye on the Round 2 page.
+            bye_entry = winners[0]
+
+    pairs = _general_round2_pairs(winners, bye_entry) if bye_entry else [
+        (winners[index], winners[index + 1] if index + 1 < len(winners) else None)
+        for index in range(0, len(winners), 2)
+    ]
+    return winners, pairs, bye_entry
+
+
+def _generate_general_round2(event_obj_id, bye_entrant_id=None, bye_key=None,
+                             manual_pairs=None, manual_bye=None):
+    """Build Round 2 from the Round 1 winners.
+
+    By default the automatic rules apply: pairs follow the Round 1 order and the
+    winner with the largest points difference gets the bye (a tie falls back to
+    the first qualifier). ``bye_key`` forces a qualifier, and ``manual_pairs`` /
+    ``manual_bye`` replace the pairings a manager entered by hand.
+    """
+    if manual_pairs is not None:
+        pairs, bye_entry = manual_pairs, manual_bye
+    else:
+        _, pairs, bye_entry = _propose_round2(
+            event_obj_id, bye_entrant_id=bye_entrant_id, bye_key=bye_key
+        )
+
+    for round_key in ('2', '3', 'sf', 'bronze', 'gold'):
+        core.GeneralMatch.query.filter_by(event_id=event_obj_id, round=round_key).delete()
+
+    match_number = 1
+    for left, right in pairs:
+        left = left or {}
+        right = right or {}
         _create_general_match(
             event_obj_id,
             2,
-            i // 2 + 1,
-            house1_id,
-            house2_id,
-            house1['name'] if house1 else 'N/A',
-            house2['name'] if house2 else 'N/A'
+            match_number,
+            left.get('house_id'),
+            right.get('house_id'),
+            left.get('label') or 'N/A',
+            right.get('label') or 'N/A',
+            entrant1_id=left.get('entrant_id'),
+            entrant2_id=right.get('entrant_id'),
         )
+        match_number += 1
+
+    if bye_entry:
+        # The bye is a real row so the winner list stays 3 (or 4) strong.
+        _create_general_match(
+            event_obj_id,
+            2,
+            match_number,
+            bye_entry.get('house_id'),
+            None,
+            bye_entry.get('label') or 'N/A',
+            'BYE',
+            entrant1_id=bye_entry.get('entrant_id'),
+        )
+        _store_event_extra(event_obj_id, {
+            'bye_entrant_id': bye_entry.get('entrant_id'),
+            'bye_label': bye_entry.get('label'),
+        })
+    else:
+        _clear_event_extra_keys(event_obj_id, ('bye_entrant_id', 'bye_label'))
 
     core.db.session.commit()
 
 
 def _generate_general_round3(event_obj_id):
+    plan = _draw_plan(_event_by_id(event_obj_id))
     round2_matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
         event_id=event_obj_id, round='2'
     ).order_by(core.GeneralMatch.match_number).all())
 
     winners = []
     seen = set()
-    for m in round2_matches:
-        winner_id = m.get('winner_id')
-        if winner_id and winner_id not in seen:
-            winners.append(winner_id)
-            seen.add(winner_id)
+    for match in round2_matches:
+        row = _match_winner_side_row(match)
+        if not row:
+            continue
+        key = row.get('entrant_id') or row.get('house_id')
+        if key in seen:
+            continue
+        seen.add(key)
+        winners.append(row)
 
-    if len(winners) != 3:
+    stage3 = formats.stage_by_key(plan, '3') or {}
+    expected = stage3.get('entrants_in', 3)
+    if len(winners) != expected:
         return False
 
     core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').delete()
 
-    teams = winners
-    pairings = [(0, 1), (0, 2), (1, 2)]
+    pairings = formats.ROUND_ROBIN_PAIRINGS[:len(winners)]
     for idx, (a, b) in enumerate(pairings, start=1):
-        house1_id = teams[a]
-        house2_id = teams[b]
-        house1 = _house_by_id(house1_id)
-        house2 = _house_by_id(house2_id)
+        left = winners[a]
+        right = winners[b]
         _create_general_match(
             event_obj_id,
             3,
             idx,
-            house1_id,
-            house2_id,
-            house1['name'] if house1 else 'N/A',
-            house2['name'] if house2 else 'N/A'
+            left.get('house_id'),
+            right.get('house_id'),
+            left.get('label') or 'N/A',
+            right.get('label') or 'N/A',
+            entrant1_id=left.get('entrant_id'),
+            entrant2_id=right.get('entrant_id'),
         )
 
     core.db.session.commit()
     return True
 
 
+def _general_side_key(match, entrant_field, house_field):
+    """Identity of one side of a general match: the draw slot, else the house."""
+    entrant_id = match.get(entrant_field)
+    if entrant_id:
+        return f"e{entrant_id}"
+    return match.get(house_field)
+
+
+def _general_matches(event_obj_id, round_key):
+    return _rows_to_dicts(
+        core.GeneralMatch.query
+        .filter_by(event_id=event_obj_id, round=str(round_key))
+        .order_by(core.GeneralMatch.match_number)
+        .all()
+    )
+
+
+def _match_loser_side_row(match):
+    """Describe the losing side of a finished match."""
+    side = _winner_side(match)
+    if side is None:
+        return None
+    other = 2 if side == 1 else 1
+    return {
+        'house_id': match.get('house1_id' if other == 1 else 'house2_id'),
+        'entrant_id': match.get('entrant1_id' if other == 1 else 'entrant2_id'),
+        'label': match.get('house1_name' if other == 1 else 'house2_name'),
+    }
+
+
+def _propose_semifinals(event_obj_id):
+    """Return (finalists, pairs) for the 14-player semifinals, in match order."""
+    finalists = [
+        row for row in (_match_winner_side_row(match) for match in _general_matches(event_obj_id, '2'))
+        if row
+    ]
+    if len(finalists) != 4:
+        return finalists, None
+    return finalists, [(finalists[0], finalists[1]), (finalists[2], finalists[3])]
+
+
+def _generate_general_semifinals(event_obj_id, manual_pairs=None):
+    """Create the 4-player semifinals from Round 2 (14-player draw)."""
+    finalists, pairs = _propose_semifinals(event_obj_id)
+    if manual_pairs is not None:
+        pairs = manual_pairs
+    if not pairs or len(pairs) != 2:
+        return False
+
+    for round_key in ('sf', 'bronze', 'gold'):
+        core.GeneralMatch.query.filter_by(event_id=event_obj_id, round=round_key).delete()
+
+    for index, (left, right) in enumerate(pairs, start=1):
+        _create_general_match(
+            event_obj_id,
+            'sf',
+            index,
+            left.get('house_id'),
+            right.get('house_id'),
+            left.get('label') or 'N/A',
+            right.get('label') or 'N/A',
+            entrant1_id=left.get('entrant_id'),
+            entrant2_id=right.get('entrant_id'),
+        )
+    core.db.session.commit()
+    return True
+
+
+def _parse_manual_pairs(form, rows_by_key, match_count, need_bye):
+    """Read pair<i>_side1 / pair<i>_side2 (+ bye_winner) and validate the draw.
+
+    Returns ``(pairs, bye_entry)`` or ``None`` when the submission is incomplete,
+    repeats a side, or leaves a qualified side without a match.
+    """
+    used = []
+    pairs = []
+    for index in range(1, match_count + 1):
+        left_key = (form.get(f'pair{index}_side1') or '').strip()
+        right_key = (form.get(f'pair{index}_side2') or '').strip()
+        if not left_key or not right_key or left_key == right_key:
+            return None
+        for key in (left_key, right_key):
+            if key not in rows_by_key or key in used:
+                return None
+            used.append(key)
+        pairs.append((rows_by_key[left_key], rows_by_key[right_key]))
+
+    bye_key = (form.get('bye_winner') or '').strip()
+    bye_entry = None
+    if need_bye:
+        if not bye_key or bye_key not in rows_by_key or bye_key in used:
+            return None
+        bye_entry = rows_by_key[bye_key]
+        used.append(bye_key)
+    elif bye_key:
+        return None
+
+    if len(used) != len(rows_by_key):
+        return None
+    return pairs, bye_entry
+
+
+def _generate_general_medals(event_obj_id):
+    """Create the 3rd-place match (semifinal losers) and the final (winners)."""
+    semifinals = _general_matches(event_obj_id, 'sf')
+    winners, losers = [], []
+    for match in semifinals:
+        winner = _match_winner_side_row(match)
+        loser = _match_loser_side_row(match)
+        if not winner or not loser:
+            return False
+        winners.append(winner)
+        losers.append(loser)
+    if len(winners) != 2:
+        return False
+
+    for round_key in ('bronze', 'gold'):
+        core.GeneralMatch.query.filter_by(event_id=event_obj_id, round=round_key).delete()
+
+    for round_key, left, right in (
+        ('bronze', losers[0], losers[1]),
+        ('gold', winners[0], winners[1]),
+    ):
+        _create_general_match(
+            event_obj_id,
+            round_key,
+            1,
+            left.get('house_id'),
+            right.get('house_id'),
+            left.get('label') or 'N/A',
+            right.get('label') or 'N/A',
+            entrant1_id=left.get('entrant_id'),
+            entrant2_id=right.get('entrant_id'),
+        )
+    core.db.session.commit()
+    return True
+
+
+def _apply_final4_podium(event_obj_id):
+    """Award 1st/2nd/3rd from the final and the 3rd-place match."""
+    gold = next((m for m in _general_matches(event_obj_id, 'gold')), None)
+    bronze = next((m for m in _general_matches(event_obj_id, 'bronze')), None)
+    if not gold or not bronze:
+        return False
+    if gold.get('status') != 'completed' or bronze.get('status') != 'completed':
+        return False
+
+    gold_winner = _match_winner_side_row(gold)
+    gold_loser = _match_loser_side_row(gold)
+    bronze_winner = _match_winner_side_row(bronze)
+    if not (gold_winner and gold_loser and bronze_winner):
+        return False
+
+    ranking = {}
+    for position, row in (('1st', gold_winner), ('2nd', gold_loser), ('3rd', bronze_winner)):
+        key = f"e{row['entrant_id']}" if row.get('entrant_id') else row.get('house_id')
+        if key:
+            ranking[key] = position
+    if len(ranking) < 3:
+        return False
+    return _apply_final_ranking(event_obj_id, ranking)
+
+
+def _apply_general_match_form(row, match, form, form_errors, event):
+    """Apply one match row's submitted result.
+
+    Returns 'saved', 'skipped' or 'error'. Shared by the 4-player final stage so
+    badminton keeps its set-based entry and arm wrestling its winner dropdown.
+    """
+    if match.get('bye'):
+        return 'skipped'
+
+    match_id = str(match['_id'])
+    general_type = event.get('general_type')
+
+    if general_type in ('armwrestling', 'dodgeball', 'tug_of_war'):
+        if general_type == 'dodgeball' and _general_apply_dodgeball_dq(row, match, match_id, form):
+            return 'saved'
+        side = _winner_side_from_form(match, form.get(f'winner_{match_id}'))
+        if side is None:
+            return 'skipped'
+        _apply_general_winner(row, match, side)
+        return 'saved'
+
+    if general_type == 'badminton':
+        result = _process_badminton_match_submission(match_id, form, form_errors)
+        if result is None:
+            return 'skipped'
+        _apply_fields(row, {
+            'status': result['status'],
+            'score1': result['score1'],
+            'score2': result['score2'],
+            'set_scores': result['set_scores'],
+        })
+        if result['winner_id'] in (1, 2):
+            _apply_general_winner(row, match, result['winner_id'])
+        return 'saved'
+
+    score1_raw = (form.get(f'score1_{match_id}') or '').strip()
+    score2_raw = (form.get(f'score2_{match_id}') or '').strip()
+    if score1_raw == '' or score2_raw == '':
+        return 'skipped'
+    try:
+        score1 = int(score1_raw)
+        score2 = int(score2_raw)
+    except ValueError:
+        form_errors[f'match_{match_id}'] = 'Scores must be whole numbers.'
+        return 'error'
+    if score1 == score2:
+        form_errors[f'match_{match_id}'] = 'Scores cannot be tied!'
+        return 'error'
+
+    row.score1 = score1
+    row.score2 = score2
+    _apply_general_winner(row, match, 1 if score1 > score2 else 2)
+    return 'saved'
+
+
 def _compute_general_standings(round3_matches, general_type):
+    """Rank the round-robin finalists.
+
+    Rows are keyed by draw slot (``e<id>``) when the event has entrants, so two
+    players from the same house stay separate; legacy events fall back to the
+    house id, which keeps their behaviour identical.
+    """
     standings = {}
+
+    def side_row(match, side):
+        if side == 1:
+            key = _general_side_key(match, 'entrant1_id', 'house1_id')
+            return key, {
+                'key': key,
+                'house_id': match.get('house1_id'),
+                'entrant_id': match.get('entrant1_id'),
+                'house_name': match.get('house1_name') or 'N/A',
+            }
+        key = _general_side_key(match, 'entrant2_id', 'house2_id')
+        return key, {
+            'key': key,
+            'house_id': match.get('house2_id'),
+            'entrant_id': match.get('entrant2_id'),
+            'house_name': match.get('house2_name') or 'N/A',
+        }
+
     for match in round3_matches:
-        h1 = match.get('house1_id')
-        h2 = match.get('house2_id')
-        for hid in [h1, h2]:
-            if not hid:
+        for side in (1, 2):
+            key, info = side_row(match, side)
+            if not key:
                 continue
-            if hid not in standings:
-                standings[hid] = {
-                    'house_id': hid,
+            if key not in standings:
+                standings[key] = {
+                    **info,
                     'wins': 0,
                     'losses': 0,
                     'points_for': 0,
@@ -2835,6 +3634,8 @@ def _compute_general_standings(round3_matches, general_type):
         if match.get('status') != 'completed':
             continue
 
+        key1, _ = side_row(match, 1)
+        key2, _ = side_row(match, 2)
         score1 = match.get('score1', 0)
         score2 = match.get('score2', 0)
         if general_type == 'badminton':
@@ -2848,31 +3649,33 @@ def _compute_general_standings(round3_matches, general_type):
                     continue
         else:
             points1, points2 = score1, score2
-        if h1:
-            standings[h1]['points_for'] += points1
-            standings[h1]['points_against'] += points2
-        if h2:
-            standings[h2]['points_for'] += points2
-            standings[h2]['points_against'] += points1
+        if key1:
+            standings[key1]['points_for'] += points1
+            standings[key1]['points_against'] += points2
+        if key2:
+            standings[key2]['points_for'] += points2
+            standings[key2]['points_against'] += points1
 
-        if match.get('winner_id') == h1:
-            standings[h1]['wins'] += 1
-            if h2:
-                standings[h2]['losses'] += 1
+        winner_side = _winner_side(match)
+        if winner_side == 1 and key1:
+            standings[key1]['wins'] += 1
+            if key2:
+                standings[key2]['losses'] += 1
             if general_type == 'dodgeball':
-                standings[h1]['survivors'] += match.get('left1', 0) or 0
-        elif match.get('winner_id') == h2:
-            standings[h2]['wins'] += 1
-            if h1:
-                standings[h1]['losses'] += 1
+                standings[key1]['survivors'] += match.get('left1', 0) or 0
+        elif winner_side == 2 and key2:
+            standings[key2]['wins'] += 1
+            if key1:
+                standings[key1]['losses'] += 1
             if general_type == 'dodgeball':
-                standings[h2]['survivors'] += match.get('left2', 0) or 0
+                standings[key2]['survivors'] += match.get('left2', 0) or 0
 
     ranked = list(standings.values())
     for row in ranked:
         row['diff'] = row['points_for'] - row['points_against']
         house = _house_by_id(row['house_id'])
-        row['house_name'] = house['name'] if house else row['house_id']
+        if not row.get('house_name') or row['house_name'] == 'N/A':
+            row['house_name'] = house['name'] if house else row['house_id']
 
     if general_type == 'dodgeball':
         ranked.sort(key=lambda x: (x['wins'], x['survivors'], x['house_name']), reverse=True)
@@ -2884,6 +3687,18 @@ def _compute_general_standings(round3_matches, general_type):
     else:
         ranked.sort(key=lambda x: (x['wins'], x['diff'], x['points_for'], x['house_name']), reverse=True)
     return ranked
+
+
+@core.app.route('/<key>/management/general/<string:event_id>/entrants/')
+@login_required
+def management_general_entrants(key, event_id):
+    """Legacy URL.
+
+    Draw seats, participant names and the draw size all live on the Round 1
+    sheet now, so old bookmarks land there instead of a 404.
+    """
+    flash('Draw seats and participant names are entered on the Round 1 page.', 'info')
+    return redirect(url_for('management_general_round1', key=key, event_id=event_id))
 
 
 @core.app.route('/<key>/management/general/<string:event_id>/round1/', methods=['GET', 'POST'])
@@ -2903,27 +3718,156 @@ def management_general_round1(key, event_id):
         flash('This page is only for General events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
+    # Draw size is chosen here now: the Round 1 sheet is the single place that
+    # defines the bracket, so a separate entrants step is no longer required.
+    requested_size = request.args.get('draw_size')
+    if requested_size and _event_draw_size(event) is not None \
+            and not core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='1').count():
+        normalized = formats.normalize_draw_size(requested_size)
+        _store_event_extra(event_obj_id, {
+            'format': {'draw_size': normalized, 'bye_rule': 'points_diff'},
+        })
+        core.db.session.commit()
+        flash(f'Draw size set to {normalized}.', 'info')
+        return redirect(url_for('management_general_round1', key=key, event_id=event_id))
+
+    event = _event_by_id(event_id)
+
     houses = _all_houses(core.House.name)
+    entrants = _event_entrants(event_obj_id)
+    draw_size = _event_draw_size(event)
+    draw_mode = draw_size is not None
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
+    plan = formats.plan_for(draw_size or formats.DEFAULT_DRAW_SIZE)
+    stage1 = formats.stage_by_key(plan, '1') or {}
     matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
         event_id=event_obj_id, round='1'
     ).order_by(core.GeneralMatch.match_number).all())
 
+    stage2_byes = bool((formats.stage_by_key(plan, '2') or {}).get('byes'))
+    bye_candidates = []
+    if stage2_byes:
+        winner_rows, _ = _stage_winners(event_obj_id, '1')
+        bye_diffs = {
+            _winner_key(row): diff
+            for diff, row in _round1_bye_ranking(matches, event.get('general_type'))
+        }
+        for row in winner_rows:
+            # NB: do not name this ``key`` — that is the management URL key.
+            candidate_key = _winner_key(row)
+            label = row.get('label') or row.get('house_id')
+            diff = bye_diffs.get(candidate_key)
+            bye_candidates.append({
+                'key': candidate_key,
+                'label': f"{label} (+{diff})" if diff is not None else label,
+            })
+    selected_bye = event.get('pending_bye_key') or ''
+
+    draw_rows = []
+    if draw_mode and not matches:
+        by_slot = {entrant['slot_no']: entrant for entrant in entrants}
+        default_house_ids = [house['_id'] for house in _all_houses(core.House.id)]
+        for index in range(1, stage1.get('matches', 6) + 1):
+            left = by_slot.get(2 * index - 1) or {}
+            right = by_slot.get(2 * index) or {}
+            left_default = 2 * index - 2
+            right_default = 2 * index - 1
+            draw_rows.append({
+                'index': index,
+                'house1': left.get('house_id') or (
+                    default_house_ids[left_default] if left_default < len(default_house_ids) else ''
+                ),
+                'name1': left.get('player_name') or '',
+                'house2': right.get('house_id') or (
+                    default_house_ids[right_default] if right_default < len(default_house_ids) else ''
+                ),
+                'name2': right.get('player_name') or '',
+            })
+
+    if request.method == 'POST' and request.form.get('action') == 'clear_stage':
+        _clear_general_stage(event_obj_id, '1')
+        flash('Round 1 results cleared. The draw sheet is back — edit the houses or names and save again.', 'info')
+        return redirect(url_for('management_general_round1', key=key, event_id=event_id))
+
     if request.method == 'POST':
         if not matches:
-            for i in range(1, 7):
-                house1_id = request.form.get(f'match{i}_house1') or None
-                house2_id = request.form.get(f'match{i}_house2') or None
-                house1 = _house_by_id(house1_id) if house1_id else None
-                house2 = _house_by_id(house2_id) if house2_id else None
-                _create_general_match(
-                    event_obj_id,
-                    1,
-                    i,
-                    house1_id,
-                    house2_id,
-                    house1['name'] if house1 else 'N/A',
-                    house2['name'] if house2 else 'N/A'
-                )
+            if draw_mode:
+                match_count = stage1.get('matches', 6)
+                if request.form.get('match1_house1') is not None:
+                    # Round 1 doubles as the draw sheet: pick the house and type
+                    # the participant name for both sides of every match.
+                    slots = []
+                    for i in range(1, match_count + 1):
+                        house1_id = (request.form.get(f'match{i}_house1') or '').strip()
+                        house2_id = (request.form.get(f'match{i}_house2') or '').strip()
+                        if not house1_id or not house2_id \
+                                or not _house_by_id(house1_id) or not _house_by_id(house2_id):
+                            flash('Choose a house for both sides of every match.', 'error')
+                            return redirect(request.url)
+                        slots.append((2 * i - 1, house1_id,
+                                      (request.form.get(f'match{i}_name1') or '').strip() or None))
+                        slots.append((2 * i, house2_id,
+                                      (request.form.get(f'match{i}_name2') or '').strip() or None))
+
+                    core.EventEntrant.query.filter_by(event_id=event_obj_id).delete()
+                    for slot_no, house_id, player_name in slots:
+                        core.db.session.add(core.EventEntrant(
+                            event_id=event_obj_id,
+                            slot_no=slot_no,
+                            house_id=house_id,
+                            player_name=player_name,
+                            status='active',
+                        ))
+                    core.db.session.commit()
+
+                    entrants = _event_entrants(event_obj_id)
+                    entrant_labels = _entrant_labels(entrants)
+                    by_slot = {entrant['slot_no']: entrant for entrant in entrants}
+                    for i in range(1, match_count + 1):
+                        left = by_slot.get(2 * i - 1)
+                        right = by_slot.get(2 * i)
+                        _create_general_match(
+                            event_obj_id,
+                            1,
+                            i,
+                            left['house_id'] if left else None,
+                            right['house_id'] if right else None,
+                            entrant_labels.get(left['_id'], 'N/A') if left else 'N/A',
+                            entrant_labels.get(right['_id'], 'N/A') if right else 'N/A',
+                            entrant1_id=left['_id'] if left else None,
+                            entrant2_id=right['_id'] if right else None,
+                        )
+                else:
+                    # Older form: pick existing draw slots by id.
+                    for i in range(1, match_count + 1):
+                        side1 = _entrant_by_id(request.form.get(f'match{i}_entrant1'))
+                        side2 = _entrant_by_id(request.form.get(f'match{i}_entrant2'))
+                        _create_general_match(
+                            event_obj_id,
+                            1,
+                            i,
+                            side1['house_id'] if side1 else None,
+                            side2['house_id'] if side2 else None,
+                            entrant_labels.get(side1['_id'], 'N/A') if side1 else 'N/A',
+                            entrant_labels.get(side2['_id'], 'N/A') if side2 else 'N/A',
+                            entrant1_id=side1['_id'] if side1 else None,
+                            entrant2_id=side2['_id'] if side2 else None,
+                        )
+            else:
+                for i in range(1, 7):
+                    house1_id = request.form.get(f'match{i}_house1') or None
+                    house2_id = request.form.get(f'match{i}_house2') or None
+                    house1 = _house_by_id(house1_id) if house1_id else None
+                    house2 = _house_by_id(house2_id) if house2_id else None
+                    _create_general_match(
+                        event_obj_id,
+                        1,
+                        i,
+                        house1_id,
+                        house2_id,
+                        house1['name'] if house1 else 'N/A',
+                        house2['name'] if house2 else 'N/A'
+                    )
             core.db.session.commit()
             flash('Round 1 matchups created!', 'success')
             return redirect(url_for('management_general_round1', key=key, event_id=event_id))
@@ -2939,11 +3883,10 @@ def management_general_round1(key, event_id):
                 if event.get('general_type') == 'dodgeball' and _general_apply_dodgeball_dq(
                         row, match, match_id, request.form):
                     continue
-                winner_id = request.form.get(f'winner_{match_id}')
-                if not winner_id:
+                side = _winner_side_from_form(match, request.form.get(f'winner_{match_id}'))
+                if side is None:
                     continue
-                row.winner_id = winner_id
-                row.status = 'completed'
+                _apply_general_winner(row, match, side)
             else:
                 if event.get('general_type') == 'badminton':
                     score1_raw = request.form.get(f'score1_{match_id}', '')
@@ -2956,11 +3899,9 @@ def management_general_round1(key, event_id):
                         flash('Scores cannot be tied!', 'error')
                         return redirect(request.url)
 
-                    winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
                     row.score1 = score1
                     row.score2 = score2
-                    row.winner_id = winner_id
-                    row.status = 'completed'
+                    _apply_general_winner(row, match, 1 if score1 > score2 else 2)
                     continue
 
                 score1_raw = request.form.get(f'score1_{match_id}', '')
@@ -2973,11 +3914,13 @@ def management_general_round1(key, event_id):
                     flash('Scores cannot be tied!', 'error')
                     return redirect(request.url)
 
-                winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
                 row.score1 = score1
                 row.score2 = score2
-                row.winner_id = winner_id
-                row.status = 'completed'
+                _apply_general_winner(row, match, 1 if score1 > score2 else 2)
+        if stage2_byes:
+            _store_event_extra(event_obj_id, {
+                'pending_bye_key': (request.form.get('round2_bye') or '').strip() or None,
+            })
         core.db.session.commit()
         _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
         core.db.session.commit()
@@ -2989,7 +3932,18 @@ def management_general_round1(key, event_id):
             if not has_r2 or request.form.get('rebuild_later'):
                 if has_r2:
                     _reverse_podium_points(event_obj_id)
-                _generate_general_round2(event_obj_id)
+                bye_choice = (request.form.get('round2_bye') or '').strip() \
+                    or (event.get('pending_bye_key') or '')
+                if bye_choice:
+                    _, winners_now = _stage_winners(event_obj_id, '1')
+                    if bye_choice not in winners_now:
+                        flash('The selected Round 2 bye is not a qualifier; the automatic bye was used instead.', 'error')
+                        bye_choice = ''
+                    else:
+                        flash(f"Round 2 generated with {winners_now[bye_choice].get('label')} receiving the bye.", 'info')
+                _generate_general_round2(event_obj_id, bye_key=bye_choice or None)
+                _clear_event_extra_keys(event_obj_id, ('pending_bye_key',))
+                core.db.session.commit()
                 flash('Round 1 completed! Round 2 generated.', 'success')
                 return redirect(url_for('management_general_round2', key=key, event_id=event_id))
             flash('Round 1 scores updated. Round 2/3 kept; tick "rebuild later rounds" to regenerate.', 'info')
@@ -3003,6 +3957,15 @@ def management_general_round1(key, event_id):
                          event=event,
                          houses=houses,
                          matches=matches,
+                         entrants=entrants,
+                         entrant_labels=entrant_labels,
+                         draw_mode=draw_mode,
+                         plan=plan,
+                         draw_rows=draw_rows,
+                         stage2_byes=stage2_byes,
+                         bye_candidates=bye_candidates,
+                         selected_bye=selected_bye,
+                         first_stage_matches=stage1.get('matches', 6),
                          has_later_rounds=core.GeneralMatch.query.filter_by(
                              event_id=event_obj_id, round='2').count() > 0)
 
@@ -3024,9 +3987,114 @@ def management_general_round2(key, event_id):
         flash('This page is only for General events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
+    plan = _draw_plan(event)
+    stage2 = formats.stage_by_key(plan, '2') or {}
+    next_stage = formats.next_stage(plan, '2')
+    entrants = _event_entrants(event_obj_id)
+    draw_mode = _event_draw_size(event) is not None
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
+    round1_matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
+        event_id=event_obj_id, round='1'
+    ).order_by(core.GeneralMatch.match_number).all())
+    bye_leaders = _round1_bye_leaders(round1_matches, event.get('general_type')) \
+        if stage2.get('byes') else []
+    bye_ties = bye_leaders if len(bye_leaders) > 1 else []
+    bye_candidate = bye_leaders[0] if len(bye_leaders) == 1 else None
+    bye_diffs = {}
+    if stage2.get('byes'):
+        bye_diffs = {
+            _winner_key(row): diff
+            for diff, row in _round1_bye_ranking(round1_matches, event.get('general_type'))
+        }
+    bye_options = []
+    if stage2.get('byes'):
+        for match in round1_matches:
+            row = _match_winner_side_row(match)
+            if row and row.get('entrant_id'):
+                bye_options.append({
+                    'entrant_id': row['entrant_id'],
+                    'label': row.get('label') or row.get('house_id'),
+                })
+    bye_label = None
+
     matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
         event_id=event_obj_id, round='2'
     ).order_by(core.GeneralMatch.match_number).all())
+
+    round1_winners, winners_by_key = _stage_winners(event_obj_id, '1')
+    round1_complete = bool(round1_matches) and all(
+        m.get('status') == 'completed' for m in round1_matches
+    )
+    _, proposed_pairs, proposed_bye = _propose_round2(event_obj_id) \
+        if round1_complete else ([], [], None)
+
+    def _key_of(row):
+        return _winner_key(row) if row else None
+
+    if matches:
+        pair_rows = [
+            {'left': _side_key(m, 1), 'right': _side_key(m, 2)}
+            for m in matches if not m.get('bye')
+        ]
+        current_bye = next(
+            (_side_key(m, 1) for m in matches if m.get('bye')), None
+        )
+        bye_match = next((m for m in matches if m.get('bye')), None)
+        current_bye_label = bye_match.get('house1_name') if bye_match else None
+    else:
+        pair_rows = [
+            {'left': _key_of(left), 'right': _key_of(right)}
+            for left, right in proposed_pairs
+        ]
+        current_bye = _key_of(proposed_bye)
+        current_bye_label = proposed_bye.get('label') if proposed_bye else None
+    pair_rows = [
+        {'index': index, 'left': row.get('left'), 'right': row.get('right')}
+        for index, row in enumerate(pair_rows, start=1)
+    ]
+    winner_options = []
+    for row in round1_winners:
+        # NB: do not name this ``key`` — that is the management URL key.
+        option_key = _winner_key(row)
+        label = row.get('label') or row.get('house_id')
+        diff = bye_diffs.get(option_key)
+        winner_options.append({
+            'key': option_key,
+            'label': f"{label} (+{diff})" if diff is not None else label,
+        })
+
+    if request.method == 'POST' and request.form.get('action') == 'clear_stage':
+        _clear_general_stage(event_obj_id, '2')
+        flash('Round 2 and all later results cleared. Round 1 results are kept.', 'info')
+        return redirect(url_for('management_general_round2', key=key, event_id=event_id))
+
+    if request.method == 'POST' and request.form.get('action') == 'pair_round2':
+        if not round1_complete or not round1_winners:
+            flash('Finish every Round 1 match before setting the Round 2 pairings.', 'error')
+            return redirect(request.url)
+        submitted = _parse_manual_pairs(
+            request.form, winners_by_key,
+            stage2.get('matches', 3), bool(stage2.get('byes')),
+        )
+        if submitted is None:
+            flash('Incomplete pairings: every qualifier must appear exactly once '
+                  'and the bye must be one of them.', 'error')
+            return redirect(request.url)
+        pairs, bye_entry = submitted
+        _reverse_podium_points(event_obj_id)
+        _generate_general_round2(event_obj_id, manual_pairs=pairs, manual_bye=bye_entry)
+        flash('Round 2 pairings saved.', 'success')
+        return redirect(url_for('management_general_round2', key=key, event_id=event_id))
+
+    if request.method == 'POST' and request.form.get('action') == 'rebuild_bye':
+        chosen = request.form.get('bye_entrant_id')
+        if not chosen:
+            flash('Choose the entrant who receives the bye.', 'error')
+            return redirect(request.url)
+        _reverse_podium_points(event_obj_id)
+        _generate_general_round2(event_obj_id, bye_entrant_id=chosen)
+        flash('Round 2 rebuilt with the selected bye.', 'success')
+        return redirect(url_for('management_general_round2', key=key, event_id=event_id))
 
     if request.method == 'POST':
         form_errors = {}
@@ -3036,33 +4104,30 @@ def management_general_round2(key, event_id):
             row = core.db.session.get(core.GeneralMatch, int(match_id))
             if row is None:
                 continue
+            if match.get('bye'):
+                continue
             if winner_only:
                 if event.get('general_type') == 'dodgeball' and _general_apply_dodgeball_dq(
                         row, match, match_id, request.form):
                     continue
-                winner_id = request.form.get(f'winner_{match_id}')
-                if not winner_id:
+                side = _winner_side_from_form(match, request.form.get(f'winner_{match_id}'))
+                if side is None:
                     continue
-                row.winner_id = winner_id
-                row.status = 'completed'
+                _apply_general_winner(row, match, side)
                 continue
 
             if event.get('general_type') == 'badminton':
                 badminton_result = _process_badminton_match_submission(match_id, request.form, form_errors)
                 if badminton_result is None:
                     continue
-                winner_id = None
-                if badminton_result['winner_id'] == 1:
-                    winner_id = match['house1_id']
-                elif badminton_result['winner_id'] == 2:
-                    winner_id = match['house2_id']
                 _apply_fields(row, {
-                    'winner_id': winner_id,
                     'status': badminton_result['status'],
                     'score1': badminton_result['score1'],
                     'score2': badminton_result['score2'],
                     'set_scores': badminton_result['set_scores']
                 })
+                if badminton_result['winner_id'] in (1, 2):
+                    _apply_general_winner(row, match, badminton_result['winner_id'])
                 continue
 
             score1_raw = request.form.get(f'score1_{match_id}', '')
@@ -3075,38 +4140,64 @@ def management_general_round2(key, event_id):
                 flash('Scores cannot be tied!', 'error')
                 return redirect(request.url)
 
-            winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
             row.score1 = score1
             row.score2 = score2
-            row.winner_id = winner_id
-            row.status = 'completed'
+            _apply_general_winner(row, match, 1 if score1 > score2 else 2)
         core.db.session.commit()
         _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
         core.db.session.commit()
 
         matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='2').all())
         if form_errors:
-            flash('Some badminton matches have errors. Please fix the highlighted fields.', 'error')
+            flash(f'Not saved: {_error_summary(form_errors)}', 'error')
             return render_template('management_general_round2.html',
                                  key=key,
                                  event=event,
                                  matches=matches,
+                                 plan=plan,
+                                 stage2=stage2,
+                                 draw_mode=draw_mode,
+                                 entrants=entrants,
+                                 entrant_labels=entrant_labels,
+                                 bye_candidate=bye_candidate,
+                                 bye_options=bye_options,
+                                 bye_label=event.get('bye_label'),
+                                 has_semifinals=bool(formats.stage_by_key(plan, 'sf')),
+                                 pair_rows=pair_rows,
+                                 winner_options=winner_options,
+                                 current_bye=current_bye,
+                                 current_bye_label=current_bye_label,
+                                 bye_ties=bye_ties,
+                                 can_pair=bool(round1_complete and round1_winners),
                                  form_data=request.form,
                                  form_errors=form_errors,
-                                 has_later_rounds=core.GeneralMatch.query.filter_by(
-                                     event_id=event_obj_id, round='3').count() > 0)
+                                 has_later_rounds=(
+                                     core.GeneralMatch.query.filter_by(
+                                         event_id=event_obj_id, round='3').count() > 0
+                                     or core.GeneralMatch.query.filter_by(
+                                         event_id=event_obj_id, round='sf').count() > 0
+                                 ))
         all_completed = all(m.get('status') == 'completed' for m in matches)
         if all_completed:
-            has_r3 = core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').count() > 0
-            if not has_r3 or request.form.get('rebuild_later'):
-                if has_r3:
+            has_later = (
+                core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').count() > 0
+                or core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='sf').count() > 0
+            )
+            if not has_later or request.form.get('rebuild_later'):
+                if has_later:
                     _reverse_podium_points(event_obj_id)
-                if not _generate_general_round3(event_obj_id):
-                    flash('Round 2 completed, but unable to generate Round 3 (need exactly 3 winners).', 'error')
-                    return redirect(url_for('management_general_round2', key=key, event_id=event_id))
-                flash('Round 2 completed! Round 3 generated.', 'success')
-                return redirect(url_for('management_general_round3', key=key, event_id=event_id))
-            flash('Round 2 scores updated. Round 3 kept; tick "rebuild later rounds" to regenerate.', 'info')
+                if next_stage and next_stage['kind'] == 'round_robin':
+                    if not _generate_general_round3(event_obj_id):
+                        flash('Round 2 completed, but unable to generate Round 3 (need exactly 3 finalists).', 'error')
+                        return redirect(url_for('management_general_round2', key=key, event_id=event_id))
+                    flash('Round 2 completed! Round 3 generated.', 'success')
+                    return redirect(url_for('management_general_round3', key=key, event_id=event_id))
+                if _generate_general_semifinals(event_obj_id):
+                    flash('Round 2 completed! Semifinals generated.', 'success')
+                    return redirect(url_for('management_general_final4', key=key, event_id=event_id))
+                flash('Round 2 completed, but the semifinals need exactly 4 winners.', 'error')
+                return redirect(url_for('management_general_round2', key=key, event_id=event_id))
+            flash('Round 2 scores updated. Later rounds kept; tick "rebuild later rounds" to regenerate.', 'info')
             return redirect(url_for('management_general_round2', key=key, event_id=event_id))
 
         flash('Round 2 scores updated!', 'success')
@@ -3116,10 +4207,29 @@ def management_general_round2(key, event_id):
                          key=key,
                          event=event,
                          matches=matches,
+                         plan=plan,
+                         stage2=stage2,
+                         draw_mode=draw_mode,
+                         entrants=entrants,
+                         entrant_labels=entrant_labels,
+                         bye_candidate=bye_candidate,
+                         bye_options=bye_options,
+                         bye_label=event.get('bye_label'),
+                         has_semifinals=bool(formats.stage_by_key(plan, 'sf')),
+                         pair_rows=pair_rows,
+                         winner_options=winner_options,
+                         current_bye=current_bye,
+                         current_bye_label=current_bye_label,
+                         bye_ties=bye_ties,
+                         can_pair=bool(round1_complete and round1_winners),
                          form_data={},
                          form_errors={},
-                         has_later_rounds=core.GeneralMatch.query.filter_by(
-                             event_id=event_obj_id, round='3').count() > 0)
+                         has_later_rounds=(
+                             core.GeneralMatch.query.filter_by(
+                                 event_id=event_obj_id, round='3').count() > 0
+                             or core.GeneralMatch.query.filter_by(
+                                 event_id=event_obj_id, round='sf').count() > 0
+                         ))
 
 
 @core.app.route('/<key>/management/general/<string:event_id>/round3/', methods=['GET', 'POST'])
@@ -3139,17 +4249,29 @@ def management_general_round3(key, event_id):
         flash('This page is only for General events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
+    if formats.stage_by_key(_draw_plan(event), 'sf'):
+        # 14-player draws finish with semifinals, not a round robin.
+        return redirect(url_for('management_general_final4', key=key, event_id=event_id))
+
     matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
         event_id=event_obj_id, round='3'
     ).order_by(core.GeneralMatch.match_number).all())
+    entrants = _event_entrants(event_obj_id)
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
+    draw_mode = _event_draw_size(event) is not None
+
+    if request.method == 'POST' and request.form.get('action') == 'clear_stage':
+        _clear_general_stage(event_obj_id, '3')
+        flash('Round 3 results cleared. Round 1 and Round 2 are kept.', 'info')
+        return redirect(url_for('management_general_round3', key=key, event_id=event_id))
 
     if request.method == 'POST':
         if request.form.get('save_final_ranking'):
             standings_for_form = _compute_general_standings(
                 matches, event.get('general_type')
             )
-            valid_ids = [row['house_id'] for row in standings_for_form]
-            ranking_map = _parse_final_ranking_form(request.form, valid_ids)
+            valid_keys = [row['key'] for row in standings_for_form]
+            ranking_map = _parse_final_ranking_form(request.form, valid_keys)
             if ranking_map is None:
                 flash('Choose 1st, 2nd or 3rd for every finalist. Equal ranks are allowed.', 'error')
                 return redirect(request.url)
@@ -3181,40 +4303,33 @@ def management_general_round3(key, event_id):
                     if (left1 == 0 and left2 == 0) or (left1 > 0 and left2 > 0):
                         flash('Dodgeball finals require one side to be 0 (the losing side).', 'error')
                         return redirect(request.url)
-                    winner_id = match['house1_id'] if left1 > left2 else match['house2_id']
-                    row.winner_id = winner_id
-                    row.status = 'completed'
                     row.left1 = left1
                     row.left2 = left2
+                    _apply_general_winner(row, match, 1 if left1 > left2 else 2)
                 else:
-                    winner_id = request.form.get(f'winner_{match_id}')
-                    if not winner_id:
+                    side = _winner_side_from_form(match, request.form.get(f'winner_{match_id}'))
+                    if side is None:
                         continue
-                    row.winner_id = winner_id
-                    row.status = 'completed'
+                    _apply_general_winner(row, match, side)
             else:
                 if event.get('general_type') == 'badminton':
                     badminton_result = _process_badminton_match_submission(match_id, request.form, form_errors)
                     if badminton_result is None:
                         continue
-                    winner_id = None
-                    if badminton_result['winner_id'] == 1:
-                        winner_id = match['house1_id']
-                    elif badminton_result['winner_id'] == 2:
-                        winner_id = match['house2_id']
                     _apply_fields(row, {
-                        'winner_id': winner_id,
                         'status': badminton_result['status'],
                         'score1': badminton_result['score1'],
                         'score2': badminton_result['score2'],
                         'set_scores': badminton_result['set_scores']
                     })
+                    if badminton_result['winner_id'] in (1, 2):
+                        _apply_general_winner(row, match, badminton_result['winner_id'])
                     continue
 
                 if event.get('general_type') == 'tennis':
                     set_scores = []
                     has_error = False
-                    winner_id = None
+                    winner_side = None
                     wins1 = 0
                     wins2 = 0
                     finished_at = None
@@ -3253,9 +4368,9 @@ def management_general_round3(key, event_id):
 
                         if wins1 == 4 or wins2 == 4:
                             finished_at = i
-                            winner_id = match['house1_id'] if wins1 > wins2 else match['house2_id']
+                            winner_side = 1 if wins1 > wins2 else 2
 
-                    if (wins1 > 4 or wins2 > 4) or (winner_id and wins1 == wins2):
+                    if wins1 > 4 or wins2 > 4:
                         form_errors[f'match_{match_id}'] = 'Tennis finals must be won by the first side to 4 sets.'
                         has_error = True
 
@@ -3267,10 +4382,9 @@ def management_general_round3(key, event_id):
                         row.score2 = wins2
                         row.set_scores = set_scores
 
-                    if winner_id is None:
+                    if finished_at is None:
                         continue
-                    row.winner_id = winner_id
-                    row.status = 'completed'
+                    _apply_general_winner(row, match, winner_side)
                     continue
 
                 score1_raw = request.form.get(f'score1_{match_id}', '')
@@ -3283,11 +4397,9 @@ def management_general_round3(key, event_id):
                     flash('Scores cannot be tied!', 'error')
                     return redirect(request.url)
 
-                winner_id = match['house1_id'] if score1 > score2 else match['house2_id']
                 row.score1 = score1
                 row.score2 = score2
-                row.winner_id = winner_id
-                row.status = 'completed'
+                _apply_general_winner(row, match, 1 if score1 > score2 else 2)
         core.db.session.commit()
         _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
         core.db.session.commit()
@@ -3295,10 +4407,7 @@ def management_general_round3(key, event_id):
         if form_errors:
             matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='3').all())
             standings = _compute_general_standings(matches, event.get('general_type'))
-            if event.get('general_type') == 'badminton':
-                flash('Some badminton matches have errors. Please fix the highlighted fields.', 'error')
-            else:
-                flash('Some tennis games have errors. Please fix the highlighted fields.', 'error')
+            flash(f'Not saved: {_error_summary(form_errors)}', 'error')
             return render_template('management_general_round3.html',
                                  key=key,
                                  event=event,
@@ -3318,9 +4427,9 @@ def management_general_round3(key, event_id):
                 flash('Round 3 complete. Some Houses are tied; please choose the final ranking manually.', 'info')
             else:
                 auto_map = {
-                    standings[0]['house_id']: '1st',
-                    standings[1]['house_id']: '2nd',
-                    standings[2]['house_id']: '3rd',
+                    standings[0]['key']: '1st',
+                    standings[1]['key']: '2nd',
+                    standings[2]['key']: '3rd',
                 }
                 _apply_final_ranking(event_obj_id, auto_map)
                 flash('Round 3 completed! Final ranking and House points updated.', 'success')
@@ -3336,14 +4445,14 @@ def management_general_round3(key, event_id):
         and len(standings) >= 3
         and _general_has_ranking_tie(standings, event.get('general_type'))
     )
-    saved_ranking = _final_ranking_map_from_event(event)
+    saved_ranking = _placement_keys_map(event)
 
     # Unique standings are applied automatically; ties wait for a manual choice.
     if all_completed and len(standings) >= 3 and not has_tie:
         auto_map = {
-            standings[0]['house_id']: '1st',
-            standings[1]['house_id']: '2nd',
-            standings[2]['house_id']: '3rd',
+            standings[0]['key']: '1st',
+            standings[1]['key']: '2nd',
+            standings[2]['key']: '3rd',
         }
         if saved_ranking != auto_map:
             _apply_final_ranking(event_obj_id, auto_map)
@@ -3355,6 +4464,8 @@ def management_general_round3(key, event_id):
                          event=event,
                          matches=matches,
                          standings=standings,
+                         draw_mode=draw_mode,
+                         entrant_labels=entrant_labels,
                          manual_has_tie=has_tie,
                          manual_finalists=standings,
                          manual_saved_ranking=saved_ranking)
@@ -3747,6 +4858,181 @@ def _reverse_chess_ranking(event_obj_id):
     event_model.status = 0
 
 
+def _final4_needs_rebuild(event_obj_id):
+    """True when the medal matches no longer match the current semifinal results."""
+    semifinals = _general_matches(event_obj_id, 'sf')
+    gold = next((m for m in _general_matches(event_obj_id, 'gold')), None)
+    bronze = next((m for m in _general_matches(event_obj_id, 'bronze')), None)
+    if not semifinals or not gold or not bronze:
+        return False
+
+    winners = [_match_winner_side_row(match) for match in semifinals]
+    losers = [_match_loser_side_row(match) for match in semifinals]
+    if not all(winners) or not all(losers):
+        return False
+
+    def side_keys(match):
+        return {
+            match.get('entrant1_id') or match.get('house1_id'),
+            match.get('entrant2_id') or match.get('house2_id'),
+        }
+
+    expected_gold = {row.get('entrant_id') or row.get('house_id') for row in winners}
+    expected_bronze = {row.get('entrant_id') or row.get('house_id') for row in losers}
+    return side_keys(gold) != expected_gold or side_keys(bronze) != expected_bronze
+
+
+@core.app.route('/<key>/management/general/<string:event_id>/final4/', methods=['GET', 'POST'])
+@login_required
+def management_general_final4(key, event_id):
+    """Semifinals, 3rd-place match and final for the 14-player draw."""
+    event_obj_id = _parse_event_id(event_id)
+    if event_obj_id is None:
+        flash('Invalid event ID', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    event = _event_by_id(event_id)
+    if not event:
+        flash('Event not found', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    if event.get('event_type') != 'general':
+        flash('This page is only for General events', 'error')
+        return redirect(url_for('management_events_list', key=key))
+
+    plan = _draw_plan(event)
+    semifinal_stage = formats.stage_by_key(plan, 'sf')
+    if not semifinal_stage:
+        flash('This event uses a round-robin final, not semifinals.', 'error')
+        return redirect(url_for('management_general_round3', key=key, event_id=event_id))
+
+    entrants = _event_entrants(event_obj_id)
+    draw_mode = _event_draw_size(event) is not None
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
+    form_errors = {}
+
+    # Self-heal: Round 2 may be complete while the semifinals were never created
+    # (for example after editing a Round 2 score). Skipped right after an
+    # explicit clear, so the stage really stays empty until it is rebuilt.
+    if request.method == 'GET' and request.args.get('cleared') != '1':
+        semifinals = _general_matches(event_obj_id, 'sf')
+        if not semifinals:
+            round2 = _general_matches(event_obj_id, '2')
+            if round2 and all(m.get('status') == 'completed' for m in round2):
+                _generate_general_semifinals(event_obj_id)
+
+    finalists, proposed_sf_pairs = _propose_semifinals(event_obj_id)
+    finalists_by_key = {_winner_key(row): row for row in finalists}
+    finalist_options = [
+        {'key': _winner_key(row), 'label': row.get('label') or row.get('house_id')}
+        for row in finalists
+    ]
+    existing_semifinals = _general_matches(event_obj_id, 'sf')
+    if existing_semifinals:
+        sf_rows = [
+            {
+                'index': index,
+                'left': _side_key(match, 1),
+                'right': _side_key(match, 2),
+            }
+            for index, match in enumerate(existing_semifinals, start=1)
+        ]
+    else:
+        sf_rows = [
+            {'index': index, 'left': _winner_key(left), 'right': _winner_key(right)}
+            for index, (left, right) in enumerate(proposed_sf_pairs or [], start=1)
+        ]
+
+    if request.method == 'POST':
+        if request.form.get('action') == 'clear_stage':
+            _clear_general_stage(event_obj_id, 'sf')
+            flash('Semifinals, medal matches and podium cleared. Round 1 and Round 2 are kept.', 'info')
+            return redirect(url_for('management_general_final4', key=key, event_id=event_id,
+                                    cleared=1))
+
+        if request.form.get('action') == 'pair_semifinals':
+            if len(finalists) != 4:
+                flash('Round 2 must have exactly 4 winners before setting the semifinal pairings.', 'error')
+                return redirect(request.url)
+            submitted = _parse_manual_pairs(request.form, finalists_by_key, 2, False)
+            if submitted is None:
+                flash('Incomplete pairings: all four semifinalists must appear exactly once.', 'error')
+                return redirect(request.url)
+            pairs, _ = submitted
+            _reverse_podium_points(event_obj_id)
+            if _generate_general_semifinals(event_obj_id, manual_pairs=pairs):
+                flash('Semifinal pairings saved.', 'success')
+            else:
+                flash('Unable to save the semifinal pairings.', 'error')
+            return redirect(url_for('management_general_final4', key=key, event_id=event_id))
+
+        if request.form.get('action') == 'rebuild_final4':
+            _reverse_podium_points(event_obj_id)
+            if _generate_general_semifinals(event_obj_id):
+                flash('Semifinals rebuilt from Round 2. Re-enter the medal matches.', 'success')
+            else:
+                flash('Unable to rebuild: Round 2 must have exactly 4 winners.', 'error')
+            return redirect(url_for('management_general_final4', key=key, event_id=event_id))
+
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+        core.db.session.commit()
+
+        for round_key in ('sf', 'bronze', 'gold'):
+            for match in _general_matches(event_obj_id, round_key):
+                row = core.db.session.get(core.GeneralMatch, int(match['_id']))
+                if row is None:
+                    continue
+                _apply_general_match_form(row, match, request.form, form_errors, event)
+        core.db.session.commit()
+
+        semifinals = _general_matches(event_obj_id, 'sf')
+        if form_errors:
+            flash(f'Not saved: {_error_summary(form_errors)}', 'error')
+        elif semifinals and all(m.get('status') == 'completed' for m in semifinals) \
+                and not _general_matches(event_obj_id, 'gold'):
+            if _generate_general_medals(event_obj_id):
+                flash('Semifinals complete! 3rd-place match and final generated.', 'success')
+        if not form_errors:
+            if _apply_final4_podium(event_obj_id):
+                flash('Final ranking saved and House points awarded.', 'success')
+            else:
+                flash('Results saved. The podium is awarded once the final and the 3rd-place match are complete.', 'info')
+        return redirect(url_for('management_general_final4', key=key, event_id=event_id))
+
+    semifinals = _general_matches(event_obj_id, 'sf')
+    bronze = next((m for m in _general_matches(event_obj_id, 'bronze')), None)
+    gold = next((m for m in _general_matches(event_obj_id, 'gold')), None)
+    round2 = _general_matches(event_obj_id, '2')
+    round2_complete = bool(round2) and all(m.get('status') == 'completed' for m in round2)
+
+    placements = event_placements(event)
+    podium = [
+        {
+            'position': row['position'],
+            'house_name': row.get('label') or (_house_by_id(row.get('house_id')) or {}).get('name') or row.get('house_id'),
+        }
+        for row in placements
+    ]
+
+    return render_template('management_general_final4.html',
+                           key=key,
+                           event=event,
+                           plan=plan,
+                           draw_mode=draw_mode,
+                           entrant_labels=entrant_labels,
+                           round2_matches=round2,
+                           round2_complete=round2_complete,
+                           semifinals=semifinals,
+                           bronze=bronze,
+                           gold=gold,
+                           sf_rows=sf_rows,
+                           finalist_options=finalist_options,
+                           can_pair_semis=len(finalists) == 4,
+                           needs_rebuild=_final4_needs_rebuild(event_obj_id),
+                           podium=podium,
+                           form_errors=form_errors)
+
+
 @core.app.route('/<key>/management/chess/<string:event_id>/round1/', methods=['GET', 'POST'])
 @login_required
 def management_chess_round1(key, event_id):
@@ -3826,7 +5112,7 @@ def management_chess_round1(key, event_id):
             .order_by(core.ChessMatch.match_number).all()
         )
         if form_errors:
-            flash('Fix the highlighted boards. Each board must be 1-0, 0-1 or a 0.5-0.5 draw.', 'error')
+            flash('Not saved: each board must be 1-0, 0-1 or a 0.5-0.5 draw.', 'error')
         elif matches and all(match.get('status') == 'completed' for match in matches):
             has_r2 = core.ChessMatch.query.filter_by(event_id=event_obj_id, round='2').count() > 0
             if not has_r2 or request.form.get('rebuild_later'):
@@ -3929,7 +5215,7 @@ def management_chess_round2(key, event_id):
             .order_by(core.ChessMatch.match_number).all()
         )
         if form_errors:
-            flash('Fix the highlighted boards. Each board must be 1-0, 0-1 or a 0.5-0.5 draw.', 'error')
+            flash('Not saved: each board must be 1-0, 0-1 or a 0.5-0.5 draw.', 'error')
         elif matches and all(match.get('status') == 'completed' for match in matches):
             has_r3 = core.ChessMatch.query.filter_by(event_id=event_obj_id, round='3').count() > 0
             if not has_r3 or request.form.get('rebuild_later'):
@@ -4039,7 +5325,7 @@ def management_chess_round3(key, event_id):
         core.db.session.commit()
 
         if form_errors:
-            flash('Fix the highlighted boards. Each board must be 1-0, 0-1 or a 0.5-0.5 draw.', 'error')
+            flash('Not saved: each board must be 1-0, 0-1 or a 0.5-0.5 draw.', 'error')
             return redirect(url_for('management_chess_round3', key=key, event_id=event_id))
 
         matches = _rows_to_dicts(

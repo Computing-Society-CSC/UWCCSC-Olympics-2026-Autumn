@@ -44,6 +44,65 @@ def calculate_points(category, position, house_id, event_name=None, gender=None)
     return base_points * multiplier
 
 
+def event_placements(event):
+    """Return the stored 1st/2nd/3rd rows for an event, entrant-level.
+
+    Draw events (10/14-player brackets) can give one house two podium places, so
+    placements are stored as rows in ``event_placements``. Legacy events have no
+    rows here; callers keep using ``extra['final_ranking']`` / the manual podium
+    columns for those.
+    """
+    if not event:
+        return []
+    event_id = event.get('_id') if isinstance(event, dict) else getattr(event, 'id', None)
+    if not event_id:
+        return []
+    rows = (
+        core.EventPlacement.query
+        .filter_by(event_id=event_id)
+        .order_by(core.EventPlacement.id)
+        .all()
+    )
+    return [
+        {
+            'position': row.position,
+            'house_id': row.house_id,
+            'entrant_id': row.entrant_id,
+            'label': row.label,
+        }
+        for row in rows
+    ]
+
+
+def event_placement_map(event):
+    """Return ``{house_id: position}`` from placements, else the legacy map.
+
+    A house with two podium places keeps its best position here, because a dict
+    cannot hold both. Point calculation must use :func:`event_placements`.
+    """
+    positions = event_placements(event)
+    if positions:
+        rank_order = {'1st': 0, '2nd': 1, '3rd': 2}
+        best = {}
+        for row in positions:
+            house_id = row.get('house_id')
+            if not house_id:
+                continue
+            current = best.get(house_id)
+            if current is None or rank_order.get(row['position'], 9) < rank_order.get(current, 9):
+                best[house_id] = row['position']
+        return best
+
+    stored = event.get('final_ranking') if isinstance(event, dict) else None
+    if isinstance(stored, dict):
+        return {
+            house_id: position
+            for house_id, position in stored.items()
+            if position in ('1st', '2nd', '3rd')
+        }
+    return {}
+
+
 def calculate_event_points(event, position, house_id):
     """Calculate points with the event's explicit category and gender."""
     if not event:
