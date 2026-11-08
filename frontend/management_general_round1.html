@@ -40,6 +40,7 @@
             <div class="draw-row">
                 <div class="draw-side">
                     <select name="match{{ row.index }}_house1" class="house-pick">
+                        <option value="" {% if not row.house1 %}selected{% endif %}>Select house…</option>
                         {% for h in houses %}
                         <option value="{{ h._id }}" {% if row.house1 == h._id %}selected{% endif %}>{{ h.name }} ({{ h._id }})</option>
                         {% endfor %}
@@ -52,6 +53,7 @@
                 <div class="draw-vs">VS</div>
                 <div class="draw-side">
                     <select name="match{{ row.index }}_house2" class="house-pick">
+                        <option value="" {% if not row.house2 %}selected{% endif %}>Select house…</option>
                         {% for h in houses %}
                         <option value="{{ h._id }}" {% if row.house2 == h._id %}selected{% endif %}>{{ h.name }} ({{ h._id }})</option>
                         {% endfor %}

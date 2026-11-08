@@ -3844,21 +3844,16 @@ def management_general_round1(key, event_id):
     draw_rows = []
     if draw_mode and not matches:
         by_slot = {entrant['slot_no']: entrant for entrant in entrants}
-        default_house_ids = [house['_id'] for house in _all_houses(core.House.id)]
         for index in range(1, stage1.get('matches', 6) + 1):
             left = by_slot.get(2 * index - 1) or {}
             right = by_slot.get(2 * index) or {}
-            left_default = 2 * index - 2
-            right_default = 2 * index - 1
+            # No automatic pairing: empty boxes until the manager picks the
+            # houses (saved seats from an earlier save are shown as they were).
             draw_rows.append({
                 'index': index,
-                'house1': left.get('house_id') or (
-                    default_house_ids[left_default] if left_default < len(default_house_ids) else ''
-                ),
+                'house1': left.get('house_id') or '',
                 'name1': left.get('player_name') or '',
-                'house2': right.get('house_id') or (
-                    default_house_ids[right_default] if right_default < len(default_house_ids) else ''
-                ),
+                'house2': right.get('house_id') or '',
                 'name2': right.get('player_name') or '',
             })
 
