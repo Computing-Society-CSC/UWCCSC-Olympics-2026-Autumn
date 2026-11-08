@@ -713,6 +713,12 @@
 
         /* Responsive layout */
         @media (max-width: 900px) {
+            .nav {
+                background: transparent;
+                -webkit-backdrop-filter: none;
+                backdrop-filter: none;
+            }
+
             .hamburger {
                 display: flex;
                 z-index: 101;
@@ -720,6 +726,16 @@
 
             .nav-container {
                 z-index: 2;
+            }
+
+            .nav-container::before {
+                content: '';
+                position: absolute;
+                inset: 0;
+                z-index: -1;
+                background: rgba(255, 255, 255, 0.78);
+                -webkit-backdrop-filter: blur(14px);
+                backdrop-filter: blur(18px);
             }
 
             .nav-links {
@@ -732,7 +748,7 @@
                 overflow-y: auto;
                 -webkit-overflow-scrolling: touch;
                 overscroll-behavior: contain;
-                background: rgba(248, 250, 253, 0.82);
+                background: rgba(248, 250, 253, 0.72);
                 -webkit-backdrop-filter: blur(28px) saturate(145%);
                 backdrop-filter: blur(28px) saturate(145%);
                 flex-direction: column;
@@ -1212,9 +1228,11 @@
             </div>
             <div class="footer-section">
                 <h3>Contact</h3>
-                <a href="https://www.uwcchina.org/">UWC Changshu China</a><br />
-                <a href="https://github.com/Computing-Society-CSC">Computing Society</a>
-                <!-- <p>Olympics Core Team 2026</p> -->
+                <div class="footer-links">
+                    <a href="https://www.uwcchina.org/">UWC Changshu China</a>
+                    <a href="https://github.com/Computing-Society-CSC">Computing Society</a>
+                    <a href="https://www.instagram.com/cscolympics?obrf=ZDNlZDc0MzIxNw==">Olympics Core Team Instagram</a>
+                </div>
             </div>
         </div>
         <div class="footer-bottom">

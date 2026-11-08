@@ -408,13 +408,13 @@ TIMETABLE_EVENTS = [
     [   # Day 3
         {'name': 'Football', 'time': '2:30 PM', 'venue': 'Field'},
         {'name': 'Kayaking', 'time': '2:30 PM', 'venue': 'Dock'},
-        {'name': 'Tennis Rounds 1 and 2', 'times': ['Female: 2:30 PM', 'Male: 4:00 PM'], 'venue': 'Tennis Court'},
+        {'name': 'Female Tennis', 'time': '2:30 PM', 'venue': 'Tennis Court'},
         {'name': 'Table Tennis', 'time': '2:30 PM', 'venue': 'Level 3 Sports Center'},
     ],
     [   # Day 4
         {'name': 'Basketball', 'time': '4:30 PM', 'venue': 'Level 3 Sports Center'},
         {'name': 'Archery', 'time': '4:30 PM', 'venue': 'Level 4 Sports Center'},
-        {'name': 'Tennis Finals', 'times': ['Female: 4:30 PM', 'Male: 7:30 PM'], 'venue': 'Tennis Court'},
+        {'name': 'Male Tennis', 'time': '4:30 PM', 'venue': 'Tennis Court'},
     ],
     [   # Day 5
         {'name': 'Volleyball', 'time': '4:00 PM', 'venue': 'Level 3 Sports Center'},
