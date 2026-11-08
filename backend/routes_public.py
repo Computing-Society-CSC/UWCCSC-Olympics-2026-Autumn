@@ -1,10 +1,12 @@
 # routes_public.py - public routes, api, and error handlers
 from flask import render_template, request, redirect, url_for, jsonify, flash
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import os
 from sqlalchemy import or_
 from . import core
 from . import formats
+from .timetable_details import TIMETABLE_BRACKETS, TIMETABLE_DETAILS
+from .timetable_results import resolve_timetable_brackets
 from .helpers import (
     is_final_day_released,
     calculate_event_points,
@@ -363,6 +365,9 @@ def _build_public_house_points_breakdown():
 @core.app.route('/home')
 def home():
     houses, public_context = _build_public_house_points_breakdown()
+    olympics_start_date = get_event_dates()['day1']
+    china_today = datetime.now(timezone(timedelta(hours=8))).date()
+    olympics_day = (china_today - datetime.strptime(olympics_start_date, '%Y-%m-%d').date()).days + 1
     today = public_context['today']
     is_final_day = public_context['is_final_day']
     final_day_released = public_context['final_day_released']
@@ -371,6 +376,7 @@ def home():
     top_3_houses = []
     for idx, house in enumerate(houses[:3]):
         top_3_houses.append({
+            'house_id': house['house_id'],
             'rank': idx + 1,
             'name': house['name'],
             'points': house['total_points'],
@@ -384,6 +390,7 @@ def home():
     remaining_houses = []
     for idx, house in enumerate(houses[3:], start=4):
         remaining_houses.append({
+            'house_id': house['house_id'],
             'rank': idx,
             'name': house['name'],
             'points': house['total_points'],
@@ -402,6 +409,8 @@ def home():
                          remaining_houses=remaining_houses,
                          today_date=today_display,
                          today_events=today_events,
+                         olympics_start_date=olympics_start_date,
+                         olympics_day=olympics_day,
                          flash_message=flash_message,
                          is_final_day=is_final_day,
                          final_day_released=final_day_released)
@@ -431,13 +440,13 @@ TIMETABLE_EVENTS = [
     [   # Day 3
         {'name': 'Football', 'time': '2:30 PM', 'venue': 'Field'},
         {'name': 'Kayaking', 'time': '2:30 PM', 'venue': 'Dock'},
-        {'name': 'Tennis Round 1', 'time': '2:30 PM', 'venue': 'Tennis Court'},
+        {'name': 'Tennis Rounds 1 and 2', 'times': ['Female: 2:30 PM', 'Male: 4:00 PM'], 'venue': 'Tennis Court'},
         {'name': 'Table Tennis', 'time': '2:30 PM', 'venue': 'Level 3 Sports Center'},
     ],
     [   # Day 4
         {'name': 'Basketball', 'time': '4:30 PM', 'venue': 'Level 3 Sports Center'},
         {'name': 'Archery', 'time': '4:30 PM', 'venue': 'Level 4 Sports Center'},
-        {'name': 'Tennis Round 2', 'time': '4:30 PM', 'venue': 'Tennis Court'},
+        {'name': 'Tennis Finals', 'times': ['Female: 4:30 PM', 'Male: 7:30 PM'], 'venue': 'Tennis Court'},
     ],
     [   # Day 5
         {'name': 'Volleyball', 'time': '4:00 PM', 'venue': 'Level 3 Sports Center'},
@@ -462,6 +471,54 @@ def _ordinal_suffix(day):
     return {1: 'st', 2: 'nd', 3: 'rd'}.get(day % 10, 'th')
 
 
+def _timetable_brackets_with_results(event_dates):
+    """Load management results without modifying the published timetable."""
+    dates = list(event_dates.values())
+    start = datetime.strptime(dates[0], '%Y-%m-%d')
+    end = datetime.strptime(dates[-1], '%Y-%m-%d') + timedelta(days=1)
+    event_rows = core.Event.query.filter(
+        core.Event.start_time >= start,
+        core.Event.start_time < end,
+        core.Event.event_type.in_(['general', 'football', 'chess', 'archery_darts']),
+    ).all()
+    events = [{
+        'id': row.id, 'name': row.name, 'start_time': row.start_time,
+        'event_type': row.event_type, 'general_type': row.general_type,
+        'archery_darts_type': row.archery_darts_type, 'gender': row.gender,
+    } for row in event_rows]
+    matches_by_type = {}
+    for event_type, models in (
+        ('general', (core.GeneralMatch,)),
+        ('football', (core.FootballRound1Match, core.FootballRound2Match)),
+        ('chess', (core.ChessMatch,)),
+        ('archery_darts', (core.ArcheryDartsFinal,)),
+    ):
+        event_ids = [event['id'] for event in events if event['event_type'] == event_type]
+        if not event_ids:
+            continue
+        results = matches_by_type.setdefault(event_type, {})
+        for model in models:
+            for row in model.query.filter(model.event_id.in_(event_ids)).all():
+                results.setdefault(row.event_id, []).append({
+                    'round': row.round, 'match_number': row.match_number,
+                    'house1_id': row.house1_id, 'house2_id': row.house2_id,
+                    'winner_id': row.winner_id, 'status': row.status,
+                })
+    houses = {house.id: house.name for house in core.House.query.all()}
+    return resolve_timetable_brackets(
+        TIMETABLE_BRACKETS, events, matches_by_type, houses, dates,
+        final_day_released=is_final_day_released(),
+    )
+
+
+@core.app.route('/timetable/brackets.json')
+def timetable_brackets_data():
+    """Provide fresh bracket participants without refreshing the timetable."""
+    response = jsonify(_timetable_brackets_with_results(get_event_dates()))
+    response.cache_control.no_store = True
+    return response
+
+
 @core.app.route('/timetable/')
 def timetable():
     """Display the whole six-day timetable as one table, with days as rows.
@@ -470,9 +527,10 @@ def timetable():
     across the top) keeps the page readable on a phone: it scrolls
     top-to-bottom rather than sideways.
     """
+    event_dates = get_event_dates()
     parsed_dates = [
         datetime.strptime(date, '%Y-%m-%d')
-        for date in get_event_dates().values()
+        for date in event_dates.values()
     ]
     column_count = max((len(day) for day in TIMETABLE_EVENTS), default=0)
     timetable_days = []
@@ -491,6 +549,8 @@ def timetable():
         route='timetable',
         timetable_days=timetable_days,
         column_count=column_count,
+        timetable_details=TIMETABLE_DETAILS,
+        timetable_brackets=_timetable_brackets_with_results(event_dates),
         today_iso=datetime.now().strftime('%Y-%m-%d'),
     )
 
@@ -1775,7 +1835,6 @@ def utility_processor():
     return dict(
         now=datetime.now,
         event_date_range=event_date_range,
-        event_start_iso=f"{schedule['day1']}T{get_event_start_time()}:00+08:00",
     )
 
 @core.app.before_request
