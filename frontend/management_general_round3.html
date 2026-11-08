@@ -30,14 +30,39 @@
     {% set winner_only = event.general_type in ['armwrestling','dodgeball','tug_of_war'] %}
     {% if event.general_type == 'basketball' %}
     <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #133a55;">
-        <strong>Basketball scoring:</strong> female players' points count double. Enter the final score
-        <strong>after</strong> applying the doubling.
+        <strong>Basketball rules:</strong> the all-girls house chooses a size 6 or 7 ball · a mixed house may have at most
+        1 male player on the court, and he may not score from inside the key · female players' points count double on
+        both teams. If the mixed house fields an all-female lineup, normal rules apply.<br>
+        <strong>Manual entry:</strong> record each team's total and the points scored by its female players;
+        final score = total + female points. Enter the final score.
+    </div>
+    {% endif %}
+    {% if event.general_type == 'frisbee' %}
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #133a55;">
+        <strong>Frisbee rules:</strong> a mixed house may have at most 2 male players on the field. When an all-girls house
+        plays a mixed house, the all-girls house's points count double — enter the final score after doubling.
+        If the mixed house fields an all-female lineup, normal rules apply.
+    </div>
+    {% endif %}
+    {% if event.general_type == 'volleyball' %}
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #133a55;">
+        <strong>Volleyball rules:</strong> a mixed house may have at most 2 male players in the event. Male players must
+        control the force of their spikes; the referee may remove players from the court.
+        If the mixed house fields an all-female lineup, normal rules apply.
     </div>
     {% endif %}
     {% if event.general_type == 'dodgeball' %}
     <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #856404;">
+        <strong>House event:</strong> only one faculty member may participate, occupying one player slot; all-girls houses
+        may have three additional players.<br>
         <strong>Technical fouls:</strong> two technical fouls in one game disqualify the team; technical fouls
         accumulate throughout the event; false starts also accumulate. Use the DQ dropdown to mark a disqualified team (the opponent wins).
+    </div>
+    {% endif %}
+    {% if event.general_type == 'tug_of_war' %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #856404;">
+        <strong>House event:</strong> only one faculty member may participate, occupying one player slot; all-girls houses
+        may have three additional players.
     </div>
     {% endif %}
     <form method="POST">
@@ -142,9 +167,9 @@
             {% elif event.general_type == 'dodgeball' %}
             <div class="dodgeball-card">
                 <div class="dodgeball-teams">
-                    <div class="dodgeball-team">{{ m.house1_name }}</div>
+                    <div class="dodgeball-team">{{ m.house1_name }}{% if m.house1_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</div>
                     <div class="dodgeball-vs">vs</div>
-                    <div class="dodgeball-team dodgeball-team-right">{{ m.house2_name }}</div>
+                    <div class="dodgeball-team dodgeball-team-right">{{ m.house2_name }}{% if m.house2_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</div>
                 </div>
                 <div class="dodgeball-inputs">
                     <label class="dodgeball-input">
@@ -165,7 +190,7 @@
             </div>
             {% else %}
             <div class="match-row{% if winner_only %} match-row-winner{% endif %}">
-                <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}</div>
+                <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}{% if m.house1_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</div>
                 {% if winner_only %}
                 <div class="match-winner-cell">
                     <select name="winner_{{ m._id }}" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
@@ -180,7 +205,7 @@
                 <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 if m.score2 is not none else 0 }}" min="0"
                        style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 {% endif %}
-                <div style="font-weight: 600; padding-left: 0.5rem;">{{ m.house2_name }}</div>
+                <div style="font-weight: 600; padding-left: 0.5rem;">{{ m.house2_name }}{% if m.house2_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</div>
             </div>
             {% endif %}
             {% endfor %}

@@ -6,11 +6,11 @@
 {% macro match_card(m) %}
 <div class="fb-match">
     <div class="fb-team">
-        <span class="fb-name">{{ m.house1_name }}</span>
+        <span class="fb-name">{{ m.house1_name }}{% if m.house1_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</span>
         <strong class="fb-score">{% if locked %}TBD{% else %}{{ m.score1 if m.score1 is not none else '-' }}{% endif %}</strong>
     </div>
     <div class="fb-team">
-        <span class="fb-name">{{ m.house2_name }}</span>
+        <span class="fb-name">{{ m.house2_name }}{% if m.house2_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</span>
         <strong class="fb-score">{% if locked %}TBD{% else %}{{ m.score2 if m.score2 is not none else '-' }}{% endif %}</strong>
     </div>
     {% if not locked and m.penalty1 is not none %}
@@ -38,6 +38,10 @@
         Final-day results will be revealed at the closing ceremony.
     </div>
     {% endif %}
+
+    <div style="background: #e8f4f8; color: #133a55; padding: 0.75rem 1rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.9rem;">
+        Scores may already include the all-girls-house goal-doubling rule where it applied.
+    </div>
 
     {% if standings %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">

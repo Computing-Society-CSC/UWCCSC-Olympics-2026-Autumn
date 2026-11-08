@@ -21,6 +21,16 @@
     </div>
     {% endif %}
 
+    {% if event.general_type in ['basketball', 'frisbee'] %}
+    <div style="background: #e8f4f8; color: #133a55; padding: 0.75rem 1rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.9rem;">
+        {% if event.general_type == 'basketball' %}
+        Scores may already include the female-player point-doubling rule where it applied.
+        {% else %}
+        Scores may already include the all-girls-house point-doubling rule where it applied.
+        {% endif %}
+    </div>
+    {% endif %}
+
     {% if standings %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Top 3 Podium</h3>

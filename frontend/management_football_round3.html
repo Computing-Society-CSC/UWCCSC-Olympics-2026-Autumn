@@ -14,8 +14,11 @@
     </div>
 
     <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.5rem; color: var(--uwc-blue);">
-        <strong>Round 3 scoring:</strong> win 3 points · draw 1 point · loss 0 points · ranked by points.
-        Female goals count double (1 goal = 2). Ties are allowed in this round.
+        <strong>Round 3 scoring:</strong> win 3 points · draw 1 point · loss 0 points · ranked by points. Ties are allowed in this round.<br>
+        <strong>Mixed house vs all-girls house:</strong> the mixed house may have at most 2 male players on the field,
+        one of them the goalkeeper; 3 substitutes (1 male, 2 female); the male:female ratio is fixed once the match starts.
+        If the mixed house fields an all-female lineup, normal rules apply. Otherwise the all-girls house defends a smaller
+        goal and its goals count double — <strong>enter the final score after doubling</strong>.<br>
         <strong>Blank score boxes count as 0.</strong>
     </div>
 
@@ -34,12 +37,12 @@
                     {% if m.score1 is not none and m.score1 == m.score2 %}<span class="draw-tag">Draw</span>{% endif %}
                 </div>
                 <div class="team-row">
-                    <span class="team-name">{{ m.house1_name }}</span>
+                    <span class="team-name">{{ m.house1_name }}{% if m.house1_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</span>
                     <input type="number" min="0" name="score1_{{ m._id }}"
                            value="{{ m.score1 if m.score1 is not none else '' }}" placeholder="0">
                 </div>
                 <div class="team-row">
-                    <span class="team-name">{{ m.house2_name }}</span>
+                    <span class="team-name">{{ m.house2_name }}{% if m.house2_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</span>
                     <input type="number" min="0" name="score2_{{ m._id }}"
                            value="{{ m.score2 if m.score2 is not none else '' }}" placeholder="0">
                 </div>
