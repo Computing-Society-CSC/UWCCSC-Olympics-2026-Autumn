@@ -41,6 +41,54 @@
             </div>
         </a>
     </div>
+
+    {% if debug_enabled %}
+    <section class="debug-danger-zone" aria-labelledby="debugToolsHeading">
+        <div class="debug-danger-copy">
+            <h2 id="debugToolsHeading">🛠️ Debug tools</h2>
+            <p>
+                Debug mode is enabled. <strong>Clear all events</strong> permanently deletes every event
+                together with its matches, brackets, draws and results. Houses, players and settings are kept.
+            </p>
+            <p class="debug-danger-note">This cannot be undone and is only available while <code>DEBUG=true</code>.</p>
+        </div>
+        <form id="clearEventsForm" method="POST" action="/{{ key }}/management/debug/clear-events/">
+            <label for="clearEventsConfirm">Type <code>DELETE</code> to confirm</label>
+            <div class="debug-danger-controls">
+                <input id="clearEventsConfirm" name="confirm" type="text" placeholder="DELETE"
+                       autocomplete="off" spellcheck="false" required>
+                <button id="clearEventsButton" type="submit" class="debug-danger-button" disabled>
+                    Clear all events
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <script>
+        (function () {
+            var form = document.getElementById('clearEventsForm');
+            var input = document.getElementById('clearEventsConfirm');
+            var button = document.getElementById('clearEventsButton');
+            if (!form || !input || !button) {
+                return;
+            }
+
+            input.addEventListener('input', function () {
+                button.disabled = input.value.trim() !== 'DELETE';
+            });
+
+            form.addEventListener('submit', function (event) {
+                if (input.value.trim() !== 'DELETE') {
+                    event.preventDefault();
+                    return;
+                }
+                if (!window.confirm('Permanently delete every event and all related results?')) {
+                    event.preventDefault();
+                }
+            });
+        })();
+    </script>
+    {% endif %}
 </div>
 
 <style>
@@ -103,6 +151,97 @@
         color: var(--text-light);
     }
 
+    .debug-danger-zone {
+        margin-top: 2rem;
+        padding: 2rem;
+        background: var(--card-white);
+        border: 1px solid #f0c2cb;
+        border-left: 6px solid var(--accent-coral);
+        border-radius: var(--border-radius-card);
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .debug-danger-zone h2 {
+        color: var(--accent-coral);
+        font-size: 1.25rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .debug-danger-zone p {
+        color: var(--text-light);
+        max-width: 760px;
+        margin-bottom: 0.4rem;
+    }
+
+    .debug-danger-zone code {
+        background: #f7e8ec;
+        color: #8a2544;
+        padding: 0.1rem 0.35rem;
+        border-radius: 4px;
+        font-size: 0.9em;
+    }
+
+    .debug-danger-note {
+        font-size: 0.9rem;
+    }
+
+    .debug-danger-zone form {
+        margin-top: 1.5rem;
+        max-width: 520px;
+    }
+
+    .debug-danger-zone label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+        color: var(--text-dark);
+    }
+
+    .debug-danger-controls {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .debug-danger-controls input {
+        flex: 1 1 180px;
+        min-width: 0;
+        padding: 0.65rem 0.85rem;
+        border: 1px solid #e0b4bf;
+        border-radius: 10px;
+        font: inherit;
+    }
+
+    .debug-danger-controls input:focus {
+        outline: 2px solid var(--accent-coral);
+        outline-offset: 1px;
+    }
+
+    .debug-danger-button {
+        padding: 0.65rem 1.4rem;
+        border: none;
+        border-radius: 30px;
+        background: var(--accent-coral);
+        color: white;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .debug-danger-button:hover:not(:disabled),
+    .debug-danger-button:focus-visible:not(:disabled) {
+        background: #a82f54;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(204, 65, 106, 0.3);
+    }
+
+    .debug-danger-button:disabled {
+        background: #d9dce3;
+        color: #8991a0;
+        cursor: not-allowed;
+    }
+
     @media (max-width: 760px) {
         .dashboard-grid {
             grid-template-columns: 1fr;
@@ -115,6 +254,19 @@
 
         .dashboard-card {
             padding: 1.25rem;
+        }
+
+        .debug-danger-zone {
+            padding: 1.25rem;
+        }
+
+        .debug-danger-controls {
+            flex-direction: column;
+        }
+
+        .debug-danger-controls input,
+        .debug-danger-button {
+            width: 100%;
         }
 
         .dashboard-icon {

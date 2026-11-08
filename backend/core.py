@@ -179,10 +179,61 @@ class MatchMixin:
     extra = db.Column(db.JSON, nullable=True)
 
 
+class EventEntrant(db.Model):
+    """One slot in an individual draw.
+
+    The 2026 individual events (badminton / tennis / table tennis / arm
+    wrestling) are split by gender and use 10-player (male) and 14-player
+    (female) draws instead of the 12-house bracket. A draw slot is therefore an
+    *entrant*, not a house: an all-girls house can enter two players, so the
+    same ``house_id`` may appear on more than one slot.
+
+    ``slot_no`` is the position in the published bracket and decides the
+    Round 1 pairing order.
+    """
+    __tablename__ = 'event_entrants'
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=False, index=True)
+    slot_no = db.Column(db.Integer, nullable=False)
+    house_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=False, index=True)
+    player_name = db.Column(db.String(120), nullable=True)
+    seed = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='active')
+    extra = db.Column(db.JSON, nullable=True)
+
+    __table_args__ = (
+        db.UniqueConstraint('event_id', 'slot_no', name='uq_event_entrants_event_slot'),
+    )
+
+
+class EventPlacement(db.Model):
+    """A 1st/2nd/3rd placement for one entrant.
+
+    ``events.extra['final_ranking']`` maps ``house_id -> position`` and cannot
+    express the same house taking two podium places. Placements are stored as
+    rows so every entrant keeps its own position (confirmed 2026-11-08: two
+    players from the same house are ranked and scored separately).
+    """
+    __tablename__ = 'event_placements'
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=False, index=True)
+    position = db.Column(db.String(8), nullable=False)
+    entrant_id = db.Column(db.Integer, db.ForeignKey('event_entrants.id'), nullable=True, index=True)
+    house_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=False, index=True)
+    label = db.Column(db.String(120), nullable=True)
+
+
 class GeneralMatch(db.Model, MatchMixin):
     __tablename__ = 'general_matches'
 
     id = db.Column(db.Integer, primary_key=True)
+    # Optional draw slots. They are NULL for the legacy 12-house bracket and for
+    # every other event type, so ``house1_id``/``house2_id`` stay authoritative
+    # for scoring and public pages.
+    entrant1_id = db.Column(db.Integer, db.ForeignKey('event_entrants.id'), nullable=True, index=True)
+    entrant2_id = db.Column(db.Integer, db.ForeignKey('event_entrants.id'), nullable=True, index=True)
 
 
 class ChessMatch(db.Model, MatchMixin):

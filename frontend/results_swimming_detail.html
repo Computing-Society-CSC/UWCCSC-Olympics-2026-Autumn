@@ -50,7 +50,8 @@
         <table>
             <thead>
                 <tr>
-                    <th style="width: 80px;">Lane</th>
+                    <th style="width: 80px;">Heat</th>
+                    <th style="width: 60px;">Lane</th>
                     <th>House</th>
                     <th style="width: 140px;">Time</th>
                 </tr>
@@ -58,6 +59,7 @@
             <tbody>
                 {% for lane in heats %}
                 <tr>
+                    <td>{{ lane.heat_number or 1 }}</td>
                     <td>{{ lane.lane_number }}</td>
                     <td>
                         <span style="display: inline-flex; align-items: center; gap: 0.5rem;">

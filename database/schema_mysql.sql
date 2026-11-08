@@ -721,3 +721,85 @@ SET @sql = IF(
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
+
+-- =============================================================================
+-- Schema change: 2026-11-08
+-- Individual draws (10 / 14 players) and entrant-level placements.
+-- -----------------------------------------------------------------------------
+-- Why: the 2026 schedule splits badminton / tennis / table tennis / arm
+-- wrestling into Male (10 players) and Female (14 players) events. A draw slot
+-- is a player, not a house: an all-girls house may enter two players, and two
+-- players from the same house are ranked and scored separately (confirmed
+-- 2026-11-08). That cannot be stored as events.extra['final_ranking'] =
+-- {house_id: position}, so this change adds:
+--
+--   1) event_entrants   - one row per draw slot (10, 12 or 14 per event)
+--   2) event_placements - one row per 1st/2nd/3rd place, entrant-aware
+--   3) general_matches.entrant1_id / entrant2_id - which slot played which
+--
+-- Legacy 12-house events keep working unchanged: they simply have no rows in
+-- event_entrants. Safe to run more than once (IF NOT EXISTS + guarded ALTER).
+-- =============================================================================
+
+USE `olympics2026`;
+
+CREATE TABLE IF NOT EXISTS `event_entrants` (
+    `id`          INT          NOT NULL AUTO_INCREMENT,
+    `event_id`    INT          NOT NULL,
+    `slot_no`     INT          NOT NULL,
+    `house_id`    VARCHAR(8)   NOT NULL,
+    `player_name` VARCHAR(120) NULL,
+    `seed`        INT          NULL,
+    `status`      VARCHAR(20)  NOT NULL DEFAULT 'active',
+    `extra`       JSON         NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_event_entrants_event_slot` (`event_id`, `slot_no`),
+    KEY `ix_event_entrants_event_id` (`event_id`),
+    KEY `ix_event_entrants_house_id` (`house_id`),
+    CONSTRAINT `fk_event_entrants_event` FOREIGN KEY (`event_id`) REFERENCES `events` (`id`),
+    CONSTRAINT `fk_event_entrants_house` FOREIGN KEY (`house_id`) REFERENCES `houses` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `event_placements` (
+    `id`         INT          NOT NULL AUTO_INCREMENT,
+    `event_id`   INT          NOT NULL,
+    `position`   VARCHAR(8)   NOT NULL,
+    `entrant_id` INT          NULL,
+    `house_id`   VARCHAR(8)   NOT NULL,
+    `label`      VARCHAR(120) NULL,
+    PRIMARY KEY (`id`),
+    KEY `ix_event_placements_event_id` (`event_id`),
+    KEY `ix_event_placements_entrant_id` (`entrant_id`),
+    KEY `ix_event_placements_house_id` (`house_id`),
+    CONSTRAINT `fk_event_placements_event` FOREIGN KEY (`event_id`) REFERENCES `events` (`id`),
+    CONSTRAINT `fk_event_placements_entrant` FOREIGN KEY (`entrant_id`) REFERENCES `event_entrants` (`id`),
+    CONSTRAINT `fk_event_placements_house` FOREIGN KEY (`house_id`) REFERENCES `houses` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- general_matches: the two draw slots of a fixture. NULL for the legacy
+-- 12-house bracket and for every other event type.
+SET @has_entrant1 := (
+    SELECT COUNT(*)
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'general_matches'
+      AND COLUMN_NAME = 'entrant1_id'
+);
+SET @sql := IF(
+    @has_entrant1 = 0,
+    'ALTER TABLE `general_matches`
+        ADD COLUMN `entrant1_id` INT NULL AFTER `extra`,
+        ADD COLUMN `entrant2_id` INT NULL AFTER `entrant1_id`,
+        ADD KEY `ix_general_matches_entrant1_id` (`entrant1_id`),
+        ADD KEY `ix_general_matches_entrant2_id` (`entrant2_id`)',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- =============================================================================
+-- End of 2026-11-08 section.
+-- Run this before restarting the app: the ORM now maps the new columns, so a
+-- database without them will fail on the first general-event query.
+-- =============================================================================

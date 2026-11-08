@@ -11,14 +11,15 @@
         <input type="hidden" name="save_final_ranking" value="1">
         <div style="display: grid; gap: 0.75rem; margin-bottom: 1rem;">
             {% for finalist in manual_finalists %}
+            {% set finalist_key = finalist.key if finalist.key is defined and finalist.key else finalist.house_id %}
             <div class="manual-ranking-row">
                 <div style="font-weight: 600; min-width: 0;">{{ finalist.house_name }}</div>
-                <select name="rank_{{ finalist.house_id }}" required
+                <select name="rank_{{ finalist_key }}" required
                         style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box;">
                     <option value="">Select rank</option>
-                    <option value="1" {% if manual_saved_ranking.get(finalist.house_id) == '1st' %}selected{% endif %}>1st</option>
-                    <option value="2" {% if manual_saved_ranking.get(finalist.house_id) == '2nd' %}selected{% endif %}>2nd</option>
-                    <option value="3" {% if manual_saved_ranking.get(finalist.house_id) == '3rd' %}selected{% endif %}>3rd</option>
+                    <option value="1" {% if manual_saved_ranking.get(finalist_key) == '1st' %}selected{% endif %}>1st</option>
+                    <option value="2" {% if manual_saved_ranking.get(finalist_key) == '2nd' %}selected{% endif %}>2nd</option>
+                    <option value="3" {% if manual_saved_ranking.get(finalist_key) == '3rd' %}selected{% endif %}>3rd</option>
                 </select>
             </div>
             {% endfor %}
@@ -35,7 +36,8 @@
         Saved ranking:
         <ul style="margin: 0.5rem 0 0 1.25rem; padding: 0;">
             {% for finalist in manual_finalists %}
-            {% set saved_position = manual_saved_ranking.get(finalist.house_id) %}
+            {% set finalist_key = finalist.key if finalist.key is defined and finalist.key else finalist.house_id %}
+            {% set saved_position = manual_saved_ranking.get(finalist_key) %}
             {% if saved_position %}
             <li>{{ finalist.house_name }}: {{ saved_position }}</li>
             {% endif %}

@@ -7,20 +7,66 @@
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 1</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
-                12 houses paired • Winners advance
+                {{ event.general_type|replace('_', ' ')|title }}{% if event.gender %} · {{ event.gender }}{% endif %} ·
+                {% if draw_mode %}{{ plan.label }} · {{ first_stage_matches }} first-round matches{% else %}12 houses paired • Winners advance{% endif %}
             </p>
         </div>
-        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        <div class="page-actions">
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
     </div>
 
     {% if not matches %}
     <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
         <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">🛠️ Setup Round 1 Matchups</h4>
-        <p style="color: var(--text-light); margin: 0;">Use N/A for empty slots (e.g., Domus not participating).</p>
+        <p style="color: var(--text-light); margin: 0;">
+            {% if draw_mode %}
+                {% if plan.draw_size == 14 %}
+                Pick the house and the participant's name for both sides of each match. Names are needed here because a
+                house can enter two players; the row order is the published schedule order.
+                {% else %}
+                Pick the house for both sides of each match. The row order is the published schedule order; names are
+                only used in the 14-player draw.
+                {% endif %}
+            {% else %}
+            Use N/A for empty slots (e.g., Domus not participating).
+            {% endif %}
+        </p>
     </div>
 
     <form method="POST">
         <div class="card-panel">
+            {% if draw_mode %}
+            {% for row in draw_rows %}
+            <div class="draw-row">
+                <div class="draw-side">
+                    <select name="match{{ row.index }}_house1" class="house-pick">
+                        <option value="" {% if not row.house1 %}selected{% endif %}>Select house…</option>
+                        {% for h in houses %}
+                        <option value="{{ h._id }}" {% if row.house1 == h._id %}selected{% endif %}>{{ h.name }} ({{ h._id }})</option>
+                        {% endfor %}
+                    </select>
+                    {% if plan.draw_size == 14 %}
+                    <input type="text" name="match{{ row.index }}_name1" value="{{ row.name1 }}"
+                           placeholder="Participant name (optional)">
+                    {% endif %}
+                </div>
+                <div class="draw-vs">VS</div>
+                <div class="draw-side">
+                    <select name="match{{ row.index }}_house2" class="house-pick">
+                        <option value="" {% if not row.house2 %}selected{% endif %}>Select house…</option>
+                        {% for h in houses %}
+                        <option value="{{ h._id }}" {% if row.house2 == h._id %}selected{% endif %}>{{ h.name }} ({{ h._id }})</option>
+                        {% endfor %}
+                    </select>
+                    {% if plan.draw_size == 14 %}
+                    <input type="text" name="match{{ row.index }}_name2" value="{{ row.name2 }}"
+                           placeholder="Participant name (optional)">
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
             {% for i in range(1,7) %}
             <div class="match-row-3">
                 <select name="match{{ i }}_house1" class="house-select" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
@@ -56,6 +102,7 @@
                 </select>
             </div>
             {% endfor %}
+            {% endif %}
 
             <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
                 ✅ Create Round 1 Matchups
@@ -115,8 +162,8 @@
                     <select name="winner_{{ m._id }}" {% if not m.house1_id or not m.house2_id %}disabled{% endif %}
                             style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
                         <option value="">Select Winner</option>
-                        {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.winner_id == m.house1_id %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
-                        {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.winner_id == m.house2_id %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
+                        {% if m.house1_id %}<option value="{% if m.entrant1_id %}e{{ m.entrant1_id }}{% else %}{{ m.house1_id }}{% endif %}" {% if (m.entrant1_id and m.winner_entrant_id == m.entrant1_id) or (not m.entrant1_id and m.winner_id == m.house1_id) %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{% if m.entrant2_id %}e{{ m.entrant2_id }}{% else %}{{ m.house2_id }}{% endif %}" {% if (m.entrant2_id and m.winner_entrant_id == m.entrant2_id) or (not m.entrant2_id and m.winner_id == m.house2_id) %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
                     </select>
                     {% if event.general_type == 'dodgeball' %}
                     <select name="dq_{{ m._id }}" style="width: 100%; margin-top: 0.4rem; padding: 0.6rem; border: 1px solid #f5c2c7; border-radius: 8px; color: #a61b1b;">
@@ -145,13 +192,153 @@
             </label>
             {% endif %}
 
+            {% if stage2_byes and not has_later_rounds and bye_candidates %}
+            <div class="bye-choice">
+                <label for="round2_bye">Round 2 bye (optional)</label>
+                <select name="round2_bye" id="round2_bye">
+                    <option value="">Automatic — largest Round 1 points difference</option>
+                    {% for option in bye_candidates %}
+                    <option value="{{ option.key }}" {% if selected_bye == option.key %}selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                </select>
+                <p>
+                    Only qualifiers (winners of finished matches) are listed. If the top points difference is
+                    tied, the first qualifier gets the bye unless you pick someone here.
+                </p>
+            </div>
+            {% endif %}
+
             <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
                 ✅ Save Round 1 Scores
             </button>
         </div>
     </form>
+
+    <div class="danger-zone">
+        <div>
+            <strong>Edit the draw / re-enter results</strong>
+            <p>Clears every match from Round 1 onward (results and later rounds) and brings the draw sheet back
+               with the same houses and names, so you can change who takes part.</p>
+        </div>
+        <form method="POST" onsubmit="return confirm('Clear Round 1 and every later round? The draw sheet will be editable again.');">
+            <input type="hidden" name="action" value="clear_stage">
+            <button type="submit" class="danger-button">Clear Round 1 results</button>
+        </form>
+    </div>
     {% endif %}
 </div>
+<style>
+    .draw-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+        gap: 0.75rem;
+        align-items: center;
+        padding: 0.6rem 0;
+        border-bottom: 1px solid #f2f2f2;
+    }
+    .draw-side {
+        display: grid;
+        gap: 0.4rem;
+        min-width: 0;
+    }
+    .draw-side select,
+    .draw-side input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.7rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+    }
+    .draw-vs {
+        text-align: center;
+        font-weight: 600;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+    @media (max-width: 560px) {
+        .draw-row {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.35rem;
+        }
+        .draw-vs {
+            text-align: center;
+        }
+    }
+    .bye-choice {
+        margin-top: 1rem;
+        padding: 0.85rem;
+        background: #e8f4f8;
+        border-radius: 10px;
+        display: grid;
+        gap: 0.4rem;
+    }
+    .draw-size {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+        margin-top: 0.9rem;
+    }
+    .draw-size span {
+        color: var(--text-light);
+        font-size: 0.9rem;
+    }
+    .draw-size a {
+        padding: 0.35rem 0.9rem;
+        border-radius: 20px;
+        text-decoration: none;
+        background: white;
+        color: var(--uwc-blue);
+        border: 1px solid var(--uwc-blue);
+        font-size: 0.9rem;
+    }
+    .draw-size a.active {
+        background: var(--uwc-blue);
+        color: white;
+    }
+    .danger-zone {
+        margin-top: 1.5rem;
+        padding: 1rem 1.25rem;
+        border: 1px dashed #f1aeb5;
+        border-radius: var(--border-radius-card);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: center;
+        justify-content: space-between;
+        background: #fff8f8;
+    }
+    .danger-zone p {
+        margin: 0.35rem 0 0;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+    .danger-button {
+        background: white;
+        color: #b02a37;
+        border: 1px solid #dc3545;
+        padding: 0.65rem 1.2rem;
+        border-radius: 10px;
+        font-size: 0.95rem;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .bye-choice label {
+        font-weight: 600;
+        color: var(--uwc-blue);
+    }
+    .bye-choice select {
+        width: 100%;
+        padding: 0.6rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+    }
+    .bye-choice p {
+        margin: 0;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+</style>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const selects = Array.from(document.querySelectorAll('.house-select'));

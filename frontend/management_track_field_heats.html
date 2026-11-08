@@ -20,7 +20,7 @@
     <form method="POST">
         <div class="card-panel">
             <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.</div>
-            {% set short_sprint = event.track_field_type in ['60m','125m','200m'] %}
+            {% set short_sprint = event.track_field_type in ['60m','200m'] %}
             {% if event.track_field_type == '800m' %}
             <div style="margin-bottom: 1.5rem;">
                 <h3 style="margin-bottom: 0.75rem; color: var(--uwc-blue);">800m Race</h3>
