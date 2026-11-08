@@ -31,7 +31,7 @@
             --uwc-green: #326d6b;
             --text-dark: #293346;
             --text-light: #626d80;
-            --background-light: #f7f5fa;
+            --background-light: #f5f3fa;
             --card-white: #ffffff;
             --shadow-subtle: 0 5px 20px rgba(66, 87, 143, 0.09);
             --shadow-hover: 0 10px 30px rgba(66, 87, 143, 0.15);
@@ -49,12 +49,11 @@
         body {
             font-family: 'Zalando Sans Expanded', sans-serif;
             font-weight: 400;
-            background: 
-                       
-                        radial-gradient(900px 700px at 8% 72%, rgba(130, 152, 220, 0.34), transparent 60%),
-                        radial-gradient(900px 700px at 92% 72%, rgba(168, 85, 247, 0.4), transparent 60%),
-                        radial-gradient(900px 700px at 100% 48%, rgba(66, 87, 143, 0.18), transparent 60%),
-                        var(--background-light);
+            background:
+                radial-gradient(ellipse 900px 700px at 8% 72%, rgba(110, 145, 224, 0.38), transparent 68%),
+                radial-gradient(ellipse 900px 700px at 92% 72%, rgba(163, 101, 221, 0.36), transparent 68%),
+                radial-gradient(ellipse 900px 700px at 100% 48%, rgba(102, 136, 203, 0.19), transparent 65%),
+                linear-gradient(180deg, #faf8fc, var(--background-light));
             color: var(--text-dark);
             line-height: 1.7;
             min-height: 100vh;
@@ -64,6 +63,72 @@
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
             position: relative;
+            isolation: isolate;
+        }
+
+        /* Clip the animated glow layer to the page width, not the page itself. */
+        .page-glows {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: -1;
+            width: 100%;
+            height: clamp(24rem, 78vw, 66rem);
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .page-glows::before,
+        .page-glows::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            width: min(74%, 1200px);
+            height: clamp(20rem, 65vw, 55rem);
+        }
+
+        .page-glows::before {
+            left: -18%;
+            background: radial-gradient(ellipse closest-side, rgba(48, 187, 179, 0.57), transparent);
+            animation: teal-glow-drift 10s ease-in-out infinite alternate;
+        }
+
+        .page-glows::after {
+            right: -18%;
+            background: radial-gradient(ellipse closest-side, rgba(233, 77, 94, 0.49), transparent);
+            animation: red-glow-drift 13s ease-in-out infinite alternate;
+        }
+
+        @keyframes teal-glow-drift {
+            from { transform: translate(-3%, -2%) scale(0.94); opacity: 0.8; }
+            to { transform: translate(5%, 8%) scale(1.08); opacity: 1; }
+        }
+
+        @keyframes red-glow-drift {
+            from { transform: translate(3%, 7%) scale(1.06); opacity: 1; }
+            to { transform: translate(-5%, -2%) scale(0.94); opacity: 0.8; }
+        }
+
+        @media (max-width: 600px) {
+            .page-glows {
+                height: clamp(22rem, 90vw, 29rem);
+            }
+
+            .page-glows::before,
+            .page-glows::after {
+                width: 85%;
+                height: clamp(18rem, 75vw, 24rem);
+            }
+
+            .page-glows::before { left: -25%; }
+            .page-glows::after { right: -25%; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .page-glows::before,
+            .page-glows::after {
+                animation: none;
+            }
         }
 
         h1, h2, h3, .hero-title {
@@ -1064,6 +1129,7 @@
     {% block css_style %}{% endblock %}
 </head>
 <body>
+    <div class="page-glows" aria-hidden="true"></div>
     <nav class="nav">
         <div class="nav-container">
             <a href="/" class="logo">
@@ -1117,9 +1183,6 @@
     <footer class="footer">
         <div class="footer-content">
             <div class="footer-section">
-                <h3>UWC CSC Winter Olympics 2026</h3>
-                <p>United by competition, inspired by each other</p>
-                <p>The website is developed and maintained by Computing Society</p>
                 <p>The logo of Winter Olympics 2026 is designed by Nini Huang</p>
             </div>
             <div class="footer-section">

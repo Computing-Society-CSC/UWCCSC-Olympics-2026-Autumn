@@ -112,6 +112,7 @@
         border-radius: var(--border-radius-card);
         box-shadow: var(--shadow-subtle);
         padding: 1.35rem;
+        scroll-margin-top: 1.5rem;
     }
 
     .house-header {
@@ -150,28 +151,20 @@
         background: linear-gradient(to bottom, #ff4d4d 0%, #ff9f1c 22%, #ffe66d 44%, #2ecc71 66%, #40c4ff 82%, #7b61ff 100%);
     }
 
-    .house-logo {
+    .house-logo,
+    .house-logo-fallback {
+        flex: 0 0 64px;
         width: 64px;
-        height: 64px;
-        border-radius: 18px;
-        background: #f8f9fa;
-        border: 1px solid rgba(19, 58, 85, 0.08);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
+        border-radius: 8px;
     }
 
-    .house-logo img {
-        width: 46px;
-        height: 46px;
-        object-fit: contain;
+    .house-logo {
+        display: block;
+        height: auto;
     }
 
     .house-logo-fallback {
-        width: 44px;
-        height: 44px;
-        border-radius: 14px;
+        aspect-ratio: 3 / 2;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -223,68 +216,57 @@
         margin-top: 0.15rem;
     }
 
-    .entry-title {
+    .empty-state {
+        color: var(--text-light);
+        padding: 0.3rem 0.2rem 0;
+    }
+
+    .events {
+        margin-top: 1.25rem;
+    }
+
+    .events h3 {
+        margin: 0 0 0.65rem;
         color: var(--uwc-blue);
-        font-weight: 600;
+        font-size: 1.1rem;
     }
 
-    .entry-meta,
-    .entry-muted {
-        color: var(--text-light);
-        font-size: 0.86rem;
-        margin-top: 0.18rem;
-    }
-
-    .recent-result {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 1rem;
-        padding: 1rem 1.1rem;
-        background: #f8f9fa;
+    .events-table-wrap {
+        overflow-x: auto;
         border: 1px solid rgba(19, 58, 85, 0.08);
-        border-radius: 14px;
+        border-radius: 12px;
     }
 
-    .recent-result-label {
-        margin-bottom: 0.35rem;
+    .events-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .events-table th,
+    .events-table td {
+        padding: 0.75rem;
+        border-bottom: 1px solid rgba(19, 58, 85, 0.08);
+        vertical-align: top;
+    }
+
+    .events-table th {
+        background: #f8f9fa;
         color: var(--text-light);
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-    }
-
-    .recent-result-points {
-        min-width: 104px;
-        padding-left: 1rem;
-        border-left: 1px solid rgba(19, 58, 85, 0.1);
-        color: var(--uwc-green);
-        text-align: right;
-    }
-
-    .recent-result-points strong,
-    .recent-result-points span {
-        display: block;
-    }
-
-    .recent-result-points strong {
-        font-size: 1.5rem;
-        line-height: 1.1;
-    }
-
-    .recent-result-points span {
-        margin-top: 0.2rem;
-        color: var(--text-light);
-        font-size: 0.76rem;
-        font-weight: 700;
+        font-size: 0.78rem;
         letter-spacing: 0.04em;
         text-transform: uppercase;
     }
 
-    .empty-state {
-        color: var(--text-light);
-        padding: 0.3rem 0.2rem 0;
+    .events-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .event-points {
+        color: var(--uwc-blue);
+        font-weight: 700;
+        text-align: right;
+        white-space: nowrap;
     }
 
     @media (max-width: 760px) {
@@ -329,16 +311,10 @@
             border-radius: 13px;
         }
 
-        .house-logo {
+        .house-logo,
+        .house-logo-fallback {
             flex: 0 0 52px;
             width: 52px;
-            height: 52px;
-            border-radius: 14px;
-        }
-
-        .house-logo img {
-            width: 40px;
-            height: 40px;
         }
 
         .house-name {
@@ -373,20 +349,60 @@
             overflow-wrap: anywhere;
         }
 
-        .recent-result {
-            grid-template-columns: 1fr;
-            gap: 0.75rem;
-        }
-
-        .recent-result-points {
-            padding: 0.75rem 0 0;
-            border-top: 1px solid rgba(19, 58, 85, 0.1);
-            border-left: 0;
-            text-align: left;
-        }
-
         .empty-state {
             font-size: 0.92rem;
+        }
+
+        .events-table,
+        .events-table tbody,
+        .events-table tr,
+        .events-table td {
+            display: block;
+        }
+
+        .events-table thead {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        .events-table tbody tr {
+            padding: 0.75rem;
+            border-bottom: 1px solid rgba(19, 58, 85, 0.08);
+        }
+
+        .events-table tbody tr:last-child {
+            border-bottom: 0;
+        }
+
+        .events-table td {
+            display: grid;
+            grid-template-columns: 5.5rem minmax(0, 1fr);
+            gap: 0.5rem;
+            padding: 0.2rem 0;
+            border: 0;
+            font-size: 0.88rem;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+        }
+
+        .events-table td::before {
+            content: attr(data-label);
+            color: var(--text-light);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+        }
+
+        .events-table .event-points {
+            text-align: left;
         }
     }
 
@@ -406,15 +422,10 @@
             font-size: 0.95rem;
         }
 
-        .house-logo {
+        .house-logo,
+        .house-logo-fallback {
             flex-basis: 44px;
             width: 44px;
-            height: 44px;
-        }
-
-        .house-logo img {
-            width: 34px;
-            height: 34px;
         }
 
         .total-card span {
@@ -429,7 +440,7 @@
 <div class="breakdown-container">
     <div class="hero-section">
         <h1>House Points Breakdown</h1>
-        <p>See each house's current total and the points earned from its most recent released event.</p>
+        <p>See each house's current total and the points earned across its events.</p>
         {% if flash_message %}
         <div class="flash-banner">{{ flash_message }}</div>
         {% endif %}
@@ -437,20 +448,18 @@
 
     <div class="house-list">
         {% for house in houses %}
-        <section class="house-card{% if house.name in ['Ikhaya', 'Ikaya'] %} ikaya-house{% endif %}" style="--house-accent: {{ house.color }};">
+        <section id="house-{{ house.house_id }}" class="house-card{% if house.name in ['Ikhaya', 'Ikaya'] %} ikaya-house{% endif %}" style="--house-accent: {{ house.color }};">
             <div class="house-header">
                 <div class="house-meta">
-                    <div class="rank-pill">#{{ loop.index }}</div>
-                    <div class="house-logo">
-                        {% if house.logo_file %}
-                        <img src="{{ url_for('static', filename='house_logos/house-flags-3x2/' ~ house.logo_file) }}" alt="{{ house.name }} logo">
-                        {% else %}
-                        <div class="house-logo-fallback">{{ house.name[:1] }}</div>
-                        {% endif %}
-                    </div>
+                    <div class="rank-pill">{{ loop.index }}</div>
+                    {% if house.logo_file %}
+                    <img class="house-logo" src="{{ url_for('static', filename='house_logos/house-flags-3x2/' ~ house.logo_file) }}" alt="{{ house.name }} flag">
+                    {% else %}
+                    <div class="house-logo-fallback">{{ house.name[:1] }}</div>
+                    {% endif %}
                     <div>
                         <h2 class="house-name">{{ house.name }}</h2>
-                        <div class="house-id">{{ house.house_id }}</div>
+                        <div class="house-id">{{ 'P3' if house.name|lower == 'domus' and house.house_id == 'F0' else house.house_id }}</div>
                     </div>
                 </div>
                 <div class="totals">
@@ -469,30 +478,39 @@
                 </div>
             </div>
 
-            {% if house.latest_result %}
-            <div class="recent-result">
-                <div>
-                    <div class="recent-result-label">Most recent result</div>
-                    <div class="entry-title">{{ house.latest_result.event_name }}</div>
-                    {% for award in house.latest_result.awards %}
-                    <div class="entry-meta">{{ award.player_name }} · {{ award.position }}</div>
-                    {% endfor %}
-                    <div class="entry-muted">
-                        {% if house.latest_result.start_time %}
-                        {{ house.latest_result.start_time.strftime('%b %d, %Y · %H:%M') }} ·
-                        {% endif %}
-                        {{ house.latest_result.location }}
-                    </div>
+            {% set event_entries = house.entries|selectattr('type', 'equalto', 'event')|list %}
+            <div class="events">
+                <h3>Events</h3>
+                {% if event_entries %}
+                <div class="events-table-wrap">
+                    <table class="events-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Event</th>
+                                <th scope="col">Result</th>
+                                <th scope="col">Date / Place</th>
+                                <th scope="col" class="event-points">Points</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entry in event_entries %}
+                            <tr>
+                                <td data-label="Event">{{ entry.event_name }}</td>
+                                <td data-label="Result">{{ entry.player_name }} · {{ entry.category }} · {{ entry.position }}</td>
+                                <td data-label="Date / Place">
+                                    {% if entry.start_time %}{{ entry.start_time.strftime('%b %d, %Y · %H:%M') }} · {% endif %}
+                                    {{ entry.location }}
+                                </td>
+                                <td data-label="Points" class="event-points">{{ entry.points }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
-                <div class="recent-result-points">
-                    {% set recent_points = house.latest_result.points %}
-                    <strong>+{{ recent_points|int if recent_points == recent_points|int else recent_points }}</strong>
-                    <span>Points earned</span>
-                </div>
+                {% else %}
+                <div class="empty-state">No event points assigned to this house yet.</div>
+                {% endif %}
             </div>
-            {% else %}
-            <div class="empty-state">No released event result for this house yet.</div>
-            {% endif %}
         </section>
         {% endfor %}
     </div>

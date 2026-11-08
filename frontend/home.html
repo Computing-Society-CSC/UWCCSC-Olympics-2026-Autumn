@@ -6,6 +6,10 @@
 <style>
 
 
+    .main-content {
+        max-width: none;
+    }
+
     .container {
         max-width: 1280px;
         margin: 2rem auto;
@@ -75,9 +79,10 @@
     }
 
     .home-highlights {
+        --home-gutter: 2rem;
         position: relative;
-        width: auto;
-        margin: 0 0 3rem;
+        width: calc(100% + 2 * var(--home-gutter));
+        margin: 0 calc(-1 * var(--home-gutter)) 3rem;
         padding: 0;
     }
 
@@ -102,8 +107,7 @@
         gap: clamp(0.25rem, 1.5vw, 0.65rem);
         min-height: 3.5rem;
         padding: 0.4rem 0.5rem;
-        background: #fff;
-        border-top: 1px solid rgba(42, 62, 84, 0.08);
+        background: transparent;
     }
 
 
@@ -165,14 +169,14 @@
     .highlights-track {
         display: flex;
         align-items: stretch;
-        gap: 1rem;
+        gap: clamp(0.5rem, 1.2vw, 1rem);
         width: 100%;
         padding-inline: 0;
     }
 
     .highlight-card {
-        flex: 0 0 min(100%, 1100px);
-        width: min(100%, 1100px);
+        flex: 0 0 calc(100% - clamp(3rem, 8vw, 10rem));
+        width: calc(100% - clamp(3rem, 8vw, 10rem));
         box-sizing: border-box;
         min-height: 390px;
         padding: clamp(1.4rem, 3vw, 2rem);
@@ -240,7 +244,7 @@
     .welcome-badge {
         display: inline-block;
         background: rgba(5, 17, 35, 0.68);
-        border: 1px solid rgba(255, 255, 255, 0.55);
+       
         backdrop-filter: blur(8px);
         color: white;
         padding: 0.25rem 1rem;
@@ -269,55 +273,36 @@
         background: color-mix(in srgb, var(--uwc-blue) 10%, transparent);
     }
 
-    .olympics-countdown {
+    .olympics-day {
+        --day-color: #42578f;
+        display: grid;
+        place-items: center;
         width: 100%;
         max-width: 640px;
+        height: 120px;
         margin: 0 auto 2rem;
         padding: 0.9rem 1rem;
-        background: color-mix(in srgb, var(--uwc-blue) 6%, transparent);
-        border: 1px solid color-mix(in srgb, var(--uwc-blue) 9%, transparent);
+        background: color-mix(in srgb, var(--day-color) 6%, transparent);
+        border: 1px solid color-mix(in srgb, var(--day-color) 12%, transparent);
         border-radius: var(--border-radius-card);
-        color: #263746;
-    }
-
-    .countdown-clock {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: clamp(0.35rem, 2vw, 1rem);
-        font-variant-numeric: tabular-nums;
-        font-size: clamp(1.7rem, 4vw, 2.5rem);
-        font-weight: 300;
-        line-height: 1.1;
-    }
-
-    .countdown-heading {
-        margin-bottom: 0.4rem;
-        color: #263746;
-        font-size: 0.9rem;
-        font-weight: 600;
+        color: var(--day-color);
+        font-size: clamp(2.8rem, 6vw, 4.5rem);
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        line-height: 1;
         text-align: center;
     }
 
-    .countdown-unit {
-        display: grid;
-        justify-items: center;
-        gap: 0.2rem;
-    }
+    .olympics-day[data-day="1"] { --day-color: #bf3f5b; }
+    .olympics-day[data-day="2"] { --day-color: #237b77; }
+    .olympics-day[data-day="3"] { --day-color: #8056a3; }
+    .olympics-day[data-day="4"] { --day-color: #425eac; }
+    .olympics-day[data-day="5"] { --day-color: #c43e78; }
+    .olympics-day[data-day="6"] { --day-color: #b16420; }
 
-    .countdown-separator {
-        align-self: start;
-        padding-top: 0.02em;
-        color: rgba(38, 55, 70, 0.55);
-        font-weight: 300;
-    }
-
-    .countdown-label {
-        font-size: 0.65rem;
-        font-weight: 300;
-        letter-spacing: 0.08em;
-        line-height: 1;
-        text-transform: lowercase;
+    .olympics-day[data-day="outside"] {
+        font-size: clamp(1.45rem, 4vw, 2.5rem);
+        letter-spacing: -0.02em;
     }
 
     .welcome-logo {
@@ -416,6 +401,19 @@
         transition: all 0.3s;
         position: relative;
         overflow: hidden;
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .podium-card:hover {
+        transform: translateY(-4px);
+        box-shadow: var(--shadow-hover);
+    }
+
+    .podium-card:focus-visible,
+    .standing-row:focus-visible {
+        outline: 3px solid var(--uwc-green);
+        outline-offset: 3px;
     }
 
     .podium-card::before {
@@ -563,6 +561,14 @@
         background: white;
         border-radius: 12px;
         box-shadow: var(--shadow-subtle);
+        color: inherit;
+        text-decoration: none;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .standing-row:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-hover);
     }
 
     .standing-rank {
@@ -603,16 +609,22 @@
     }
 
     /* Today's events */
-    .today-schedule {
+    .today-schedule,
+    .results-card {
         display: flex;
         flex-direction: column;
         padding: clamp(1.4rem, 3vw, 2rem);
-        background: linear-gradient(145deg, #102d4b, #174b69);
+        background: linear-gradient(145deg, #104b35, #176948);
         border-color: rgba(255, 255, 255, 0.24);
         box-shadow: 0 16px 38px rgba(16, 45, 75, 0.25);
     }
 
-    .today-schedule .schedule-header h2 {
+    .results-card {
+        background: linear-gradient(145deg, #102f4c, #195476);
+    }
+
+    .today-schedule .schedule-header h2,
+    .results-card .schedule-header h2 {
         color: white;
     }
 
@@ -703,33 +715,14 @@
 
     .empty-schedule {
         grid-column: 1 / -1;
-        text-align: center;
-        padding: 2rem;
-        color: white;
-        font-style: italic;
-    }
-
-    .results-card {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        justify-content: center;
-        background: linear-gradient(145deg, #102d4b, #176b8a);
-        border-color: rgba(255, 255, 255, 0.24);
-        box-shadow: 0 16px 38px rgba(16, 45, 75, 0.28);
-    }
-
-    .results-heading {
-        margin-bottom: 0.75rem;
-        color: white;
-        font-size: clamp(1.8rem, 4vw, 2.5rem);
-        font-weight: 700;
+        color: var(--text-dark);
+        font-size: 1rem;
+        line-height: 1.5;
     }
 
     .results-copy {
-        max-width: 34rem;
-        color: rgba(255, 255, 255, 0.92);
-        font-size: 1.05rem;
+        color: var(--text-dark);
+        font-size: 1rem;
         line-height: 1.5;
     }
 
@@ -1039,30 +1032,19 @@
         }
     }
 
-    /* Full-bleed only where the page has no classic desktop scrollbar.
-       The width is based on the known gutters, never on 100vw. */
-    @media (max-width: 768px) {
+    /* Match the page shell's gutters so the carousel reaches both edges. */
+    @media (max-width: 900px) {
         .home-highlights {
-            --home-gutter: 1.5rem;
-            width: calc(100% + 2 * var(--home-gutter));
-            margin-left: calc(-1 * var(--home-gutter));
-            margin-right: calc(-1 * var(--home-gutter));
+            --home-gutter: 1rem;
         }
     }
 
     @media (max-width: 480px) {
         .home-highlights {
-            --home-gutter: 1.25rem;
+            --home-gutter: 0.75rem;
         }
     }
 
-    /* Wider than a phone: keep the carousel inside the page gutter and
-       center the 1100px card once there is room for it. */
-    @media (min-width: 769px) {
-        .highlights-track {
-            padding-inline: max(0px, calc((100% - 1100px) / 2));
-        }
-    }
 
     @media (prefers-reduced-motion: reduce) {
         .podium.is-animating .podium-item {
@@ -1090,25 +1072,8 @@
 </script>
 
 <div class="container">
-    <div class="olympics-countdown" id="olympics-countdown" role="timer" aria-label="Time remaining until the CSC Olympics begin">
-        <div class="countdown-heading">Countdown to the CSC Olympics</div>
-        <div class="countdown-clock" aria-hidden="true">
-            <div class="countdown-unit">
-                <span id="countdown-days">00</span>
-                <span class="countdown-label">days</span>
-            </div>
-            <span class="countdown-separator">:</span>
-            <div class="countdown-unit">
-                <span id="countdown-hours">00</span>
-                <span class="countdown-label">hours</span>
-            </div>
-            <span class="countdown-separator">:</span>
-            <div class="countdown-unit">
-                <span id="countdown-minutes">00</span>
-                <span class="countdown-label">minutes</span>
-            </div>
-        </div>
-    </div>
+    <div class="olympics-day" id="olympics-day" data-start-date="{{ olympics_start_date }}" data-day="{{ olympics_day if 1 <= olympics_day <= 6 else 'outside' }}" aria-live="polite">{% if olympics_day < 1 %}OLYMPICS COMING SOON{% elif olympics_day > 6 %}OLYMPICS COMPLETE{% else %}DAY {{ olympics_day }}{% endif %}</div>
+</div>
 
     <section class="home-highlights" aria-label="Olympics highlights">
         <div class="highlights-viewport" id="highlights-viewport" tabindex="0" aria-label="Scroll through Olympics highlights">
@@ -1142,15 +1107,21 @@
                             </div>
                             {% endfor %}
                         {% else %}
-                            <div class="empty-schedule">No events scheduled for today</div>
+                            <div class="schedule-item empty-schedule">No events scheduled for today</div>
                         {% endif %}
                     </div>
                     <a class="highlights-link" href="/timetable/">View full schedule</a>
                 </section>
 
                 <section class="highlight-card results-card" aria-labelledby="results-card-title">
-                    <h2 class="results-heading" id="results-card-title">Results Center</h2>
-                    <p class="results-copy">Catch up on event results, scores, and match details from across the Olympics.</p>
+                    <div class="schedule-header">
+                        <h2 id="results-card-title">Results Center</h2>
+                    </div>
+                    <div class="schedule-grid">
+                        <div class="schedule-item">
+                            <p class="results-copy">Catch up on event results, scores, and match details from across the Olympics.</p>
+                        </div>
+                    </div>
                     <a class="highlights-link" href="/results/">Explore results</a>
                 </section>
             </div>
@@ -1165,6 +1136,7 @@
         </div>
     </section>
 
+<div class="container">
     {% if flash_message %}
     <div class="flash-banner fade-up">{{ flash_message }}</div>
     {% endif %}
@@ -1183,7 +1155,7 @@
                 <div class="podium-fallback">{{ house.name[:1] }}</div>
                 {% endif %}
             </div>
-            <div class="podium-card">
+            <a class="podium-card" href="{{ url_for('house_points_breakdown') }}#house-{{ house.house_id }}" aria-label="View {{ house.name }} points breakdown">
                 <div class="podium-name">{{ house.name }}</div>
                 {% set hp = house.points %}
                 <div class="podium-points" data-target="{{ hp|int if hp == hp|int else hp }}">{{ hp|int if hp == hp|int else hp }}</div>
@@ -1193,7 +1165,7 @@
                     {% else %}3rd place
                     {% endif %}
                 </div>
-            </div>
+            </a>
         </div>
         {% endfor %}
     </div>
@@ -1201,7 +1173,7 @@
     {% if remaining_houses %}
     <div class="remaining-standings" aria-label="Other house standings">
         {% for house in remaining_houses %}
-        <div class="standing-row">
+        <a class="standing-row" href="{{ url_for('house_points_breakdown') }}#house-{{ house.house_id }}" aria-label="View {{ house.name }} points breakdown">
             <div class="standing-rank">{{ house.rank }}</div>
             {% if house.logo_file %}
             <img class="standing-flag" src="{{ url_for('static', filename='house_logos/house-flags-3x2/' ~ house.logo_file) }}" alt="{{ house.name }} flag">
@@ -1211,7 +1183,7 @@
             <div class="standing-name">{{ house.name }}</div>
             {% set hp = house.points %}
             <div class="standing-points">{{ hp|int if hp == hp|int else hp }}</div>
-        </div>
+        </a>
         {% endfor %}
     </div>
     {% endif %}
@@ -1386,11 +1358,10 @@
 
             var currentIndex = closestSlideIndex();
             setProgress(currentIndex, Boolean(restartProgress));
-            var autoplayDuration = logicalSlideIndex(currentIndex) === 0 ? 12000 : 7000;
             autoplayTimer = window.setTimeout(function() {
                 var index = closestSlideIndex();
                 centerPhysicalSlide(index + 1, true);
-            }, autoplayDuration);
+            }, 5000);
         }
 
         function pauseAutoplay() {
@@ -1481,11 +1452,6 @@
         setProgress(0, true);
         scheduleAutoplay(false);
 
-        var countdownDays = document.getElementById('countdown-days');
-        var countdownHours = document.getElementById('countdown-hours');
-        var countdownMinutes = document.getElementById('countdown-minutes');
-        var countdownBanner = document.getElementById('olympics-countdown');
-        var olympicsStart = new Date('{{ event_start_iso }}').getTime();
         var podium = document.querySelector('.podium');
         var podiumAnimationKey = 'uwccsc-podium-animation-shown';
 
@@ -1541,27 +1507,23 @@
             }
         }
 
-        function updateCountdown() {
-            var millisecondsRemaining = olympicsStart - Date.now();
-            if (millisecondsRemaining <= 0) {
-                countdownBanner.remove();
-                return false;
+        var olympicsDayBanner = document.getElementById('olympics-day');
+        var olympicsStartDay = Date.parse(olympicsDayBanner.dataset.startDate + 'T00:00:00Z');
+
+        function updateOlympicsDay() {
+            // Compare calendar days in China, regardless of the visitor's time zone.
+            var chinaDay = Math.floor((Date.now() + 8 * 60 * 60 * 1000) / 86400000);
+            var day = chinaDay - Math.floor(olympicsStartDay / 86400000) + 1;
+            var label = day < 1 ? 'OLYMPICS COMING SOON'
+                : day > 6 ? 'OLYMPICS COMPLETE' : 'DAY ' + day;
+            olympicsDayBanner.dataset.day = day >= 1 && day <= 6 ? String(day) : 'outside';
+            if (olympicsDayBanner.textContent !== label) {
+                olympicsDayBanner.textContent = label;
             }
-
-            var remainingMinutes = Math.ceil(millisecondsRemaining / 60000);
-            var days = Math.floor(remainingMinutes / 1440);
-            var hours = Math.floor((remainingMinutes % 1440) / 60);
-            var minutes = remainingMinutes % 60;
-
-            countdownDays.textContent = String(days).padStart(2, '0');
-            countdownHours.textContent = String(hours).padStart(2, '0');
-            countdownMinutes.textContent = String(minutes).padStart(2, '0');
-            return true;
         }
 
-        if (updateCountdown()) {
-            window.setInterval(updateCountdown, 1000);
-        }
+        updateOlympicsDay();
+        window.setInterval(updateOlympicsDay, 60000);
 
         var loader = document.getElementById('home-loader');
         if (!document.documentElement.classList.contains('home-loading')) {
