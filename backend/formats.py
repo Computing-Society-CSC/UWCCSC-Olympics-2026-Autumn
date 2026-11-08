@@ -16,8 +16,22 @@ behaviour byte for byte.
 DEFAULT_DRAW_SIZE = 12
 SUPPORTED_DRAW_SIZES = (10, 12, 14)
 
+# Individual sports that use the 10/14-player draw (2026 revision). An event for
+# one of these sports is a draw even if no ``format`` was saved yet.
+DRAW_GENERAL_TYPES = ('badminton', 'tennis', 'table_tennis', 'armwrestling')
+DRAW_SIZE_BY_GENDER = {'Male': 10, 'Female': 14}
+
 # Ordered pairs used by the 3-player round robin (matches 1, 2 and 3).
 ROUND_ROBIN_PAIRINGS = ((0, 1), (0, 2), (1, 2))
+
+
+def default_draw_size(event):
+    """Draw size implied by the sport and gender, or None for other events."""
+    if not isinstance(event, dict) or event.get('event_type') != 'general':
+        return None
+    if event.get('general_type') not in DRAW_GENERAL_TYPES:
+        return None
+    return DRAW_SIZE_BY_GENDER.get(event.get('gender') or 'Mixed', DEFAULT_DRAW_SIZE)
 
 
 def _pairs(key, label, entrants_in, matches, byes=0, source='winners'):
@@ -105,8 +119,12 @@ def plan_for(draw_size):
     return _PLANS[normalize_draw_size(draw_size)]
 
 
-def plan_for_event(event):
-    """Return the plan stored on an event, defaulting to the 12-house plan.
+def plan_for_event(event, has_matches=False):
+    """Return the event's plan.
+
+    Uses the saved ``format.draw_size`` first, then the sport/gender default for
+    individual draws that were created before the format field existed (only when
+    the event has no fixtures yet), and finally the legacy 12-house plan.
 
     Management/public routes hand over a model dict with ``extra`` merged to the
     top level, so ``format`` is looked up in both places.
@@ -118,7 +136,13 @@ def plan_for_event(event):
         extra = event.get('extra')
         fmt = extra.get('format') if isinstance(extra, dict) else None
     size = fmt.get('draw_size') if isinstance(fmt, dict) else None
-    return plan_for(size)
+    if size:
+        return plan_for(size)
+
+    default_size = default_draw_size(event)
+    if default_size is not None and not has_matches:
+        return plan_for(default_size)
+    return _PLANS[DEFAULT_DRAW_SIZE]
 
 
 def stage_by_key(plan, key):

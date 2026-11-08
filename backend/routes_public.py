@@ -1474,7 +1474,8 @@ def results_general_team_detail(event_id):
 
     houses = _all_houses()
     house_map = {h['_id']: h for h in houses}
-    plan = formats.plan_for_event(event)
+    has_matches = core.GeneralMatch.query.filter_by(event_id=event_obj_id).count() > 0
+    plan = formats.plan_for_event(event, has_matches=has_matches)
 
     def load_stage(round_key):
         rows = _rows_to_dicts(

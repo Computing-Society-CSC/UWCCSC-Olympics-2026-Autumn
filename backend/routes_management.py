@@ -156,9 +156,24 @@ def _default_event_category(event_type, general_type=None, track_field_type=None
 
 DRAW_FORMAT_KEY = 'format'
 
+# Individual sports that use the 10/14-player draw (2026 revision). Kept as
+# aliases so the fallback logic lives in one place (``formats``).
+DRAW_GENERAL_TYPES = formats.DRAW_GENERAL_TYPES
+DRAW_SIZE_BY_GENDER = formats.DRAW_SIZE_BY_GENDER
+DRAW_SIZE_FALLBACK = formats.DEFAULT_DRAW_SIZE
+
+
+def _default_draw_size(event):
+    """Draw size implied by the sport and gender, or None for other events."""
+    return formats.default_draw_size(event)
+
 
 def _event_draw_size(event):
     """Return the configured draw size, or None for a legacy 12-house event.
+
+    Order: saved ``format.draw_size`` → sport/gender default (only while the
+    event has no fixtures, so a bracket already in progress is never switched) →
+    None (legacy 12-house UI).
 
     ``_event_by_id`` returns the model dict with ``extra`` merged to the top
     level, so look for ``format`` in both places.
@@ -169,9 +184,17 @@ def _event_draw_size(event):
     if not isinstance(fmt, dict):
         extra = event.get('extra')
         fmt = extra.get(DRAW_FORMAT_KEY) if isinstance(extra, dict) else None
-    if not isinstance(fmt, dict) or not fmt.get('draw_size'):
+    if isinstance(fmt, dict) and fmt.get('draw_size'):
+        return formats.normalize_draw_size(fmt['draw_size'])
+
+    default_size = _default_draw_size(event)
+    if default_size is None:
         return None
-    return formats.normalize_draw_size(fmt['draw_size'])
+    event_id = event.get('_id') or event.get('id')
+    if event_id and core.GeneralMatch.query.filter_by(event_id=event_id).count():
+        # Existing (legacy) bracket: keep its UI instead of switching mid-event.
+        return None
+    return default_size
 
 
 def _draw_plan(event):
@@ -682,6 +705,12 @@ def management_create_event(key):
             new_event.update({
                 'general_type': general_type
             })
+            if general_type in DRAW_GENERAL_TYPES:
+                # Individual draws: 10 players for male, 14 for female events.
+                new_event['format'] = {
+                    'draw_size': DRAW_SIZE_BY_GENDER.get(gender, DRAW_SIZE_FALLBACK),
+                    'bye_rule': 'points_diff',
+                }
 
         # Track & Field section
         elif event_type == 'track_field':
