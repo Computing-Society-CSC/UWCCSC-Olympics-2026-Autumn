@@ -39,6 +39,7 @@
             {% if draw_mode %}
             {% for row in draw_rows %}
             <div class="draw-row">
+                <div class="draw-number">Match {{ row.index }}</div>
                 <div class="draw-side">
                     <select name="match{{ row.index }}_house1" class="house-pick">
                         <option value="" {% if not row.house1 %}selected{% endif %}>Select house…</option>
@@ -255,10 +256,19 @@
         color: var(--text-light);
         font-size: 0.85rem;
     }
+    .draw-number {
+        grid-column: 1 / -1;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--text-light);
+    }
     @media (max-width: 560px) {
         .draw-row {
             grid-template-columns: minmax(0, 1fr);
             gap: 0.35rem;
+            padding: 0.75rem 0;
         }
         .draw-vs {
             text-align: center;
