@@ -7,6 +7,7 @@
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 1</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {{ event.general_type|replace('_', ' ')|title }}{% if event.gender %} · {{ event.gender }}{% endif %} ·
                 {% if draw_mode %}{{ plan.label }} · {{ first_stage_matches }} first-round matches{% else %}12 houses paired • Winners advance{% endif %}
             </p>
         </div>

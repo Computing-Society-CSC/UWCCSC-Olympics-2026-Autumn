@@ -55,7 +55,10 @@
     <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Semifinals &amp; Finals</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">{{ plan.label }} · final stage from Round 2</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {{ event.general_type|replace('_', ' ')|title }}{% if event.gender %} · {{ event.gender }}{% endif %} ·
+                {{ plan.label }} · final stage from Round 2
+            </p>
         </div>
         <div class="page-actions">
             <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Round 2</a>

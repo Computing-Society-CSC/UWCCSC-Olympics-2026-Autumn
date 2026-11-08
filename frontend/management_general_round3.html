@@ -7,6 +7,7 @@
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 3</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {{ event.general_type|replace('_', ' ')|title }}{% if event.gender %} · {{ event.gender }}{% endif %} ·
                 Round robin among top 3
             </p>
         </div>

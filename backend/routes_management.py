@@ -128,6 +128,24 @@ def _get_or_create(model, filters):
     return row
 
 
+def _sport_mentioned_in_name(name):
+    """Best guess at the individual sport named in an event title.
+
+    Used only to warn when the name and the selected general type disagree
+    (e.g. "Badminton (Male)" created as Tennis), which changes the scoring UI.
+    """
+    text = (name or '').lower()
+    if 'badminton' in text:
+        return 'badminton'
+    if 'table tennis' in text or 'tabletennis' in text:
+        return 'table_tennis'
+    if 'tennis' in text:
+        return 'tennis'
+    if 'arm wrestling' in text or 'armwrestling' in text:
+        return 'armwrestling'
+    return None
+
+
 def _default_event_category(event_type, general_type=None, track_field_type=None,
                             swimming_type=None, archery_darts_type=None):
     """Return the rulebook category for a sport.
@@ -803,6 +821,18 @@ def management_create_event(key):
         _create_event_from_data(new_event)
         if duplicate_note:
             flash(f"Warning: {duplicate_note}", 'error')
+
+        # The name and the selected general type drive different scoring UIs;
+        # warn when they disagree (e.g. "Badminton (Male)" saved as Tennis).
+        if event_type == 'general':
+            mentioned = _sport_mentioned_in_name(name)
+            selected = new_event.get('general_type')
+            if mentioned and selected and mentioned != selected:
+                flash(
+                    f"Warning: the name looks like {mentioned.replace('_', ' ')} but the type is "
+                    f"{selected.replace('_', ' ')}. Edit the event if the scoring rules should be the other sport.",
+                    'error'
+                )
         if core.Event.query.filter_by(name=name).count() > 1:
             flash('Warning: another event with the same name already exists. Check for a duplicate.', 'info')
         flash('Event created successfully!', 'success')

@@ -7,6 +7,7 @@
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 2</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {{ event.general_type|replace('_', ' ')|title }}{% if event.gender %} · {{ event.gender }}{% endif %} ·
                 {% if stage2 and stage2.byes %}
                 Winners paired in order; one winner gets a bye (largest Round 1 points difference)
                 {% else %}
