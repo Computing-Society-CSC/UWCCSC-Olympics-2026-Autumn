@@ -3809,21 +3809,8 @@ def management_general_round1(key, event_id):
         flash('This page is only for General events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
-    # Draw size is chosen here now: the Round 1 sheet is the single place that
-    # defines the bracket, so a separate entrants step is no longer required.
-    requested_size = request.args.get('draw_size')
-    if requested_size and _event_draw_size(event) is not None \
-            and not core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='1').count():
-        normalized = formats.normalize_draw_size(requested_size)
-        _store_event_extra(event_obj_id, {
-            'format': {'draw_size': normalized, 'bye_rule': 'points_diff'},
-        })
-        core.db.session.commit()
-        flash(f'Draw size set to {normalized}.', 'info')
-        return redirect(url_for('management_general_round1', key=key, event_id=event_id))
-
-    event = _event_by_id(event_id)
-
+    # The bracket type follows the sport and gender (male 10 / female 14 for the
+    # individual sports), so no manual draw-size step is needed here.
     houses = _all_houses(core.House.name)
     entrants = _event_entrants(event_obj_id)
     draw_size = _event_draw_size(event)
@@ -3895,10 +3882,15 @@ def management_general_round1(key, event_id):
                                 or not _house_by_id(house1_id) or not _house_by_id(house2_id):
                             flash('Choose a house for both sides of every match.', 'error')
                             return redirect(request.url)
-                        slots.append((2 * i - 1, house1_id,
-                                      (request.form.get(f'match{i}_name1') or '').strip() or None))
-                        slots.append((2 * i, house2_id,
-                                      (request.form.get(f'match{i}_name2') or '').strip() or None))
+                        # Names are only needed in the 14-player draw, where one
+                        # house can enter two players.
+                        if draw_size == 14:
+                            name1 = (request.form.get(f'match{i}_name1') or '').strip() or None
+                            name2 = (request.form.get(f'match{i}_name2') or '').strip() or None
+                        else:
+                            name1 = name2 = None
+                        slots.append((2 * i - 1, house1_id, name1))
+                        slots.append((2 * i, house2_id, name2))
 
                     core.EventEntrant.query.filter_by(event_id=event_obj_id).delete()
                     for slot_no, house_id, player_name in slots:
@@ -3909,6 +3901,13 @@ def management_general_round1(key, event_id):
                             player_name=player_name,
                             status='active',
                         ))
+                    core.db.session.commit()
+
+                    # Persist the bracket type so later rounds keep the same plan
+                    # even for events created before the format field existed.
+                    _store_event_extra(event_obj_id, {
+                        'format': {'draw_size': draw_size, 'bye_rule': 'points_diff'},
+                    })
                     core.db.session.commit()
 
                     entrants = _event_entrants(event_obj_id)

@@ -20,22 +20,17 @@
         <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">🛠️ Setup Round 1 Matchups</h4>
         <p style="color: var(--text-light); margin: 0;">
             {% if draw_mode %}
-            Pick the house and, if you want it shown on the bracket, the participant's name for both sides of each
-            match. The row order is the published schedule order; the same house may appear twice (e.g. two players
-            from an all-girls house).
+                {% if plan.draw_size == 14 %}
+                Pick the house and the participant's name for both sides of each match. Names are needed here because a
+                house can enter two players; the row order is the published schedule order.
+                {% else %}
+                Pick the house for both sides of each match. The row order is the published schedule order; names are
+                only used in the 14-player draw.
+                {% endif %}
             {% else %}
             Use N/A for empty slots (e.g., Domus not participating).
             {% endif %}
         </p>
-        {% if draw_mode %}
-        <div class="draw-size">
-            <span>Draw size:</span>
-            {% for size in [10, 12, 14] %}
-            <a href="?draw_size={{ size }}"
-               class="{% if plan.draw_size == size %}active{% endif %}">{{ size }} players</a>
-            {% endfor %}
-        </div>
-        {% endif %}
     </div>
 
     <form method="POST">
@@ -49,8 +44,10 @@
                         <option value="{{ h._id }}" {% if row.house1 == h._id %}selected{% endif %}>{{ h.name }} ({{ h._id }})</option>
                         {% endfor %}
                     </select>
+                    {% if plan.draw_size == 14 %}
                     <input type="text" name="match{{ row.index }}_name1" value="{{ row.name1 }}"
                            placeholder="Participant name (optional)">
+                    {% endif %}
                 </div>
                 <div class="draw-vs">VS</div>
                 <div class="draw-side">
@@ -59,8 +56,10 @@
                         <option value="{{ h._id }}" {% if row.house2 == h._id %}selected{% endif %}>{{ h.name }} ({{ h._id }})</option>
                         {% endfor %}
                     </select>
+                    {% if plan.draw_size == 14 %}
                     <input type="text" name="match{{ row.index }}_name2" value="{{ row.name2 }}"
                            placeholder="Participant name (optional)">
+                    {% endif %}
                 </div>
             </div>
             {% endfor %}
