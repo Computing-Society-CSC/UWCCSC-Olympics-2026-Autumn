@@ -12,6 +12,7 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import and_, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from pathlib import Path
+from .time_utils import china_now
 
 # Load all variable settings (keys, MySQL credentials, ports, and event times) from .env; see config.py.
 from .config import (  # noqa: F401
@@ -334,7 +335,7 @@ def inject_house_order():
 
 def update_match_status():
     with app.app_context():
-        now = datetime.now()
+        now = china_now()
 
         Event.query.filter(
             and_(Event.start_time <= now, Event.end_time >= now, Event.status == 0)

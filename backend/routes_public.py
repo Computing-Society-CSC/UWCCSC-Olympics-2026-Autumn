@@ -1,10 +1,11 @@
 # routes_public.py - public routes, api, and error handlers
-from flask import render_template, request, redirect, url_for, jsonify, flash
-from datetime import datetime, timedelta, timezone
+from flask import render_template, request, redirect, url_for, jsonify, flash, make_response
+from datetime import datetime, timedelta
 import os
 from sqlalchemy import and_, or_
 from . import core
 from . import formats
+from .time_utils import china_now
 from .timetable_details import TIMETABLE_BRACKETS, TIMETABLE_DETAILS
 from .timetable_results import resolve_timetable_brackets
 from .helpers import (
@@ -148,7 +149,7 @@ def _get_house_logo_lookup():
 
 
 def _get_public_points_context():
-    today = datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d')
+    today = china_now().strftime('%Y-%m-%d')
     schedule = get_event_dates()
     final_day = schedule['day6']
     is_final_day = today == final_day
@@ -395,7 +396,7 @@ def _build_public_house_points_breakdown():
 def home():
     houses, public_context = _build_public_house_points_breakdown()
     olympics_start_date = get_event_dates()['day1']
-    china_today = datetime.now(timezone(timedelta(hours=8))).date()
+    china_today = china_now().date()
     olympics_day = (china_today - datetime.strptime(olympics_start_date, '%Y-%m-%d').date()).days + 1
     today = public_context['today']
     is_final_day = public_context['is_final_day']
@@ -574,15 +575,17 @@ def timetable():
             'events': events,
             'empty_columns': max(column_count - len(events), 0),
         })
-    return render_template(
+    response = make_response(render_template(
         'timetable.html',
         route='timetable',
         timetable_days=timetable_days,
         column_count=column_count,
         timetable_details=TIMETABLE_DETAILS,
         timetable_brackets=_timetable_brackets_with_results(event_dates),
-        today_iso=datetime.now().strftime('%Y-%m-%d'),
-    )
+        today_iso=china_now().strftime('%Y-%m-%d'),
+    ))
+    response.cache_control.no_store = True
+    return response
 
 
 @core.app.route('/breakdown/')
@@ -1868,7 +1871,7 @@ def utility_processor():
             f"{end_date.strftime('%B')} {end_date.day}, {end_date.year}"
         )
     return dict(
-        now=datetime.now,
+        now=china_now,
         event_date_range=event_date_range,
     )
 

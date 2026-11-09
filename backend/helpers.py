@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 import re
 from flask import redirect, url_for, g
 from . import core
+from .time_utils import china_now
 
 _UNSET = object()
 
@@ -190,4 +191,4 @@ def get_event_start_time():
 
 
 def is_final_day_released():
-    return datetime.now() >= get_release_time()
+    return china_now() >= get_release_time()

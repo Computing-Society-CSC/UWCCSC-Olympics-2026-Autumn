@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import inspect, text
 from . import core
 from . import formats
+from .time_utils import china_now
 
 
 def _model_to_dict(row):
@@ -2658,7 +2659,7 @@ def management_release_time(key):
     return render_template('management_release_time.html',
                          key=key,
                          current_time=release_time.strftime('%Y-%m-%d %H:%M:%S'),
-                         now=datetime.now(),
+                         now=china_now(),
                          release_time=release_time,
                          start_date=schedule['day1'],
                          start_time=start_time,
