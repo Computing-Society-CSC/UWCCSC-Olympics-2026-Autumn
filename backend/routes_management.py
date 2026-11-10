@@ -3168,14 +3168,14 @@ def management_archery_darts_qualifying(key, event_id):
                         _apply_fields(row, data)
                         core.db.session.add(row)
                     core.db.session.commit()
-                except SQLAlchemyError:
+                except SQLAlchemyError as exc:
                     core.db.session.rollback()
                     core.app.logger.exception(
                         'Unable to rebuild darts finals for event %s', event_obj_id
                     )
                     flash(
-                        'Finals were not rebuilt because of a database error. '
-                        'Please check the server log.',
+                        'Qualifying scores were saved, but the finals bracket was '
+                        f'not rebuilt because of a database error: {exc}',
                         'error'
                     )
                     return redirect(request.url)
