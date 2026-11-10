@@ -1,10 +1,49 @@
 # routes_management.py - management and admin routes
 from flask import render_template, request, redirect, url_for, jsonify, flash
 from datetime import datetime
+from html import escape
 from sqlalchemy import inspect, text
+from sqlalchemy.exc import SQLAlchemyError
 from . import core
 from . import formats
 from .time_utils import china_now
+
+
+@core.app.errorhandler(500)
+def _management_error_page(error):
+    """Expose the real error on the password-protected management pages.
+
+    A live event should not fail with a blank "Internal Server Error" while the
+    operator cannot reach the server log.  Public pages keep the generic page;
+    management paths (which contain the secret key) show the exception message
+    so it can be copied into a bug report.
+    """
+    try:
+        core.db.session.rollback()
+    except Exception:
+        pass
+    original = getattr(error, 'original_exception', None) or error
+    summary = f'{type(original).__name__}: {original}'
+    core.app.logger.error('Unhandled error on %s: %s', request.path, summary)
+
+    if '/management/' in request.path:
+        return (
+            '<!doctype html><html><head><meta charset="utf-8">'
+            '<title>Management error</title></head>'
+            '<body style="font-family: sans-serif; padding: 2rem; max-width: 960px; margin: auto;">'
+            '<h1 style="color: #b00020;">管理后台出错了 / Management error</h1>'
+            '<p>请把下面这段错误信息复制发给开发者。</p>'
+            '<pre style="white-space: pre-wrap; background: #f5f5f5; '
+            'padding: 1rem; border-radius: 8px; overflow-wrap: anywhere;">'
+            f'{escape(summary)}</pre>'
+            '<p><a href="javascript:history.back()">返回上一页 / Back</a></p>'
+            '</body></html>',
+            500,
+        )
+    return (
+        '<!doctype html><html><body><h1>Internal Server Error</h1></body></html>',
+        500,
+    )
 
 
 def _model_to_dict(row):
@@ -870,6 +909,32 @@ def _track_field_time_total(minutes_raw, seconds_raw):
 def _is_na(value):
     v = (value or '').strip().upper()
     return v in {'NA', 'N/A', 'DNF'}
+
+
+def _parse_precision_score(raw):
+    """Parse an archery/darts qualifying score without raising a 500.
+
+    The score field is deliberately free text so managers can type N/A or DNF.
+    Mobile keyboards also produce values such as ``45.0`` or a comma-separated
+    number, so accept whole-number decimals and report anything else as a
+    normal validation error.
+    """
+    text = (raw or '').strip()
+    if text == '':
+        return None, 'skip'
+    if _is_na(text):
+        return None, 'dnf'
+    try:
+        return int(text), 'completed'
+    except ValueError:
+        value = text.replace(',', '')
+        try:
+            number = float(value)
+        except ValueError:
+            raise ValueError(f"'{text}' is not a whole number.")
+        if not number.is_integer():
+            raise ValueError(f"'{text}' is not a whole number.")
+        return int(number), 'completed'
 
 
 def _parse_time_with_status(minutes_raw, seconds_raw):
@@ -2954,10 +3019,19 @@ def management_archery_darts_qualifying(key, event_id):
         for house in houses:
             score_key = f"score_{house['_id']}"
             score_raw = request.form.get(score_key, '')
-            if score_raw.strip() == '':
+            try:
+                score, score_status = _parse_precision_score(score_raw)
+            except ValueError as exc:
+                core.db.session.rollback()
+                flash(f'Score for {house["name"]} was not saved: {exc}', 'error')
+                return redirect(request.url)
+            if score_status == 'skip':
                 continue
-            row = _get_or_create(core.ArcheryDartsQualifying, {'event_id': event_obj_id, 'house_id': house['_id']})
-            if _is_na(score_raw):
+            row = _get_or_create(
+                core.ArcheryDartsQualifying,
+                {'event_id': event_obj_id, 'house_id': house['_id']}
+            )
+            if score_status == 'dnf':
                 _apply_fields(row, {
                     'score': None,
                     'status': 'dnf',
@@ -2966,7 +3040,6 @@ def management_archery_darts_qualifying(key, event_id):
                     'house_name': house['name']
                 })
                 continue
-            score = int(score_raw)
             _apply_fields(row, {
                 'score': score,
                 'status': 'completed',
@@ -2994,6 +3067,18 @@ def management_archery_darts_qualifying(key, event_id):
 
         if len(qualifiers) >= 4:
             top4 = qualifiers[:4]
+            known_house_ids = {house['_id'] for house in houses}
+            orphaned = [q for q in top4 if q['house_id'] not in known_house_ids]
+            if orphaned:
+                missing_names = ', '.join(
+                    q.get('house_name') or q['house_id'] for q in orphaned
+                )
+                flash(
+                    'Finals were not rebuilt because these qualifying Houses no '
+                    f'longer exist: {missing_names}.',
+                    'error'
+                )
+                return redirect(request.url)
             expected_pairings = (
                 (top4[0]['house_id'], top4[3]['house_id']),
                 (top4[1]['house_id'], top4[2]['house_id']),
@@ -3076,12 +3161,24 @@ def management_archery_darts_qualifying(key, event_id):
                         'status': 'scheduled'
                     }
                 ]
-                core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id).delete()
-                for data in finals_matches:
-                    row = core.ArcheryDartsFinal()
-                    _apply_fields(row, data)
-                    core.db.session.add(row)
-                core.db.session.commit()
+                try:
+                    core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id).delete()
+                    for data in finals_matches:
+                        row = core.ArcheryDartsFinal()
+                        _apply_fields(row, data)
+                        core.db.session.add(row)
+                    core.db.session.commit()
+                except SQLAlchemyError:
+                    core.db.session.rollback()
+                    core.app.logger.exception(
+                        'Unable to rebuild darts finals for event %s', event_obj_id
+                    )
+                    flash(
+                        'Finals were not rebuilt because of a database error. '
+                        'Please check the server log.',
+                        'error'
+                    )
+                    return redirect(request.url)
                 if existing_finals:
                     flash(
                         'Qualifying scores recorded! The top 4 changed, so the finals '
