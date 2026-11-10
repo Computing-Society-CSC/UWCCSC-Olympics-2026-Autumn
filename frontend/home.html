@@ -208,9 +208,6 @@
         position: absolute;
         z-index: -1;
         inset: 0;
-<<<<<<< HEAD
-        background: linear-gradient(0deg, rgba(5, 17, 35, 0.4), transparent 68%);
-=======
         background: linear-gradient(90deg, rgba(5, 17, 35, 0.8), rgba(5, 17, 35, 0.3) 75%),
                     linear-gradient(0deg, rgba(5, 17, 35, 0.35), transparent 68%);
         pointer-events: none;
@@ -224,7 +221,6 @@
         height: 100%;
         object-fit: cover;
         object-position: center;
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
         pointer-events: none;
     }
 
@@ -994,13 +990,10 @@
             padding-right: 0.5rem;
         }
 
-<<<<<<< HEAD
-=======
         .welcome-card::after {
             background: rgba(5, 17, 35, 0.58);
         }
 
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
         .welcome-details {
             flex-direction: column;
             text-align: center;
@@ -1215,10 +1208,7 @@
         <div class="highlights-viewport" id="highlights-viewport" tabindex="0" aria-label="Scroll through Olympics highlights">
             <div class="highlights-track">
                 <article class="highlight-card welcome-card" id="welcome-highlight" aria-label="Welcome to the Olympics">
-<<<<<<< HEAD
-=======
                     <video class="welcome-video" data-src="{{ url_for('static', filename='Promo.mp4', v='51625d5e3418') }}" muted loop playsinline preload="none" aria-hidden="true"></video>
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                     <div class="welcome-details">
                         <div class="welcome-text">
                             <h1>United by competition,<br>inspired by each other</h1>
@@ -1229,11 +1219,7 @@
                     </div>
                 </article>
 
-<<<<<<< HEAD
-                <section class="highlight-card today-schedule" id="today-schedule" aria-labelledby="today-schedule-title">
-=======
                 <section class="highlight-card today-schedule" id="today-schedule" data-schedule-date="{{ today_iso }}" aria-labelledby="today-schedule-title">
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                     <div class="schedule-header">
                         <h2 id="today-schedule-title">Today's Schedule</h2>
                         <div class="schedule-date">{{ today_date or event_date_range }}</div>
@@ -1243,15 +1229,9 @@
                         {% if today_events %}
                             {% for event in today_events %}
                             <div class="schedule-item">
-<<<<<<< HEAD
-                                <div class="schedule-time">{{ event.start_time.strftime('%H:%M') if event.start_time else 'TBD' }}</div>
-                                <div class="schedule-info">
-                                    <div class="schedule-name">{{ event.name }}</div>
-=======
                                 <div class="schedule-time">{{ event.schedule_time }}</div>
                                 <div class="schedule-info">
                                     <div class="schedule-name">{{ event.schedule_name or event.name }}</div>
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                                     <div class="schedule-location">{{ event.location or 'TBD' }}</div>
                                 </div>
                             </div>
@@ -1406,8 +1386,6 @@
         track.appendChild(afterClones);
         slides = Array.prototype.slice.call(track.querySelectorAll('.highlight-card'));
 
-<<<<<<< HEAD
-=======
         function updateWelcomeVideo() {
             var activeSlide = slides[closestSlideIndex()];
             track.querySelectorAll('.welcome-video').forEach(function(video) {
@@ -1426,7 +1404,6 @@
             });
         }
 
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
         function targetScrollLeft(slide) {
             var viewportRect = viewport.getBoundingClientRect();
             var slideRect = slide.getBoundingClientRect();
@@ -1542,18 +1519,11 @@
 
             var currentIndex = closestSlideIndex();
             setProgress(currentIndex, Boolean(restartProgress));
-<<<<<<< HEAD
-            autoplayTimer = window.setTimeout(function() {
-                var index = closestSlideIndex();
-                centerPhysicalSlide(index + 1, true);
-            }, 5000);
-=======
             var delay = logicalSlideIndex(currentIndex) === 0 ? 15000 : 5000;
             autoplayTimer = window.setTimeout(function() {
                 var index = closestSlideIndex();
                 centerPhysicalSlide(index + 1, true);
             }, delay);
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
         }
 
         function pauseAutoplay() {
@@ -1610,10 +1580,7 @@
             window.clearTimeout(scrollSettleTimer);
             var settledIndex = normalizeLoopPosition();
             setProgress(settledIndex, true);
-<<<<<<< HEAD
-=======
             updateWelcomeVideo();
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
             scheduleAutoplay(false);
         }
 
@@ -1629,17 +1596,11 @@
         viewport.addEventListener('touchend', resumeAutoplay, { passive: true });
         viewport.addEventListener('touchcancel', resumeAutoplay, { passive: true });
         document.addEventListener('visibilitychange', function() {
-<<<<<<< HEAD
-            scheduleAutoplay(!document.hidden);
-        });
-        reducedMotion.addEventListener('change', function() {
-=======
             updateWelcomeVideo();
             scheduleAutoplay(!document.hidden);
         });
         reducedMotion.addEventListener('change', function() {
             updateWelcomeVideo();
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
             scheduleAutoplay(!reducedMotion.matches);
         });
         window.addEventListener('resize', function() {
@@ -1648,10 +1609,7 @@
                 var logicalIndex = logicalSlideIndex(closestSlideIndex());
                 jumpToPhysicalSlide(slideCount + logicalIndex);
                 setProgress(logicalIndex, true);
-<<<<<<< HEAD
-=======
                 updateWelcomeVideo();
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                 scheduleAutoplay(false);
             }, 120);
         });
@@ -1664,10 +1622,7 @@
             var index = targets[window.location.hash];
             jumpToPhysicalSlide(slideCount + index);
             setProgress(index, true);
-<<<<<<< HEAD
-=======
             updateWelcomeVideo();
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
             scheduleAutoplay(false);
             return true;
         }
@@ -1676,10 +1631,7 @@
         if (!openHighlightFromHash()) {
             jumpToPhysicalSlide(slideCount);
             setProgress(0, true);
-<<<<<<< HEAD
-=======
             updateWelcomeVideo();
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
             scheduleAutoplay(false);
         }
 
@@ -1756,8 +1708,6 @@
         updateOlympicsDay();
         window.setInterval(updateOlympicsDay, 60000);
 
-<<<<<<< HEAD
-=======
         var scheduleCard = document.getElementById('today-schedule');
         var scheduleRefreshPending = false;
 
@@ -1793,7 +1743,6 @@
             if (!document.hidden) refreshScheduleForNewDay();
         });
 
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
         var loader = document.getElementById('home-loader');
         if (!document.documentElement.classList.contains('home-loading')) {
             loader.remove();

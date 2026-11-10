@@ -531,11 +531,7 @@
         <tbody>
             {% for day in timetable_days %}
             {% set day_index = loop.index %}
-<<<<<<< HEAD
-            <tr{% if day.iso_date == today_iso %} class="is-today"{% endif %} style="--day-accent: {{ day.accent }};">
-=======
             <tr data-date="{{ day.iso_date }}"{% if day.iso_date == today_iso %} class="is-today"{% endif %} style="--day-accent: {{ day.accent }};">
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                 <th scope="row" class="day-cell">
                     <span class="day-weekday">{{ day.weekday }}</span>
                     <span class="day-date">{{ day.date }}</span>
@@ -620,8 +616,6 @@
 
 {% block js_script %}
 <script>
-<<<<<<< HEAD
-=======
     function updateTimetableToday() {
         const chinaDate = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
         document.querySelectorAll('.schedule-table tbody tr[data-date]').forEach((row) => {
@@ -643,7 +637,6 @@
     updateTimetableToday();
     setInterval(updateTimetableToday, 60000);
 
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
     let timetableRefreshInFlight = false;
 
     async function refreshTimetableBrackets() {
@@ -679,14 +672,10 @@
         if (!document.hidden) refreshTimetableBrackets();
     }, 30000);
     document.addEventListener('visibilitychange', () => {
-<<<<<<< HEAD
-        if (!document.hidden) refreshTimetableBrackets();
-=======
         if (!document.hidden) {
             updateTimetableToday();
             refreshTimetableBrackets();
         }
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
     });
 </script>
 {% endblock %}

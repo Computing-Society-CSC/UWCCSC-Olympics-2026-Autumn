@@ -1,11 +1,6 @@
 # routes_management.py - management and admin routes
 from flask import render_template, request, redirect, url_for, jsonify, flash
 from datetime import datetime
-<<<<<<< HEAD
-from sqlalchemy import inspect, text
-from . import core
-from . import formats
-=======
 from html import escape
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -49,7 +44,6 @@ def _management_error_page(error):
         '<!doctype html><html><body><h1>Internal Server Error</h1></body></html>',
         500,
     )
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
 
 
 def _model_to_dict(row):
@@ -917,8 +911,6 @@ def _is_na(value):
     return v in {'NA', 'N/A', 'DNF'}
 
 
-<<<<<<< HEAD
-=======
 def _parse_precision_score(raw):
     """Parse an archery/darts qualifying score without raising a 500.
 
@@ -945,7 +937,6 @@ def _parse_precision_score(raw):
         return int(number), 'completed'
 
 
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
 def _parse_time_with_status(minutes_raw, seconds_raw):
     minutes_raw = (minutes_raw or '').strip()
     seconds_raw = (seconds_raw or '').strip()
@@ -2733,11 +2724,7 @@ def management_release_time(key):
     return render_template('management_release_time.html',
                          key=key,
                          current_time=release_time.strftime('%Y-%m-%d %H:%M:%S'),
-<<<<<<< HEAD
-                         now=datetime.now(),
-=======
                          now=china_now(),
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                          release_time=release_time,
                          start_date=schedule['day1'],
                          start_time=start_time,
@@ -3032,12 +3019,6 @@ def management_archery_darts_qualifying(key, event_id):
         for house in houses:
             score_key = f"score_{house['_id']}"
             score_raw = request.form.get(score_key, '')
-<<<<<<< HEAD
-            if score_raw.strip() == '':
-                continue
-            row = _get_or_create(core.ArcheryDartsQualifying, {'event_id': event_obj_id, 'house_id': house['_id']})
-            if _is_na(score_raw):
-=======
             try:
                 score, score_status = _parse_precision_score(score_raw)
             except ValueError as exc:
@@ -3051,7 +3032,6 @@ def management_archery_darts_qualifying(key, event_id):
                 {'event_id': event_obj_id, 'house_id': house['_id']}
             )
             if score_status == 'dnf':
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                 _apply_fields(row, {
                     'score': None,
                     'status': 'dnf',
@@ -3060,10 +3040,6 @@ def management_archery_darts_qualifying(key, event_id):
                     'house_name': house['name']
                 })
                 continue
-<<<<<<< HEAD
-            score = int(score_raw)
-=======
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
             _apply_fields(row, {
                 'score': score,
                 'status': 'completed',
@@ -3078,12 +3054,6 @@ def management_archery_darts_qualifying(key, event_id):
         ).all())
         qualifiers.sort(key=lambda x: x['score'], reverse=True)
 
-<<<<<<< HEAD
-        # Reset ranks/qualification, then apply top 4
-        for q in core.ArcheryDartsQualifying.query.filter_by(event_id=event_obj_id).all():
-            q.rank = None
-            _apply_fields(q, {'qualified': False})
-=======
         # Reset ranks/qualification, then apply top 4. Flush the NULL ranks
         # before assigning the new ones so a unique rank index (present on some
         # older databases) cannot collide while the order changes.
@@ -3091,7 +3061,6 @@ def management_archery_darts_qualifying(key, event_id):
             q.rank = None
             _apply_fields(q, {'qualified': False})
         core.db.session.flush()
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
         for idx, q in enumerate(qualifiers):
             row = core.db.session.get(core.ArcheryDartsQualifying, q['_id'])
             if row:
@@ -3101,71 +3070,6 @@ def management_archery_darts_qualifying(key, event_id):
 
         if len(qualifiers) >= 4:
             top4 = qualifiers[:4]
-<<<<<<< HEAD
-            # match_number is NOT NULL; assign it explicitly in the same order as round.
-            finals_matches = [
-                {
-                    'event_id': event_obj_id,
-                    'match_number': 1,
-                    'round': 'semi1',
-                    'house1_id': top4[0]['house_id'],
-                    'house1_name': top4[0]['house_name'],
-                    'house2_id': top4[3]['house_id'],
-                    'house2_name': top4[3]['house_name'],
-                    'score1': 0,
-                    'score2': 0,
-                    'winner_id': None,
-                    'status': 'scheduled'
-                },
-                {
-                    'event_id': event_obj_id,
-                    'match_number': 2,
-                    'round': 'semi2',
-                    'house1_id': top4[1]['house_id'],
-                    'house1_name': top4[1]['house_name'],
-                    'house2_id': top4[2]['house_id'],
-                    'house2_name': top4[2]['house_name'],
-                    'score1': 0,
-                    'score2': 0,
-                    'winner_id': None,
-                    'status': 'scheduled'
-                },
-                {
-                    'event_id': event_obj_id,
-                    'match_number': 3,
-                    'round': 'bronze',
-                    'house1_id': None,
-                    'house1_name': 'TBD',
-                    'house2_id': None,
-                    'house2_name': 'TBD',
-                    'score1': 0,
-                    'score2': 0,
-                    'winner_id': None,
-                    'status': 'scheduled'
-                },
-                {
-                    'event_id': event_obj_id,
-                    'match_number': 4,
-                    'round': 'gold',
-                    'house1_id': None,
-                    'house1_name': 'TBD',
-                    'house2_id': None,
-                    'house2_name': 'TBD',
-                    'score1': 0,
-                    'score2': 0,
-                    'winner_id': None,
-                    'status': 'scheduled'
-                }
-            ]
-            core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id).delete()
-            for data in finals_matches:
-                row = core.ArcheryDartsFinal()
-                _apply_fields(row, data)
-                core.db.session.add(row)
-            core.db.session.commit()
-
-        flash('Qualifying scores recorded!', 'success')
-=======
             known_house_ids = {house['_id'] for house in houses}
             orphaned = [q for q in top4 if q['house_id'] not in known_house_ids]
             if orphaned:
@@ -3292,7 +3196,6 @@ def management_archery_darts_qualifying(key, event_id):
                 'to generate the finals bracket.',
                 'info'
             )
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
         return redirect(url_for('management_archery_darts_finals', key=key, event_id=event_id))
 
     scores = _rows_to_dicts(core.ArcheryDartsQualifying.query.filter_by(event_id=event_obj_id).all())

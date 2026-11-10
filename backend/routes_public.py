@@ -1,12 +1,4 @@
 # routes_public.py - public routes, api, and error handlers
-<<<<<<< HEAD
-from flask import render_template, request, redirect, url_for, jsonify, flash
-from datetime import datetime, timedelta, timezone
-import os
-from sqlalchemy import or_
-from . import core
-from . import formats
-=======
 from flask import render_template, request, redirect, url_for, jsonify, flash, make_response
 from datetime import datetime, timedelta
 import os
@@ -14,7 +6,6 @@ from sqlalchemy import and_, or_
 from . import core
 from . import formats
 from .time_utils import china_now
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
 from .timetable_details import TIMETABLE_BRACKETS, TIMETABLE_DETAILS
 from .timetable_results import resolve_timetable_brackets
 from .helpers import (
@@ -56,12 +47,6 @@ def _day_bounds(day):
 
 def _events_on_day(day, include_completed=True):
     start, end = _day_bounds(day)
-<<<<<<< HEAD
-    query = core.Event.query.filter(core.Event.start_time >= start, core.Event.start_time < end)
-    if not include_completed:
-        query = query.filter(core.Event.status != 2)
-    return _rows_to_dicts(query.order_by(core.Event.start_time).all())
-=======
     starts_today = and_(core.Event.start_time >= start, core.Event.start_time < end)
     dodgeball_final_day = and_(
         core.Event.event_type == 'general',
@@ -95,7 +80,6 @@ def _events_on_day(day, include_completed=True):
             event['schedule_time'] = event['start_time'].strftime('%H:%M') if event.get('start_time') else 'TBD'
         events.append(event)
     return sorted(events, key=lambda event: event['schedule_time'])
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
 
 
 def _scored_events_through(day):
@@ -165,11 +149,7 @@ def _get_house_logo_lookup():
 
 
 def _get_public_points_context():
-<<<<<<< HEAD
-    today = datetime.now().strftime('%Y-%m-%d')
-=======
     today = china_now().strftime('%Y-%m-%d')
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
     schedule = get_event_dates()
     final_day = schedule['day6']
     is_final_day = today == final_day
@@ -416,11 +396,7 @@ def _build_public_house_points_breakdown():
 def home():
     houses, public_context = _build_public_house_points_breakdown()
     olympics_start_date = get_event_dates()['day1']
-<<<<<<< HEAD
-    china_today = datetime.now(timezone(timedelta(hours=8))).date()
-=======
     china_today = china_now().date()
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
     olympics_day = (china_today - datetime.strptime(olympics_start_date, '%Y-%m-%d').date()).days + 1
     today = public_context['today']
     is_final_day = public_context['is_final_day']
@@ -452,11 +428,7 @@ def home():
             'logo_file': house.get('logo_file')
         })
 
-<<<<<<< HEAD
-    today_display = datetime.now().strftime('%A, %B %d')
-=======
     today_display = datetime.strptime(today, '%Y-%m-%d').strftime('%A, %B %d')
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
 
     if is_final_day and not final_day_released:
         today_events = _events_on_day(today, include_completed=False)
@@ -466,10 +438,7 @@ def home():
                          top_3_houses=top_3_houses,
                          remaining_houses=remaining_houses,
                          today_date=today_display,
-<<<<<<< HEAD
-=======
                          today_iso=today,
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                          today_events=today_events,
                          olympics_start_date=olympics_start_date,
                          olympics_day=olympics_day,
@@ -606,26 +575,17 @@ def timetable():
             'events': events,
             'empty_columns': max(column_count - len(events), 0),
         })
-<<<<<<< HEAD
-    return render_template(
-=======
     response = make_response(render_template(
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
         'timetable.html',
         route='timetable',
         timetable_days=timetable_days,
         column_count=column_count,
         timetable_details=TIMETABLE_DETAILS,
         timetable_brackets=_timetable_brackets_with_results(event_dates),
-<<<<<<< HEAD
-        today_iso=datetime.now().strftime('%Y-%m-%d'),
-    )
-=======
         today_iso=china_now().strftime('%Y-%m-%d'),
     ))
     response.cache_control.no_store = True
     return response
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
 
 
 @core.app.route('/breakdown/')
@@ -1911,11 +1871,7 @@ def utility_processor():
             f"{end_date.strftime('%B')} {end_date.day}, {end_date.year}"
         )
     return dict(
-<<<<<<< HEAD
-        now=datetime.now,
-=======
         now=china_now,
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
         event_date_range=event_date_range,
     )
 

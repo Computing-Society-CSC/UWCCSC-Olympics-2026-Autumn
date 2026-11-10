@@ -12,10 +12,7 @@ from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import and_, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from pathlib import Path
-<<<<<<< HEAD
-=======
 from .time_utils import china_now
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
 
 # Load all variable settings (keys, MySQL credentials, ports, and event times) from .env; see config.py.
 from .config import (  # noqa: F401
@@ -338,11 +335,7 @@ def inject_house_order():
 
 def update_match_status():
     with app.app_context():
-<<<<<<< HEAD
-        now = datetime.now()
-=======
         now = china_now()
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
 
         Event.query.filter(
             and_(Event.start_time <= now, Event.end_time >= now, Event.status == 0)
@@ -422,27 +415,6 @@ def init_default_data():
     db.session.commit()
 
 
-<<<<<<< HEAD
-def _ensure_event_gender_column():
-    """Add events.gender for databases created before the 2026-11-05 change."""
-    try:
-        inspector = inspect(db.engine)
-        if 'events' not in inspector.get_table_names():
-            return
-        if any(column['name'] == 'gender' for column in inspector.get_columns('events')):
-            return
-        with db.engine.begin() as connection:
-            connection.execute(text('ALTER TABLE events ADD COLUMN gender VARCHAR(10) NULL'))
-        print("Added events.gender column (2026-11-05 migration)")
-    except SQLAlchemyError:
-        app.logger.exception("Unable to ensure events.gender column")
-
-
-def init_collections():
-    """Create any missing MySQL tables and seed default data."""
-    db.create_all()
-    _ensure_event_gender_column()
-=======
 def _table_columns(inspector, table_name):
     """Return ``{column_name: column_info}`` for one table, or ``{}`` if absent."""
     try:
@@ -550,7 +522,6 @@ def init_collections():
     """Create any missing MySQL tables and bring an older schema up to date."""
     db.create_all()
     _ensure_schema_upgrades()
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
     print("All MySQL tables initialized")
 
 

@@ -46,11 +46,7 @@
                                     <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ house.name }}</td>
                                     <td style="padding: 1rem 0.5rem; text-align: center;">
                                         <input type="text" name="score_{{ house._id }}"
-<<<<<<< HEAD
-                                               value="{% if row and row.status == 'dnf' %}N/A{% elif row and row.score is not none %}{{ row.score }}{% else %}{% endif %}"
-=======
                                                value="{% if row and row.status == 'dnf' %}N/A{% elif row and row.score is not none %}{{ row.score|int }}{% else %}{% endif %}"
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                                                placeholder="score"
                                                style="width: 120px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                                     </td>
@@ -91,11 +87,7 @@
                 </div>
                 <div style="flex: 1;">
                     <div style="font-weight: 600;">{{ row.house_name }}</div>
-<<<<<<< HEAD
-                    <div style="font-size: 0.9rem; opacity: 0.9;">Score: {% if row.status == 'dnf' %}N/A{% else %}{{ row.score }}{% endif %}</div>
-=======
                     <div style="font-size: 0.9rem; opacity: 0.9;">Score: {% if row.status == 'dnf' %}N/A{% else %}{{ row.score|int }}{% endif %}</div>
->>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
                 </div>
                 {% if row.qualified %}
                 <div style="background: rgba(255,255,255,0.2); padding: 0.25rem 1rem; border-radius: 20px; font-size: 0.9rem;">
