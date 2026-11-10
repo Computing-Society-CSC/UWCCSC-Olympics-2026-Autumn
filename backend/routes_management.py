@@ -3054,10 +3054,13 @@ def management_archery_darts_qualifying(key, event_id):
         ).all())
         qualifiers.sort(key=lambda x: x['score'], reverse=True)
 
-        # Reset ranks/qualification, then apply top 4
+        # Reset ranks/qualification, then apply top 4. Flush the NULL ranks
+        # before assigning the new ones so a unique rank index (present on some
+        # older databases) cannot collide while the order changes.
         for q in core.ArcheryDartsQualifying.query.filter_by(event_id=event_obj_id).all():
             q.rank = None
             _apply_fields(q, {'qualified': False})
+        core.db.session.flush()
         for idx, q in enumerate(qualifiers):
             row = core.db.session.get(core.ArcheryDartsQualifying, q['_id'])
             if row:
