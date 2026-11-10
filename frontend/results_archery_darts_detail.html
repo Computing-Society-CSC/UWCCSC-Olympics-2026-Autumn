@@ -64,7 +64,7 @@
                         </span>
                     </td>
                     <td>
-                        {% if locked %}TBD{% else %}{% if row.status == 'dnf' %}N/A{% else %}{{ row.score if row.score is not none else '-' }}{% endif %}{% endif %}
+                        {% if locked %}TBD{% else %}{% if row.status == 'dnf' %}N/A{% elif row.score is not none %}{{ row.score|int }}{% else %}-{% endif %}{% endif %}
                     </td>
                     <td>
                         {% if row.status == 'dnf' %}
