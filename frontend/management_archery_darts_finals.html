@@ -36,7 +36,11 @@
                 {% elif q.rank == 3%}#CD7F32
                 {% else %}#6c757d{% endif %};">
                 <div style="font-weight: 600;">#{{ q.rank }} - {{ q.house_name }}</div>
+<<<<<<< HEAD
                 <div style="color: var(--text-light);">Score: {{ q.score }}</div>
+=======
+                <div style="color: var(--text-light);">Score: {{ q.score|int }}</div>
+>>>>>>> eb41954c126e2cdfa07841095da4de3e404382d5
             </div>
             {% endfor %}
         </div>
