@@ -1,0 +1,143 @@
+<!-- templates/management_football_round3.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 3</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                Championship round robin · 3 houses · 7v7 · 15 minutes · 5-minute breaks
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+    </div>
+
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.5rem; color: var(--uwc-blue);">
+        <strong>Round 3 scoring:</strong> win 3 points · draw 1 point · loss 0 points · ranked by points. Ties are allowed in this round.<br>
+        <strong>Mixed house vs all-girls house:</strong> the mixed house may have at most 2 male players on the field,
+        one of them the goalkeeper; 3 substitutes (1 male, 2 female); the male:female ratio is fixed once the match starts.
+        If the mixed house fields an all-female lineup, normal rules apply. Otherwise the all-girls house defends a smaller
+        goal and its goals count double — <strong>enter the final score after doubling</strong>.<br>
+        <strong>Blank score boxes count as 0.</strong>
+    </div>
+
+    {% if not matches %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
+        <h4 style="color: #856404; margin-bottom: 0.5rem;">Round 3 Not Ready</h4>
+        <p style="color: #856404; margin: 0;">Complete all three Round 2 matches to generate Round 3.</p>
+    </div>
+    {% else %}
+    <form method="POST" style="margin-bottom: 2rem;">
+        <div class="card-panel">
+            {% for m in matches %}
+            <div class="match-card">
+                <div class="match-title">
+                    Match {{ m.match_number }}
+                    {% if m.score1 is not none and m.score1 == m.score2 %}<span class="draw-tag">Draw</span>{% endif %}
+                </div>
+                <div class="team-row">
+                    <span class="team-name">{{ m.house1_name }}{% if m.house1_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</span>
+                    <input type="number" min="0" name="score1_{{ m._id }}"
+                           value="{{ m.score1 if m.score1 is not none else '' }}" placeholder="0">
+                </div>
+                <div class="team-row">
+                    <span class="team-name">{{ m.house2_name }}{% if m.house2_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</span>
+                    <input type="number" min="0" name="score2_{{ m._id }}"
+                           value="{{ m.score2 if m.score2 is not none else '' }}" placeholder="0">
+                </div>
+            </div>
+            {% endfor %}
+
+            <button type="submit" style="width: 100%; background: #dc3545; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer; margin-top: 1rem;">
+                ✅ Save Round 3 Scores
+            </button>
+        </div>
+    </form>
+
+    <div class="card-panel">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Standings</h4>
+        {% if standings %}
+        <div class="table-wrap">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="text-align: left; border-bottom: 1px solid #eee;">
+                    <th style="padding: 0.5rem;">House</th>
+                    <th style="padding: 0.5rem;">Pts</th>
+                    <th style="padding: 0.5rem;">W</th>
+                    <th style="padding: 0.5rem;">D</th>
+                    <th style="padding: 0.5rem;">L</th>
+                    <th style="padding: 0.5rem;">Diff</th>
+                    <th style="padding: 0.5rem;">GF</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in standings %}
+                <tr style="border-bottom: 1px solid #f1f1f1;">
+                    <td style="padding: 0.5rem;">{{ row.house_name }}</td>
+                    <td style="padding: 0.5rem; font-weight: 700;">{{ row.points }}</td>
+                    <td style="padding: 0.5rem;">{{ row.wins }}</td>
+                    <td style="padding: 0.5rem;">{{ row.draws }}</td>
+                    <td style="padding: 0.5rem;">{{ row.losses }}</td>
+                    <td style="padding: 0.5rem;">{{ row.diff }}</td>
+                    <td style="padding: 0.5rem;">{{ row.points_for }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p style="color: var(--text-light); margin: 0;">No standings yet. Enter scores to calculate rankings.</p>
+        {% endif %}
+    </div>
+
+    {% include '_manual_final_ranking.html' %}
+    {% endif %}
+</div>
+
+<style>
+    .match-card {
+        border: 1px solid #eee;
+        border-radius: 12px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        background: #fff;
+    }
+    .match-title {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        font-weight: 700;
+        color: var(--uwc-blue);
+        margin-bottom: 0.5rem;
+    }
+    .draw-tag {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #856404;
+        background: #fff3cd;
+        border-radius: 999px;
+        padding: 0.15rem 0.6rem;
+    }
+    .team-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.35rem 0;
+    }
+    .team-name { font-weight: 600; min-width: 0; }
+    .team-row input {
+        width: 72px;
+        padding: 0.5rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        text-align: center;
+        font-size: 1rem;
+    }
+    @media (max-width: 560px) {
+        .team-row input { width: 64px; }
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1 style="color: var(--uwc-blue);">Schedule & Release Time</h1>
+        <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Dashboard</a>
+    </div>
+
+    <div class="split-2">
+        <!-- Settings form -->
+        <div class="card-panel">
+            <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">⏰ Schedule & Release Settings</h3>
+            <p style="margin-bottom: 1.5rem; color: var(--text-light);">
+                The schedule is stored in the database and edited on this page, not in <code>.env</code>.
+                Day 1 sets the first competition day; Day 2–6 are derived automatically
+                (Day N = Day 1 + N-1 days) and the whole six-day schedule follows it. Events are matched to a day
+                by their start_time. Final-day results are hidden until the release time: before release the public
+                House Rankings page only shows Day 1–5 competition points (no participation points); after release,
+                full totals are visible to everyone.
+            </p>
+
+            <form method="POST">
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Event Start Date (Day 1):</label>
+                    <input type="date" name="event_start_date"
+                           value="{{ start_date }}"
+                           style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; font-family: inherit;">
+                    <small style="color: var(--text-light); display: block; margin-top: 0.25rem;">
+                        Format: YYYY-MM-DD. Saving rebuilds Day 1–6 from this date.
+                        Leave the field empty to clear the database setting and fall back to the built-in default
+                        ({{ schedule.day1 }}).
+                    </small>
+                </div>
+
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Opening Time (countdown):</label>
+                    <input type="time" name="event_start_time"
+                           value="{{ start_time }}"
+                           style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; font-family: inherit;">
+                    <small style="color: var(--text-light); display: block; margin-top: 0.25rem;">
+                        HH:MM, Asia/Shanghai time. Used by the home-page countdown.
+                    </small>
+                </div>
+
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Release Date and Time:</label>
+                    <input type="datetime-local" name="release_time"
+                           value="{{ current_time.replace(' ', 'T') }}"
+                           required
+                           style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px; font-family: inherit;">
+                    <small style="color: var(--text-light); display: block; margin-top: 0.25rem;">Format: YYYY-MM-DD HH:MM</small>
+                </div>
+
+                <button type="submit"
+                        style="width: 100%; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
+                    Update Schedule Settings
+                </button>
+            </form>
+        </div>
+
+        <!-- Current status -->
+        <div class="card-panel">
+            <h3 style="color: var(--uwc-blue); margin-bottom: 1.5rem;">📊 Current Status</h3>
+
+            <div style="margin-bottom: 1.5rem;">
+                <div class="status-line" style="margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Day 1 (Start Date):</span>
+                    <span style="font-weight: 600;">
+                        {{ start_date }}
+                        <small style="color: var(--text-light); font-weight: 400;">
+                            ({% if start_from_setting %}saved in database{% else %}built-in default{% endif %})
+                        </small>
+                    </span>
+                </div>
+                <div class="status-line" style="margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Day 6 (Final Day):</span>
+                    <span style="font-weight: 600;">{{ final_day }}</span>
+                </div>
+                <div class="status-line" style="margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Opening Time:</span>
+                    <span style="font-weight: 600;">{{ start_time }}</span>
+                </div>
+                <div class="status-line" style="margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Release Time:</span>
+                    <span style="font-weight: 600;">{{ current_time }}</span>
+                </div>
+                <div class="status-line" style="margin-bottom: 0.5rem;">
+                    <span style="color: var(--text-light);">Current Time:</span>
+                    <span style="font-weight: 600;">{{ now.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem;">
+                {% for day_key, day_value in schedule.items() %}
+                <span style="background: #eef4f9; color: var(--uwc-blue); padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+                    {{ day_key|upper }} · {{ day_value }}
+                </span>
+                {% endfor %}
+            </div>
+
+            <!-- Convert the string to a datetime before comparison. -->
+            {% set release_datetime = release_time %}
+
+            {% if now >= release_datetime %}
+            <div style="padding: 1.5rem; border-radius: 12px; background: #d4edda;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                    <span style="font-size: 1.5rem;">✅</span>
+                    <h4 style="color: #155724; margin: 0;">Results are PUBLIC</h4>
+                </div>
+                <p style="color: #155724; margin: 0;">All final-day results and final rankings are now visible to everyone.</p>
+            </div>
+            {% else %}
+            <div style="padding: 1.5rem; border-radius: 12px; background: #fff3cd;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                    <span style="font-size: 1.5rem;">🔒</span>
+                    <h4 style="color: #856404; margin: 0;">Results are HIDDEN</h4>
+                </div>
+                <p style="color: #856404; margin: 0;">Final-day results will be revealed at {{ current_time }}.</p>
+            </div>
+            {% endif %}
+
+            {% if current_time[0:10] < final_day %}
+            <div style="margin-top: 1rem; padding: 1rem 1.25rem; border-radius: 12px; background: #f8d7da; color: #721c24;">
+                <strong>⚠️ Mismatch:</strong> the release time is earlier than Day 6 ({{ final_day }}). Final-day results would become public before the final day ends.
+            </div>
+            {% endif %}
+
+            <div style="margin-top: 2rem;">
+                <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">What this means:</h4>
+                <ul style="color: var(--text-light); padding-left: 1.2rem;">
+                    <li>Before release: Final-day matches won't show winners</li>
+                    <li>Before release: Public rankings show Day 1–5 competition points only</li>
+                    <li>After release: All results become visible</li>
+                    <li>After release: Final rankings (incl. participation points) are displayed</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 2rem auto;
+    }
+
+    .status-line {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
+    }
+
+    @media (max-width: 600px) {
+        .status-line {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .status-line > span:last-child {
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+    }
+</style>
+{% endblock %}

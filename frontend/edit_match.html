@@ -1,0 +1,132 @@
+<!-- templates/edit_match.html - Update the delete-button confirmation. -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1 style="color: var(--uwc-blue);">Edit Match</h1>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+    </div>
+
+    <div class="card-panel" style="max-width: 600px; margin: 0 auto;">
+        <!-- Event type note -->
+        <div style="margin-bottom: 1.5rem; padding: 1rem; background: #e8f4f8; border-radius: 8px;">
+            <p style="margin: 0; color: var(--uwc-blue);">
+                <strong>Event Type:</strong> 
+                {% if event.event_type == 'archery_darts' %}🎯 Archery & Darts
+                {% elif event.event_type == 'track_field' %}🏃 Track & Field
+                {% elif event.event_type == 'swimming' and event.swimming_type == 'relay' %}🏊‍♂️ Swimming Relay
+                {% elif event.event_type == 'swimming' %}🏊 Swimming
+                {% elif event.event_type == 'swimming_relay' %}🏊‍♂️ Swimming Relay
+                {% elif event.event_type == 'kayaking' %}🛶 Kayaking
+                {% elif event.event_type == 'football' %}⚽ Football
+                {% elif event.event_type == 'mixed' %}🎯 Mixed Team
+                {% elif event.event_type == 'chess' %}♟️ Chess
+                {% else %}📋 General{% endif %}
+            </p>
+        </div>
+
+        <form method="POST">
+            <!-- Match name -->
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Match Name:</label>
+                <input type="text" name="name" value="{{ event.name }}" required 
+                       style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+            </div>
+
+            <!-- Start time -->
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Start Time:</label>
+                <input type="datetime-local" name="start_time" value="{{ event.start_time_display }}" required 
+                       style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <small style="color: var(--text-light);">Current: {{ event.start_time }}</small>
+            </div>
+
+            <!-- End time -->
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">End Time:</label>
+                <input type="datetime-local" name="end_time" value="{{ event.end_time_display }}" required 
+                       style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <small style="color: var(--text-light);">Current: {{ event.end_time }}</small>
+            </div>
+
+            <!-- Status -->
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Status:</label>
+                <select name="status" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="0" {% if event.status == 0 %}selected{% endif %}>Scheduled</option>
+                    <option value="1" {% if event.status == 1 %}selected{% endif %}>In Progress</option>
+                    <option value="2" {% if event.status == 2 %}selected{% endif %}>Completed</option>
+                </select>
+            </div>
+
+            <!-- Category -->
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Category:</label>
+                <select name="category" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="Individual" {% if event.category == 'Individual' %}selected{% endif %}>Individual</option>
+                    <option value="Team" {% if event.category == 'Team' %}selected{% endif %}>Team</option>
+                    <option value="House" {% if event.category == 'House' %}selected{% endif %}>House</option>
+                </select>
+            </div>
+
+            <!-- Gender -->
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Gender:</label>
+                <select name="gender" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="Mixed" {% if event.gender != 'Male' and event.gender != 'Female' %}selected{% endif %}>Mixed / N/A</option>
+                    <option value="Male" {% if event.gender == 'Male' %}selected{% endif %}>Male</option>
+                    <option value="Female" {% if event.gender == 'Female' %}selected{% endif %}>Female</option>
+                </select>
+                <small style="color: var(--text-light); display: block; margin-top: 0.35rem;">
+                    Individual events must be tagged Male or Female. Female entries in a male event move to the
+                    corresponding female event.
+                </small>
+            </div>
+
+            <!-- Location -->
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Location:</label>
+                <input type="text" name="location" value="{{ event.location }}" 
+                       style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+            </div>
+
+            <!-- Actions -->
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <button type="submit"
+                        style="flex: 2 1 160px; background: var(--uwc-green); color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
+                    Save Changes
+                </button>
+                
+                <button type="submit" name="delete" value="1"
+                        style="flex: 1 1 120px; background: #dc3545; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;"
+                        onclick="return confirmDelete()">
+                    Delete
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function confirmDelete() {
+    return confirm('⚠️ WARNING: Deleting this event will also delete:\n' +
+                  '- All match results and scores\n' +
+                  '- All rounds/heats/timing data\n' +
+                  '- Associated points will be deducted\n\n' +
+                  'This action cannot be undone. Are you sure?');
+}
+</script>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 2rem auto;
+    }
+    
+    input:focus, select:focus, textarea:focus {
+        border-color: var(--uwc-green) !important;
+        outline: none;
+    }
+</style>
+{% endblock %}

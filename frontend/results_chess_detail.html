@@ -1,0 +1,181 @@
+<!-- frontend/results_chess_detail.html - public chess results -->
+{% extends "base.html" %}
+
+{% block title %}Results - {{ event.name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 style="color: var(--uwc-blue); margin: 0;">{{ event.name }}</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">3-board team chess · 12 → 6 → 3 → round robin</p>
+        </div>
+        <a href="/results/" class="btn btn-secondary">Back to Results</a>
+    </div>
+
+    {% if locked %}
+    <div style="background: #fff3cd; color: #856404; padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 2rem;">
+        Results for the final day will be revealed at the closing ceremony.
+    </div>
+    {% endif %}
+
+    {% if standings %}
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Final Podium</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+            {% if saved_ranking %}
+                {% for position in ['1st', '2nd', '3rd'] %}
+                {% for row in standings %}
+                {% if saved_ranking.get(row.house_id) == position %}
+                <div class="podium-card {% if position == '1st' %}podium-gold{% elif position == '2nd' %}podium-silver{% else %}podium-bronze{% endif %}">
+                    <div style="font-weight: 700; color: var(--uwc-blue);">{{ position }}</div>
+                    <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
+                    <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
+                        Team W: {{ row.team_wins }} · Board points: {{ '%g'|format(row.board_points) }}
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+                {% endfor %}
+            {% else %}
+                {% for row in standings[:3] %}
+                <div class="podium-card {% if loop.index == 1 %}podium-gold{% elif loop.index == 2 %}podium-silver{% else %}podium-bronze{% endif %}">
+                    <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
+                    <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
+                    <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
+                        Team W: {{ row.team_wins }} · Board points: {{ '%g'|format(row.board_points) }}
+                    </div>
+                </div>
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% for round in rounds %}
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">{{ round.label }}</h3>
+
+        {% if round.matches %}
+        {% for m in round.matches %}
+        <div style="border: 1px solid #eee; border-radius: 10px; padding: 1rem; margin-bottom: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+                <div style="font-weight: 700;">
+                    {{ m.house1_name }}
+                    {% if locked %}
+                    <span style="color: var(--text-light);"> vs </span>
+                    {% else %}
+                    <span style="display: inline-block; min-width: 3rem; text-align: center;">{{ '%g'|format(m.score1 or 0) }} : {{ '%g'|format(m.score2 or 0) }}</span>
+                    {% endif %}
+                    {{ m.house2_name }}
+                </div>
+                <div style="color: var(--text-light); font-size: 0.9rem;">
+                    Fixture #{{ m.match_number }}
+                    {% if not locked and m.winner_name %} · Winner: {{ m.winner_name }}{% endif %}
+                </div>
+            </div>
+
+            {% set tb = m.chess_tiebreak if m.chess_tiebreak is defined else none %}
+            {% if not locked and tb %}
+            <div style="margin-bottom: 0.75rem; padding: 0.6rem 0.85rem; background: #fff3cd; border-radius: 8px; color: #856404; font-size: 0.9rem;">
+                <strong>Tiebreak:</strong>
+                {% if tb.result == '1-0' %}{{ m.house1_name }} won
+                {% elif tb.result == '0-1' %}{{ m.house2_name }} won
+                {% else %}draw{% endif %}
+            </div>
+            {% endif %}
+
+            {% if locked %}
+            <div style="color: var(--text-light);">Board results hidden until the closing ceremony.</div>
+            {% else %}
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 110px;">Board</th>
+                            <th style="width: 110px;">Result</th>
+                            <th>Board Winner</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in m.boards %}
+                        <tr>
+                            <td>Board {{ b.board_number }}</td>
+                            <td>{{ b.result or '-' }}</td>
+                            <td>
+                                {% if b.result == '1-0' %}{{ m.house1_name }}
+                                {% elif b.result == '0-1' %}{{ m.house2_name }}
+                                {% elif b.result == '0.5-0.5' %}Draw
+                                {% else %}-{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <div style="color: var(--text-light);">{{ round.label }} has not been generated yet.</div>
+        {% endif %}
+    </div>
+    {% endfor %}
+
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle);">
+        <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Round Robin Standings</h3>
+        {% if standings %}
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">Order</th>
+                        <th style="width: 110px;">Final Rank</th>
+                        <th>House</th>
+                        <th style="width: 110px;">Team W</th>
+                        <th style="width: 110px;">Team L</th>
+                        <th style="width: 120px;">Board Pts</th>
+                        <th style="width: 120px;">Board Pts Against</th>
+                        <th style="width: 110px;">Board Diff</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in standings %}
+                    <tr>
+                        <td>#{{ loop.index }}</td>
+                        <td>
+                            {% set final_rank = saved_ranking.get(row.house_id) %}
+                            {% if final_rank %}<strong>{{ final_rank }}</strong>{% else %}-{% endif %}
+                        </td>
+                        <td>{{ row.house_name }}</td>
+                        <td>{{ row.team_wins }}</td>
+                        <td>{{ row.team_losses }}</td>
+                        <td>{{ '%g'|format(row.board_points) }}</td>
+                        <td>{{ '%g'|format(row.board_points_against) }}</td>
+                        <td>{{ '%g'|format(row.board_diff) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p style="color: var(--text-light); margin: 0.75rem 0 0; font-size: 0.9rem;">
+            Board points: win = 1, draw = 0.5, loss = 0. A 1.5–1.5 fixture is decided by a head-to-head tiebreak.
+        </p>
+        {% else %}
+        <div style="color: var(--text-light);">Standings are not available yet.</div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .podium-card {
+        text-align: center;
+        padding: 1rem;
+        border-radius: 12px;
+        background: #fafafa;
+    }
+    .podium-gold { border: 2px solid #FFD700; }
+    .podium-silver { border: 2px solid #C0C0C0; }
+    .podium-bronze { border: 2px solid #CD7F32; }
+</style>
+{% endblock %}

@@ -1,0 +1,359 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1 style="color: var(--uwc-blue); margin-bottom: 0.4rem;">House Points Breakdown</h1>
+            <p style="color: var(--text-light);">Track every event placement and manual participation adjustment contributing to each house's total.</p>
+        </div>
+        <div class="page-actions">
+            <a href="/{{ key }}/management/house_rankings/" class="secondary-link">House Rankings</a>
+            <a href="/{{ key }}/management/" class="primary-link">← Dashboard</a>
+        </div>
+    </div>
+
+    <div class="summary-grid">
+        <div class="summary-card">
+            <div class="summary-label">Overall Total</div>
+            <div class="summary-value">{{ grand_total }}</div>
+            <div class="summary-note">All currently assigned house points</div>
+        </div>
+        <div class="summary-card">
+            <div class="summary-label">Competition Points</div>
+            <div class="summary-value">{{ competition_total }}</div>
+            <div class="summary-note">Awarded through event podium results</div>
+        </div>
+        <div class="summary-card">
+            <div class="summary-label">Participation Points</div>
+            <div class="summary-value">{{ participation_total }}</div>
+            <div class="summary-note">Manual adjustments from management</div>
+        </div>
+    </div>
+
+    <div class="house-list">
+        {% for house in houses %}
+        <section class="house-card">
+            <div class="house-card-header">
+                <div class="house-meta">
+                    <span class="house-rank">#{{ loop.index }}</span>
+                    <div class="house-color" style="background: {{ house.color }};"></div>
+                    <div>
+                        <h2 class="house-name">{{ house.name }}</h2>
+                        <div class="house-id">{{ house._id }}</div>
+                    </div>
+                </div>
+                <div class="house-totals">
+                    <div class="total-chip">
+                        <span>Total</span>
+                        <strong>{{ house.total_points }}</strong>
+                    </div>
+                    <div class="total-chip muted">
+                        <span>Competition</span>
+                        <strong>{{ house.competition_points }}</strong>
+                    </div>
+                    <div class="total-chip muted">
+                        <span>Participation</span>
+                        <strong>{{ house.participation_points }}</strong>
+                    </div>
+                </div>
+            </div>
+
+            {% if house.entries %}
+            <div class="table-wrap">
+                <table class="breakdown-table">
+                    <thead>
+                        <tr>
+                            <th>Source</th>
+                            <th>Detail</th>
+                            <th>Date / Place</th>
+                            <th style="text-align: right;">Points</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in house.entries %}
+                        <tr>
+                            <td>
+                                {% if entry.type == 'event' %}
+                                <div class="source-title">{{ entry.event_name }}</div>
+                                <div class="source-tag">{{ entry.category }} · {{ entry.position }}</div>
+                                {% else %}
+                                <div class="source-title">Participation Points</div>
+                                <div class="source-tag">Manual adjustment</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if entry.type == 'event' %}
+                                <div>{{ entry.player_name }}</div>
+                                <div class="detail-muted">{{ entry.event_type|replace('_', ' ')|title }}</div>
+                                {% else %}
+                                <div class="detail-muted">Added directly from the management rankings page.</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if entry.start_time %}
+                                <div>{{ entry.start_time }}</div>
+                                {% endif %}
+                                <div class="detail-muted">{{ entry.location }}</div>
+                            </td>
+                            <td class="points-cell">{{ entry.points }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">No points assigned to this house yet.</div>
+            {% endif %}
+        </section>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+    .container {
+        max-width: 1240px;
+        margin: 2rem auto;
+    }
+
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        margin-bottom: 2rem;
+        flex-wrap: wrap;
+    }
+
+    .page-actions {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .primary-link,
+    .secondary-link {
+        text-decoration: none;
+        padding: 0.65rem 1.1rem;
+        border-radius: 999px;
+        font-weight: 600;
+    }
+
+    .primary-link {
+        background: var(--uwc-green);
+        color: white;
+    }
+
+    .secondary-link {
+        background: white;
+        color: var(--uwc-blue);
+        border: 1px solid rgba(19, 58, 85, 0.14);
+    }
+
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.75rem;
+    }
+
+    .summary-card {
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        padding: 1.25rem 1.35rem;
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .summary-label {
+        color: var(--text-light);
+        font-size: 0.88rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 0.45rem;
+    }
+
+    .summary-value {
+        color: var(--uwc-blue);
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    .summary-note {
+        color: var(--text-light);
+        font-size: 0.9rem;
+        margin-top: 0.5rem;
+    }
+
+    .house-list {
+        display: grid;
+        gap: 1.25rem;
+    }
+
+    .house-card {
+        background: var(--card-white);
+        border-radius: var(--border-radius-card);
+        padding: 1.3rem;
+        box-shadow: var(--shadow-subtle);
+    }
+
+    .house-card-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        align-items: flex-start;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+    }
+
+    .house-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+    }
+
+    .house-rank {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2.2rem;
+        height: 2.2rem;
+        border-radius: 999px;
+        background: #eef2f5;
+        color: var(--uwc-blue);
+        font-weight: 700;
+    }
+
+    .house-color {
+        width: 16px;
+        height: 48px;
+        border-radius: 999px;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08);
+    }
+
+    .house-name {
+        color: var(--uwc-blue);
+        margin: 0;
+        font-size: 1.4rem;
+    }
+
+    .house-id {
+        color: var(--text-light);
+        font-size: 0.88rem;
+        margin-top: 0.2rem;
+    }
+
+    .house-totals {
+        display: flex;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .total-chip {
+        background: #eef6f8;
+        border-radius: 14px;
+        padding: 0.75rem 0.95rem;
+        min-width: 110px;
+    }
+
+    .total-chip.muted {
+        background: #f6f8fa;
+    }
+
+    .total-chip span {
+        display: block;
+        color: var(--text-light);
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .total-chip strong {
+        display: block;
+        color: var(--uwc-blue);
+        font-size: 1.35rem;
+        margin-top: 0.15rem;
+    }
+
+    .table-wrap {
+        overflow-x: auto;
+    }
+
+    .breakdown-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .breakdown-table th {
+        text-align: left;
+        font-size: 0.82rem;
+        color: var(--text-light);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.85rem 0.75rem;
+        border-bottom: 1px solid rgba(19, 58, 85, 0.12);
+    }
+
+    .breakdown-table td {
+        padding: 0.9rem 0.75rem;
+        border-bottom: 1px solid rgba(19, 58, 85, 0.08);
+        vertical-align: top;
+    }
+
+    .source-title {
+        font-weight: 600;
+        color: var(--uwc-blue);
+    }
+
+    .source-tag,
+    .detail-muted {
+        font-size: 0.85rem;
+        color: var(--text-light);
+        margin-top: 0.2rem;
+    }
+
+    .points-cell {
+        text-align: right;
+        font-weight: 700;
+        color: var(--uwc-green);
+        white-space: nowrap;
+    }
+
+    .empty-state {
+        padding: 1rem 0.25rem 0.1rem;
+        color: var(--text-light);
+    }
+
+    @media (max-width: 768px) {
+        .house-card {
+            padding: 1rem;
+        }
+
+        /* This table contains descriptive sentences, so let the cells wrap
+           instead of forcing a very wide horizontal scroll area. */
+        .table-wrap > .breakdown-table {
+            width: 100%;
+            min-width: 0;
+            white-space: normal;
+            table-layout: fixed;
+        }
+
+        .breakdown-table th,
+        .breakdown-table td {
+            padding: 0.65rem 0.45rem;
+            overflow-wrap: anywhere;
+        }
+
+        .breakdown-table th {
+            font-size: 0.72rem;
+            letter-spacing: 0;
+        }
+
+        .breakdown-table th:nth-child(1) { width: 27%; }
+        .breakdown-table th:nth-child(2) { width: 25%; }
+        .breakdown-table th:nth-child(3) { width: 24%; }
+        .breakdown-table th:nth-child(4) { width: 24%; }
+    }
+</style>
+{% endblock %}

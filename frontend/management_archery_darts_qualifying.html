@@ -1,0 +1,130 @@
+<!-- templates/management_archery_darts_qualifying.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Qualifying Round</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                🎯🏹 Top 4 houses advance to finals
+            </p>
+        </div>
+        <div>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
+    </div>
+
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem; margin-bottom: 2rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">📋 Qualification Rules</h4>
+        <ul style="color: var(--text-light); margin-left: 1.5rem;">
+            <li>One house, one score</li>
+            <li>All houses participate</li>
+            <li>Use N/A or DNF if not participating</li>
+            <li>Top 4 houses advance to finals</li>
+            <li>Final matchups: 1st vs 4th, 2nd vs 3rd</li>
+        </ul>
+    </div>
+
+    <form method="POST">
+        <div class="card-panel">
+            <div class="table-wrap">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--uwc-green);">
+                        <th style="padding: 1rem 0.5rem; text-align: left;">House</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">Score</th>
+                        <th style="padding: 1rem 0.5rem; text-align: center;">Rank</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for house_id in house_order %}
+                        {% for house in houses %}
+                            {% if house._id == house_id %}
+                                {% set row = scores.get(house._id) %}
+                                <tr style="border-bottom: 1px solid #eee;">
+                                    <td style="padding: 1rem 0.5rem; font-weight: 600;">{{ house.name }}</td>
+                                    <td style="padding: 1rem 0.5rem; text-align: center;">
+                                        <input type="text" name="score_{{ house._id }}"
+                                               value="{% if row and row.status == 'dnf' %}N/A{% elif row and row.score is not none %}{{ row.score }}{% else %}{% endif %}"
+                                               placeholder="score"
+                                               style="width: 120px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                                    </td>
+                                    <td style="padding: 1rem 0.5rem; text-align: center;">
+                                        {% if row and row.rank %}
+                                        <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px;">
+                                            #{{ row.rank }}
+                                        </span>
+                                        {% else %}
+                                        —
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+
+            <div style="margin-top: 2rem; display: flex; gap: 1rem;">
+                <button type="submit" style="flex: 1; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                    ✅ Save Scores & Generate Finals
+                </button>
+            </div>
+        </div>
+    </form>
+
+    {% set ranked = scores_list %}
+    {% if ranked %}
+    <div style="margin-top: 2rem; background: linear-gradient(135deg, #1a4b6d, #2a7a62); border-radius: var(--border-radius-card); padding: 2rem; color: white;">
+        <h3 style="margin-bottom: 1.5rem;">🏆 Current Rankings</h3>
+        <div style="display: grid; gap: 1rem;">
+            {% for row in ranked|sort(attribute='rank_sort') %}
+            <div style="display: flex; align-items: center; gap: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.1); border-radius: 8px;">
+                <div style="width: 40px; height: 40px; background: {% if row.rank and row.rank <= 3 %}{% if row.rank == 1 %}#FFD700{% elif row.rank == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}{% else %}rgba(255,255,255,0.2){% endif %}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                    {{ row.rank if row.rank else '—' }}
+                </div>
+                <div style="flex: 1;">
+                    <div style="font-weight: 600;">{{ row.house_name }}</div>
+                    <div style="font-size: 0.9rem; opacity: 0.9;">Score: {% if row.status == 'dnf' %}N/A{% else %}{{ row.score }}{% endif %}</div>
+                </div>
+                {% if row.qualified %}
+                <div style="background: rgba(255,255,255,0.2); padding: 0.25rem 1rem; border-radius: 20px; font-size: 0.9rem;">
+                    ⭐ Qualified
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    input[type=number]:focus,
+    input[type=text]:focus {
+        border-color: #F2A900 !important;
+        outline: none;
+    }
+
+    @media (max-width: 600px) {
+        /* Three columns fit on a phone if the score box shrinks with its cell. */
+        .table-wrap > table {
+            width: 100%;
+            min-width: 0;
+            white-space: normal;
+            table-layout: fixed;
+        }
+
+        .table-wrap > table th:nth-child(1) { width: 44%; }
+        .table-wrap > table th:nth-child(2) { width: 34%; }
+        .table-wrap > table th:nth-child(3) { width: 22%; }
+
+        .table-wrap input[type="text"] {
+            width: 100% !important;
+            min-width: 0;
+        }
+    }
+</style>
+{% endblock %}

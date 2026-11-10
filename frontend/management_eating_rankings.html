@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Final Standings</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if score_mode %}
+                Final ranking = entered total score, highest first.
+                {% else %}
+                Final ranking = sum of the three challenge rounds (Rulebook p.41).
+                {% endif %}
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
+    </div>
+
+    <div class="round-nav">
+        <a href="/{{ key }}/management/eating/{{ event._id }}/scores/" class="round-chip">Enter Total Scores</a>
+        <span class="round-chip active">Final Standings</span>
+    </div>
+
+    {% if score_mode and not scores_complete %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem;">
+        <p style="color: #856404; margin: 0;">
+            <strong>Incomplete:</strong> enter total scores for all 12 houses before points are awarded.
+            A tie form appears only when the podium is tied.
+        </p>
+    </div>
+    {% elif not score_mode and not all_rounds_complete %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem;">
+        <p style="color: #856404; margin: 0;">
+            <strong>Incomplete:</strong> this event still uses the legacy three-round totals and not all rounds are complete.
+            A tie form appears only when the podium is tied.
+        </p>
+    </div>
+    {% endif %}
+
+    {% if tie_warning %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem;">
+        <p style="color: #856404; margin: 0;">
+            <strong>Tie detected:</strong> {{ tie_candidates|length }} houses are level around the podium.
+            Use the tie form below to decide their order.
+        </p>
+    </div>
+    {% endif %}
+
+    {% if has_override %}
+    <div class="override-banner">
+        <p>
+            A <strong>manual tie ranking</strong> is currently overriding the
+            {% if score_mode %}total scores{% else %}3-round totals{% endif %}.
+        </p>
+        <form method="POST" style="margin: 0;">
+            <input type="hidden" name="action" value="clear_override">
+            <button type="submit" class="clear-btn">Use automatic order instead</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="card-panel" style="margin-bottom: 2rem;">
+        <h3 style="color: var(--uwc-blue); margin-bottom: 1rem;">{% if score_mode %}📊 Total Score Standings{% else %}📊 Cumulative Standings{% endif %}</h3>
+        {% if rankings %}
+        <div class="table-wrap standings-wrap">
+        <table class="standings-table">
+            <thead>
+                <tr>
+                    <th style="text-align: left;">Rank</th>
+                    <th style="text-align: left;">House</th>
+                    {% if score_mode %}
+                    <th style="text-align: right;">Total Score</th>
+                    {% else %}
+                    {% for r in rounds %}
+                    <th style="text-align: center;">R{{ r }}</th>
+                    {% endfor %}
+                    <th style="text-align: right;">Total</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rankings %}
+                <tr class="{% if row.rank <= 3 %}top-row{% endif %}">
+                    <td style="font-weight: 700; white-space: nowrap;">
+                        {% if row.rank == 1 %}🥇{% elif row.rank == 2 %}🥈{% elif row.rank == 3 %}🥉{% endif %}
+                        #{{ row.rank }}
+                    </td>
+                    <td style="font-weight: 600;">{{ row.house_name }}</td>
+                    {% if score_mode %}
+                    <td style="text-align: right; font-weight: 700; color: var(--uwc-green);">{{ row.total_points }}</td>
+                    {% else %}
+                    {% for r in rounds %}
+                    {% set detail = row.rounds.get(r) %}
+                    <td style="text-align: center;">
+                        {% if detail %}
+                            {{ detail.points }}{% if detail.status == 'dq' %} <span class="dq-text">DQ</span>{% endif %}
+                        {% else %}—{% endif %}
+                    </td>
+                    {% endfor %}
+                    <td style="text-align: right; font-weight: 700; color: var(--uwc-green);">{{ row.total_points }}</td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p style="color: var(--text-light); margin: 0;">
+            {% if score_mode %}No total scores yet. Start with “Enter Total Scores”.{% else %}No round results yet. Start with Round 1.{% endif %}
+        </p>
+        {% endif %}
+    </div>
+
+    {% if tie_candidates %}
+    <div class="card-panel">
+        <h3 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Resolve Podium Tie</h3>
+        <p style="color: var(--text-light); margin-bottom: 1.5rem;">
+            {{ tie_candidates|length }} houses are tied around the podium. Assign ranks
+            1–{{ max_tie_rank }}; the top 3 after ordering receive the event points.
+        </p>
+        <form method="POST">
+            <div class="tie-list">
+                {% for candidate in tie_candidates %}
+                {% set saved_rank = results.get(candidate.house_id) %}
+                {% set selected_rank = saved_rank if saved_rank else loop.index %}
+                <div class="tie-row">
+                    <div class="tie-house">
+                        <div>{{ candidate.house_name }}</div>
+                        <small>{{ candidate.house_id }} · {{ candidate.total_points }} pts</small>
+                    </div>
+                    <select name="tie_rank_{{ candidate.house_id }}" class="tie-select" required>
+                        <option value="">Select rank</option>
+                        {% for r in range(1, max_tie_rank + 1) %}
+                        <option value="{{ r }}" {% if selected_rank == r %}selected{% endif %}>
+                            {{ r }}{% if r == 1 %}st{% elif r == 2 %}nd{% elif r == 3 %}rd{% else %}th{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="save-override">
+                ✅ Save Tie Ranking
+            </button>
+        </form>
+    </div>
+    {% elif has_override %}
+    <div class="card-panel">
+        <h3 style="color: var(--uwc-blue); margin-bottom: 0.5rem;">Tie Ranking Active</h3>
+        <p style="color: var(--text-light); margin: 0;">
+            A saved tie ranking is still applied. Clear it above to return to the automatic
+            {% if score_mode %}total-score{% else %}3-round{% endif %} order.
+        </p>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    .round-nav {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+    }
+    .round-chip {
+        padding: 0.5rem 1.1rem;
+        border-radius: 999px;
+        text-decoration: none;
+        font-weight: 600;
+        background: #eef3f6;
+        color: var(--uwc-blue);
+        font-size: 0.95rem;
+    }
+    .round-chip.active { background: var(--uwc-green); color: #fff; }
+
+    .override-banner {
+        background: #e8f4f8;
+        border-radius: var(--border-radius-card);
+        padding: 1rem;
+        margin-bottom: 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+    .override-banner p { color: var(--uwc-blue); margin: 0; }
+    .clear-btn {
+        background: #dc3545;
+        color: #fff;
+        border: none;
+        padding: 0.6rem 1.25rem;
+        border-radius: 999px;
+        cursor: pointer;
+        font-weight: 600;
+    }
+
+    .standings-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .standings-table { width: 100%; border-collapse: collapse; }
+    .standings-table th {
+        padding: 0.7rem 0.5rem;
+        border-bottom: 2px solid var(--uwc-green);
+        white-space: nowrap;
+    }
+    .standings-table td {
+        padding: 0.7rem 0.5rem;
+        border-bottom: 1px solid #eee;
+    }
+    .standings-table tr.top-row { background: #f7fbf7; }
+    .dq-text { color: #dc3545; font-size: 0.8rem; }
+
+    .tie-list { margin-bottom: 1.5rem; }
+    .tie-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 150px;
+        gap: 0.75rem;
+        align-items: center;
+        padding: 0.7rem 0;
+        border-bottom: 1px solid #eee;
+    }
+    .tie-house { min-width: 0; }
+    .tie-house div { font-weight: 600; overflow-wrap: anywhere; }
+    .tie-house small { color: var(--text-light); }
+    .tie-select {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.65rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        background: #fff;
+        font-size: 1rem;
+    }
+
+    .save-override {
+        width: 100%;
+        background: #dc3545;
+        color: #fff;
+        padding: 1rem;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.05rem;
+        cursor: pointer;
+    }
+
+    @media (max-width: 600px) {
+        .tie-row {
+            grid-template-columns: minmax(0, 1fr) 110px;
+            gap: 0.5rem;
+        }
+        .tie-select { font-size: 16px; padding: 0.7rem 0.4rem; }
+        .standings-table th, .standings-table td { padding: 0.55rem 0.4rem; font-size: 0.9rem; }
+    }
+</style>
+{% endblock %}

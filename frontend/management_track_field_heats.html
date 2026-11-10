@@ -1,0 +1,174 @@
+<!-- templates/management_track_field_heats.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - {% if event.track_field_type == '800m' %}Race{% else %}Heats{% endif %}</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if event.track_field_type == '800m' %}
+                Single 800m race (all houses run together, no finals)
+                {% else %}
+                Track & Field heats (3 heats x 4 lanes) · top 6 advance to the final
+                {% endif %}
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+    </div>
+
+    <form method="POST">
+        <div class="card-panel">
+            <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.</div>
+            {% set short_sprint = event.track_field_type in ['60m','200m'] %}
+            {% if event.track_field_type == '800m' %}
+            <div style="margin-bottom: 1.5rem;">
+                <h3 style="margin-bottom: 0.75rem; color: var(--uwc-blue);">800m Race</h3>
+                <div class="lane-row-head">
+                    <div>Lane</div>
+                    <div>House</div>
+                    <div>Minutes</div>
+                    <div>Seconds</div>
+                </div>
+                {% for lane in race_entries %}
+                <div class="lane-row">
+                    <div style="font-weight: 600;">{{ lane.display_lane_number }}</div>
+                    <select name="race_lane{{ lane.display_lane_number }}_house" class="house-select" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="NA" {% if not lane.house_id %}selected{% endif %}>N/A</option>
+                        {% for house_id in house_order %}
+                            {% for h in houses %}
+                                {% if h._id == house_id %}
+                                <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
+                        {% for h in houses %}
+                            {% if h._id not in house_order %}
+                            <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                    <input type="text" name="race_lane{{ lane.display_lane_number }}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    <input type="text" name="race_lane{{ lane.display_lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            {% for heat_num, lanes in heats_by.items() %}
+            <div style="margin-bottom: 1.5rem;">
+                <h3 style="margin-bottom: 0.75rem; color: var(--uwc-blue);">Heat {{ heat_num }}</h3>
+                {% if short_sprint %}
+                <div class="lane-row-head-sprint">
+                    <div>Lane</div>
+                    <div>House</div>
+                    <div>Seconds</div>
+                </div>
+                {% else %}
+                <div class="lane-row-head">
+                    <div>Lane</div>
+                    <div>House</div>
+                    <div>Minutes</div>
+                    <div>Seconds</div>
+                </div>
+                {% endif %}
+                {% for lane in lanes %}
+                {% if short_sprint %}
+                <div class="lane-row-sprint">
+                {% else %}
+                <div class="lane-row">
+                {% endif %}
+                    <div style="font-weight: 600;">{{ lane.lane_number }}</div>
+                    <select name="heat{{ heat_num }}_lane{{ lane.lane_number }}_house" class="house-select" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="NA" {% if not lane.house_id %}selected{% endif %}>N/A</option>
+                        {% for house_id in house_order %}
+                            {% for h in houses %}
+                                {% if h._id == house_id %}
+                                <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
+                        {% for h in houses %}
+                            {% if h._id not in house_order %}
+                            <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                    {% if short_sprint %}
+                    <input type="hidden" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_min" value="{{ lane.minutes if lane.minutes is not none else 0 }}">
+                    <input type="text" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    {% else %}
+                    <input type="text" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    <input type="text" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    {% endif %}
+                    {% if event.track_field_type == '4x100m' %}
+                    <div style="grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.35rem; color: var(--text-light); font-size: 0.85rem;">
+                        <span>Run-up zone penalty (s)</span>
+                        <input type="number" name="heat{{ heat_num }}_lane{{ lane.lane_number }}_penalty" min="0" max="60" step="0.1" value="{{ lane.penalty if lane.penalty is not none else 0 }}" style="width: 90px; padding: 0.4rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+            {% endif %}
+
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">✅ Save {% if event.track_field_type == '800m' %}Race{% else %}Heats{% endif %}</button>
+        </div>
+    </form>
+
+    {% if event.track_field_type == '800m' and rankings %}
+    <div style="margin-top: 2rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Current Rankings (Single Race, No Finals)</h4>
+        <ol style="margin: 0; padding-left: 1.5rem;">
+            {% for r in rankings %}
+            <li>{{ r.house_name }} — {{ r.time_display }}</li>
+            {% endfor %}
+        </ol>
+    </div>
+    {% endif %}
+
+    {% if event.track_field_type not in ['800m', 'long_jump'] and qualifiers %}
+    <div style="margin-top: 2rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Finals Qualifiers</h4>
+        <div style="margin-bottom: 0.75rem;">Heat winners:</div>
+        <ul>
+            {% for q in heat_winners %}
+            <li>{{ q.house_name }} — {{ q.time_display }}</li>
+            {% endfor %}
+        </ul>
+        <div style="margin-bottom: 0.75rem;">Next fastest:</div>
+        <ul>
+            {% for q in fastest_next %}
+            <li>{{ q.house_name }} — {{ q.time_display }}</li>
+            {% endfor %}
+        </ul>
+        <a href="/{{ key }}/management/track-field/{{ event._id }}/finals/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Go to Finals</a>
+    </div>
+    {% endif %}
+</div>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selects = Array.from(document.querySelectorAll('.house-select'));
+        if (!selects.length) return;
+
+        const updateOptions = () => {
+            const chosen = new Set(
+                selects.map(s => s.value).filter(v => v && v !== 'NA')
+            );
+            selects.forEach(sel => {
+                const current = sel.value;
+                Array.from(sel.options).forEach(opt => {
+                    if (!opt.value || opt.value === 'NA') {
+                        opt.disabled = false;
+                        return;
+                    }
+                    opt.disabled = opt.value !== current && chosen.has(opt.value);
+                });
+            });
+        };
+
+        selects.forEach(sel => sel.addEventListener('change', updateOptions));
+        updateOptions();
+    });
+</script>
+{% endblock %}

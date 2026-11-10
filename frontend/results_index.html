@@ -1,0 +1,133 @@
+<!-- templates/results_index.html -->
+{% extends "base.html" %}
+
+{% block title %}Results - UWC CSC Winter Olympics 2026{% endblock %}
+
+{% block css_style %}
+<style>
+    .results-header {
+        margin-bottom: 2rem;
+        padding: 3rem 2rem;
+        background: linear-gradient(135deg, var(--uwc-blue), var(--uwc-green));
+        border-radius: 24px;
+        color: white;
+        text-align: center;
+    }
+
+    .results-header h1 {
+        font-size: 2.5rem;
+        margin-bottom: 0.9rem;
+    }
+
+    .results-header p {
+        max-width: 680px;
+        margin: 0 auto;
+        font-size: 1.05rem;
+        color: rgba(255, 255, 255, 0.94);
+    }
+
+    @media (max-width: 760px) {
+        .results-header {
+            margin-bottom: 1.25rem;
+            padding: 1.75rem 1rem;
+            border-radius: 18px;
+        }
+
+        .results-header h1 {
+            font-size: clamp(1.6rem, 7vw, 2rem);
+            line-height: 1.2;
+        }
+
+        .results-header p {
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="results-header">
+        <h1>Results Center</h1>
+        <p>Audience-friendly match details and scores</p>
+    </div>
+
+    <div style="margin-bottom: 1.5rem;">
+        <input id="results-search" type="text" placeholder="Search games by name..." style="width: 100%; max-width: 520px; padding: 0.75rem 1rem; border: 1px solid #ddd; border-radius: 12px; font-size: 1rem;">
+    </div>
+
+    {% if all_events %}
+    <div id="results-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;">
+        {% for event in all_events %}
+        <a href="{{ event.href }}" style="text-decoration: none; color: inherit;">
+            <div class="result-card" data-name="{{ event.name|lower }}" style="border: 1px solid #eee; border-radius: 16px; padding: 1.25rem; transition: transform 0.2s, box-shadow 0.2s; background: #fff;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                    <div style="font-weight: 700; color: var(--uwc-blue);">{{ event.name }}</div>
+                </div>
+                <div style="color: var(--text-light); font-size: 0.95rem;">
+                    <div><strong>Time:</strong> {{ event.start_time }} - {{ event.end_time }}</div>
+                    <div><strong>Location:</strong> {{ event.location }}</div>
+                </div>
+                <div style="margin-top: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+                    {% if event.status == 2 %}
+                        <span style="background: #d4edda; color: #155724; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Finished</span>
+                    {% elif event.status == 1 %}
+                        <span style="background: #fff3cd; color: #856404; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Live</span>
+                    {% else %}
+                        <span style="background: #e2e3e5; color: #6c757d; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Upcoming</span>
+                    {% endif %}
+                    {% if event.locked %}
+                        <span style="background: #fde2e2; color: #a61b1b; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem;">Results Locked</span>
+                    {% endif %}
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    <div id="results-empty" style="display: none; margin-top: 1.5rem; color: var(--text-light);">No games found.</div>
+    {% else %}
+    <p style="color: var(--text-light);">No events have been created yet.</p>
+    {% endif %}
+</div>
+
+<style>
+    /* Enable hover effects only on supported devices to avoid sticky touch states. */
+    @media (hover: hover) and (pointer: fine) {
+        a:hover > div {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-hover);
+        }
+    }
+
+    /* Touch press feedback */
+    a:active > div {
+        transform: scale(0.99);
+        box-shadow: var(--shadow-hover);
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const input = document.getElementById('results-search');
+        const cards = Array.from(document.querySelectorAll('.result-card'));
+        const empty = document.getElementById('results-empty');
+
+        if (!input) return;
+
+        const filter = () => {
+            const q = input.value.trim().toLowerCase();
+            let visible = 0;
+            cards.forEach(card => {
+                const name = card.getAttribute('data-name') || '';
+                const show = name.includes(q);
+                card.parentElement.style.display = show ? '' : 'none';
+                if (show) visible += 1;
+            });
+            if (empty) empty.style.display = visible === 0 ? '' : 'none';
+        };
+
+        input.addEventListener('input', filter);
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,55 @@
+<!-- templates/management_swimming_finals.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Finals</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if is_relay %}
+                Top 6 relay teams compete in finals
+                {% else %}
+                Top 6 houses compete in finals
+                {% endif %}
+            </p>
+        </div>
+        <div class="page-actions">
+            <a href="/{{ key }}/management/swimming/{{ event._id }}/round1/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Round 1</a>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
+    </div>
+
+    <form method="POST">
+        <div class="card-panel">
+            <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.</div>
+            <div class="lane-row-head">
+                <div>Lane</div>
+                <div>House</div>
+                <div>Min</div>
+                <div>Sec</div>
+            </div>
+            {% for lane in finals %}
+            <div class="lane-row">
+                <div style="font-weight: 600;">{{ lane.lane_number }}</div>
+                <div>{{ lane.house_name }}</div>
+                <input type="text" name="lane{{ lane.lane_number }}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="text" name="lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec" {% if not lane.house_id %}disabled{% endif %} style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+            </div>
+            {% endfor %}
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">✅ Save Finals</button>
+        </div>
+    </form>
+
+    {% if rankings %}
+    <div style="margin-top: 2rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Current Rankings</h4>
+        <ol style="margin: 0; padding-left: 1.5rem;">
+            {% for r in rankings %}
+            <li>{{ r.house_name }} — {{ r.time_display }}</li>
+            {% endfor %}
+        </ol>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

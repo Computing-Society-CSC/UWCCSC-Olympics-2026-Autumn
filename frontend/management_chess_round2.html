@@ -1,0 +1,38 @@
+<!-- frontend/management_chess_round2.html - 6 winners to 3 fixtures -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; gap: 1rem; flex-wrap: wrap;">
+        <div>
+            <h1 style="color: var(--uwc-blue); margin: 0;">{{ event.name }} - Round 2</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem; max-width: 720px;">
+                The six Round 1 winners pair into three fixtures. Each fixture is decided by the three boards
+                (win 1, draw 0.5); a 1.5–1.5 result goes to a head-to-head tiebreak.
+            </p>
+        </div>
+        <div>
+            <a href="/{{ key }}/management/chess/{{ event._id }}/round1/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none; margin-right: 0.75rem;">← Round 1</a>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
+    </div>
+
+    {% if not matches %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 2rem; text-align: center;">
+        <p style="color: #856404; margin-bottom: 1rem;">Round 2 has not been generated yet. Complete Round 1 first.</p>
+        <a href="/{{ key }}/management/chess/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border-radius: 30px; text-decoration: none;">Go to Round 1</a>
+    </div>
+    {% else %}
+    <div style="background: var(--card-white); border-radius: 12px; padding: 0.75rem 1.25rem; margin-bottom: 1.5rem; box-shadow: var(--shadow-subtle);">
+        <strong>{{ matches|selectattr('status', 'equalto', 'completed')|list|length }} / {{ matches|length }}</strong>
+        fixtures completed
+    </div>
+
+    {% include '_chess_boards_form.html' %}
+
+    <div style="display: flex; justify-content: flex-end; margin-top: 1.5rem;">
+        <a href="/{{ key }}/management/chess/{{ event._id }}/round3/" style="background: var(--uwc-blue); color: white; padding: 0.75rem 1.5rem; border-radius: 30px; text-decoration: none;">Next: Round 3 →</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

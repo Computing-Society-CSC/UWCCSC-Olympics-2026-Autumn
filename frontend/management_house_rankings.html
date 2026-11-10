@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1 style="color: var(--uwc-blue);">House Rankings - Participation Points</h1>
+        <a href="/{{ key }}/management/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back</a>
+    </div>
+
+    <div class="card-panel">
+        <div style="margin-bottom: 1.5rem; padding: 1rem; background: #e8f4f8; border-radius: 8px;">
+            <p style="margin: 0; color: var(--uwc-blue);">
+                <strong>ℹ️ Total Points = Competition Points + Participation Points</strong><br>
+                Competition points are automatically calculated from match results.<br>
+                Use this form to add participation points manually.
+            </p>
+        </div>
+        {% if public_status %}
+        <div style="margin-bottom: 1.5rem; padding: 0.9rem 1rem; background: #fff3cd; border-radius: 8px; color: #856404;">
+            <strong>Public status:</strong> {{ public_status }}
+        </div>
+        {% endif %}
+
+        <div class="table-wrap">
+        <table class="house-rankings-table" style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="border-bottom: 2px solid var(--uwc-green);">
+                    <th style="text-align: left; padding: 1rem 0.5rem;">Rank</th>
+                    <th style="text-align: left; padding: 1rem 0.5rem;">House</th>
+                    <th style="text-align: left; padding: 1rem 0.5rem;">Color</th>
+                    <th style="text-align: right; padding: 1rem 0.5rem;">Competition</th>
+                    <th style="text-align: right; padding: 1rem 0.5rem;">Participation</th>
+                    <th style="text-align: right; padding: 1rem 0.5rem;">Total</th>
+                    <th style="text-align: left; padding: 1rem 0.5rem;">Update Participation</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for house in houses %}
+                <tr style="border-bottom: 1px solid #eee;">
+                    <td data-label="Rank" style="padding: 1rem 0.5rem;">#{{ loop.index }}</td>
+                    <td data-label="House" style="padding: 1rem 0.5rem; font-weight: 600;">{{ house.name }}</td>
+                    <td data-label="Color" style="padding: 1rem 0.5rem;">
+                        <div style="width: 30px; height: 30px; background: {{ house.color }}; border-radius: 6px; border: 1px solid #ddd;"></div>
+                    </td>
+                    <td data-label="Competition" style="padding: 1rem 0.5rem; text-align: right; font-weight: 500;">{{ house.points }}</td>
+                    <td data-label="Participation" style="padding: 1rem 0.5rem; text-align: right; font-weight: 500; color: #F2A900;">{{ house.participation_points }}</td>
+                    <td data-label="Total" style="padding: 1rem 0.5rem; text-align: right; font-weight: 700; color: var(--uwc-green);">{{ house.points + house.participation_points }}</td>
+                    <td data-label="Update participation" style="padding: 1rem 0.5rem;">
+                        <form method="POST" style="display: flex; gap: 0.5rem;">
+                            <input type="hidden" name="house_id" value="{{ house._id }}">
+                            <input type="number" name="participation_points" value="{{ house.participation_points }}" min="0" 
+                                   style="width: 80px; padding: 0.25rem; border: 1px solid #ddd; border-radius: 4px;">
+                            <button type="submit" 
+                                    style="background: var(--uwc-green); color: white; padding: 0.25rem 1rem; border: none; border-radius: 20px; cursor: pointer; white-space: nowrap;">
+                                Update
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+
+        <!-- Show the overall points ranking. -->
+        <div style="margin-top: 2rem; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+            <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">🏆 Current Standings (by Total Points)</h4>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                {% set sorted_houses = houses|sort(attribute='total_points', reverse=true) %}
+                {% for house in sorted_houses[:3] %}
+                <div style="flex: 1; min-width: 200px; padding: 1rem; background: white; border-radius: 8px; border-left: 4px solid {{ house.color }};">
+                    <div style="font-size: 1.2rem; font-weight: 700;">
+                        {% if loop.index == 1 %}🥇
+                        {% elif loop.index == 2 %}🥈
+                        {% else %}🥉
+                        {% endif %}
+                        {{ house.name }}
+                    </div>
+                    <div style="font-size: 1.1rem; color: var(--uwc-green);">{{ house.points + house.participation_points }} pts</div>
+                    <div style="font-size: 0.9rem; color: var(--text-light);">
+                        (Comp: {{ house.points }} + Part: {{ house.participation_points }})
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .container {
+        max-width: 1200px;
+        margin: 2rem auto;
+    }
+    
+    
+    input[type=number] {
+        text-align: center;
+    }
+
+    @media (max-width: 700px) {
+        /* Turn the wide rankings table into one card per house so the
+           participation form is reachable without horizontal scrolling. */
+        .table-wrap > .house-rankings-table {
+            display: block;
+            width: 100%;
+            min-width: 0;
+            white-space: normal;
+        }
+
+        .house-rankings-table thead {
+            display: none;
+        }
+
+        .house-rankings-table tbody,
+        .house-rankings-table tr,
+        .house-rankings-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .house-rankings-table tr {
+            margin-bottom: 0.75rem;
+            padding: 0.7rem 0.85rem;
+            border: 1px solid #e6ebef !important;
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        .house-rankings-table tr:last-child {
+            margin-bottom: 0;
+        }
+
+        .house-rankings-table td {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.3rem 0 !important;
+            border: 0 !important;
+            text-align: left !important;
+        }
+
+        .table-wrap > .house-rankings-table > tbody > tr > td:first-child {
+            position: static;
+            background: transparent;
+        }
+
+        .house-rankings-table td::before {
+            content: attr(data-label);
+            flex: 0 0 auto;
+            color: var(--text-light);
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .house-rankings-table td:last-child {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.4rem;
+        }
+
+        .house-rankings-table td > form {
+            width: 100%;
+        }
+
+        .house-rankings-table td > form input {
+            width: auto !important;
+            flex: 1 1 auto;
+        }
+    }
+</style>
+{% endblock %}

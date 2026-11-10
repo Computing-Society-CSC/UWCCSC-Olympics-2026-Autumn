@@ -1,0 +1,294 @@
+<!-- templates/management_events_list.html - Ensure the Football button is visible. -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; flex: 1 1 260px; min-width: 0;">
+            <h1 style="color: var(--uwc-blue); margin: 0;">All Events</h1>
+            <div style="position: relative; flex: 1 1 200px; min-width: 0;">
+                <input id="eventSearch" type="text" placeholder="Search events" aria-label="Search events"
+                    style="padding: 0.6rem 2.2rem 0.6rem 0.9rem; border-radius: 999px; border: 1px solid #ddd; width: 100%; min-width: 0; outline: none;">
+                <span style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); color: #888; pointer-events: none;">&#128269;</span>
+            </div>
+        </div>
+        <div class="page-actions">
+            <a href="/{{ key }}/management/create-event/" style="background: var(--uwc-green); color: white; padding: 0.75rem 1.5rem; border-radius: 30px; text-decoration: none;">+ Create Event</a>
+            <a href="/{{ key }}/management/" style="background: var(--uwc-blue); color: white; padding: 0.75rem 1.5rem; border-radius: 30px; text-decoration: none;">← Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Event Type Filter -->
+    <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 2rem; box-shadow: var(--shadow-subtle);">
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button class="filter-btn active" data-filter="all" style="background: var(--uwc-green); color: white; border: none; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">All</button>
+            <button class="filter-btn" data-filter="archery_darts" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🎯 Archery & Darts</button>
+            <button class="filter-btn" data-filter="eating" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🍽️ Food Eating</button>
+            <button class="filter-btn" data-filter="general" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">📋 General</button>
+            <button class="filter-btn" data-filter="track_field" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🏃 Track & Field</button>
+            <button class="filter-btn" data-filter="swimming" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🏊 Swimming</button>
+            <button class="filter-btn" data-filter="kayaking" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">🛶 Kayaking</button>
+            <button class="filter-btn" data-filter="football" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">⚽ Football</button>
+            <button class="filter-btn" data-filter="chess" style="background: #f8f9fa; border: 1px solid #ddd; padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer;">♟️ Chess</button>
+        </div>
+    </div>
+
+    <!-- Events Grid -->
+    <div class="events-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1.5rem;">
+        {% for event in events %}
+        <div class="event-card" data-type="{{ event.event_type }}" data-search="{{ event.name }} {{ event.location or 'TBD' }} {{ event.event_type }}" style="background: var(--card-white); border-radius: var(--border-radius-card); overflow: hidden; box-shadow: var(--shadow-subtle);">
+            <div style="padding: 1rem; background: 
+                {% if event.event_type == 'archery_darts' %}#E78715
+                {% elif event.event_type == 'eating' %}#dc3545
+                {% elif event.event_type == 'general' %}#6c757d
+                {% elif event.event_type == 'track_field' %}#0B7FCF
+                {% elif event.event_type == 'swimming' and event.swimming_type == 'relay' %}#0f5c8c
+                {% elif event.event_type == 'swimming' %}#1a7bc2
+                {% elif event.event_type == 'swimming_relay' %}#0f5c8c
+                {% elif event.event_type == 'kayaking' %}#0f6c73
+                {% elif event.event_type == 'football' %}#198754
+                {% elif event.event_type == 'chess' %}#7b1fa2
+                {% else %}#6c757d{% endif %}; color: white;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <span style="font-size: 1.2rem; font-weight: 600; min-width: 0;">{{ event.name }}</span>
+                    <span style="background: rgba(255,255,255,0.2); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">
+                        {% if event.event_type == 'archery_darts' %}
+                            {% if event.archery_darts_type == 'archery' %}🏹 Archery
+                            {% elif event.archery_darts_type == 'darts' %}🎯 Darts
+                            {% else %}🎯 Archery & Darts{% endif %}
+                        {% elif event.event_type == 'eating' %}🍽️ Food Eating
+                        {% elif event.event_type == 'swimming' and event.swimming_type == 'relay' %}🏊‍♂️ Swimming Relay
+                        {% elif event.event_type == 'swimming' %}🏊 Swimming
+                        {% elif event.event_type == 'swimming_relay' %}🏊‍♂️ Swimming Relay
+                        {% elif event.event_type == 'kayaking' %}🛶 Kayaking
+                        {% elif event.event_type == 'football' %}⚽ Football
+                        {% elif event.event_type == 'chess' %}♟️ Chess
+                        {% elif event.event_type == 'track_field' %}
+                            {% if event.track_field_type == '60m' %}🏃 60m Sprint
+                            {% elif event.track_field_type == '200m' %}🏃 200m Sprint
+                            {% elif event.track_field_type == '400m' %}🏃 400m Sprint
+                            {% elif event.track_field_type == '800m' %}🏃 800m Race
+                            {% elif event.track_field_type == '4x100m' %}🏃 100m Relay
+                            {% elif event.track_field_type == 'long_jump' %}🦘 Long Jump
+                            {% else %}🏃 Track & Field{% endif %}
+                        {% elif event.event_type == 'general' %}
+                            {% if event.general_type == 'basketball' %}🏀 Basketball
+                            {% elif event.general_type == 'frisbee' %}🥏 Frisbee
+                            {% elif event.general_type == 'volleyball' %}🏐 Volleyball
+                            {% elif event.general_type == 'armwrestling' %}💪 Arm Wrestling
+                            {% elif event.general_type == 'dodgeball' %}🤾 Dodgeball
+                            {% elif event.general_type == 'tug_of_war' %}🪢 Tug of War
+                            {% elif event.general_type == 'badminton' %}🏸 Badminton
+                            {% elif event.general_type == 'table_tennis' %}🏓 Table Tennis
+                            {% elif event.general_type == 'tennis' %}🎾 Tennis
+                            {% else %}📋 General{% endif %}
+                        {% else %}📋 General{% endif %}
+                    </span>
+                </div>
+            </div>
+            
+            <div style="padding: 1.5rem;">
+                <div style="margin-bottom: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                        <span style="color: var(--text-light);">📅</span>
+                        <span>{{ event.start_time }}</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="color: var(--text-light);">📍</span>
+                        <span>{{ event.location or 'TBD' }}</span>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+                    <span class="status-badge" style="padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;
+                        {% if event.status == 0 %}background: #e9ecef; color: #495057;
+                        {% elif event.status == 1 %}background: #fff3cd; color: #856404;
+                        {% else %}background: #d4edda; color: #155724;{% endif %}">
+                        {% if event.status == 0 %}📅 Scheduled
+                        {% elif event.status == 1 %}🔥 In Progress
+                        {% else %}✅ Completed{% endif %}
+                    </span>
+
+                    {% if event.gender and event.gender != 'Mixed' %}
+                    <span style="background: #e8f4f8; color: var(--uwc-blue); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">
+                        {{ event.gender }}
+                    </span>
+                    {% endif %}
+                    
+                    {% if event.winner_house or event.winner_name %}
+                    <span style="background: #d4edda; color: #155724; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.9rem;">
+                        🏆 {{ event.winner_house or '-' }}{% if event.winner_name %} · {{ event.winner_name }}{% endif %}
+                    </span>
+                    {% endif %}
+                </div>
+                
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; border-top: 1px solid #eee; padding-top: 1rem;">
+                    <!-- Common button for all events -->
+                    <a href="/{{ key }}/management/matches/edit/{{ event._id }}/" style="background: var(--uwc-blue); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Edit</a>
+                    
+                    <!-- Winners button for all types except Archery & Darts -->
+                    {% if event.event_type not in ['archery_darts', 'general', 'track_field', 'swimming', 'swimming_relay', 'kayaking', 'football', 'eating', 'chess'] %}
+                    <a href="/{{ key }}/management/matches/all/{{ event._id }}/win/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">🏆 Winners</a>
+                    {% endif %}
+                    
+                    <!-- ========== ARCHERY & DARTS ========== -->
+                    {% if event.event_type == 'archery_darts' %}
+                        <a href="/{{ key }}/management/archery-darts/{{ event._id }}/qualifying/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Qualifying</a>
+                        <a href="/{{ key }}/management/archery-darts/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
+
+                    <!-- ========== GENERAL BRACKET ========== -->
+                    {% elif event.event_type == 'general' %}
+                        <a href="/{{ key }}/management/general/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
+                        <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
+                        {% if event.draw_size == 14 %}
+                        <a href="/{{ key }}/management/general/{{ event._id }}/final4/" style="background: #6f42c1; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Semis &amp; Finals</a>
+                        {% else %}
+                        <a href="/{{ key }}/management/general/{{ event._id }}/round3/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
+                        {% endif %}
+
+                    <!-- ========== TRACK & FIELD ========== -->
+                    {% elif event.event_type == 'track_field' %}
+                        <a href="/{{ key }}/management/track-field/{{ event._id }}/heats/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Heats</a>
+                        {% if event.track_field_type not in ['800m', 'long_jump'] %}
+                        <a href="/{{ key }}/management/track-field/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
+                        {% elif event.track_field_type == 'long_jump' %}
+                        <a href="/{{ key }}/management/track-field/{{ event._id }}/long-jump/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Long Jump</a>
+                        {% endif %}
+
+                    <!-- ========== SWIMMING & RELAY ========== -->
+                    {% elif event.event_type in ['swimming', 'swimming_relay'] %}
+                        <a href="/{{ key }}/management/swimming/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Heats</a>
+                        <a href="/{{ key }}/management/swimming/{{ event._id }}/finals/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Finals</a>
+
+                    <!-- ========== KAYAKING ========== -->
+                    {% elif event.event_type == 'kayaking' %}
+                        <a href="/{{ key }}/management/kayaking/{{ event._id }}/results/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Results</a>
+
+                    <!-- ========== FOOTBALL ========== -->
+                    {% elif event.event_type == 'football' %}
+                        <a href="/{{ key }}/management/football/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
+                        <a href="/{{ key }}/management/football/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
+                        <a href="/{{ key }}/management/football/{{ event._id }}/round3/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
+
+                    <!-- ========== EATING ========== -->
+                    {% elif event.event_type == 'eating' %}
+                        <a href="/{{ key }}/management/eating/{{ event._id }}/scores/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Enter Scores</a>
+                        <a href="/{{ key }}/management/eating/{{ event._id }}/rankings/" style="background: var(--uwc-blue); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Standings</a>
+
+                    <!-- ========== CHESS ========== -->
+                    {% elif event.event_type == 'chess' %}
+                        <a href="/{{ key }}/management/chess/{{ event._id }}/round1/" style="background: var(--uwc-green); color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 1</a>
+                        <a href="/{{ key }}/management/chess/{{ event._id }}/round2/" style="background: #F2A900; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 2</a>
+                        <a href="/{{ key }}/management/chess/{{ event._id }}/round3/" style="background: #dc3545; color: white; padding: 0.4rem 1rem; border-radius: 20px; text-decoration: none; font-size: 0.9rem; display: inline-block;">Round 3</a>
+                    {% endif %}
+                </div>
+                
+                <!-- Show special-rule notes. -->
+                {% if event.event_type == 'archery_darts' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🎯🏹 Top 4 qualify · Semis + Gold/Bronze finals
+                </div>
+                {% elif event.event_type == 'eating' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🍽️ 3 challenge rounds · 12–1 points each · cumulative final ranking
+                </div>
+                {% elif event.event_type == 'track_field' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🏃 800m straight final · all other sprints use heats + finals
+                </div>
+                {% elif event.event_type == 'swimming' and event.swimming_type == 'relay' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🏊‍♂️ 4×50m mixed relay · Round 1 → Finals (Top 6 qualify)
+                </div>
+                {% elif event.event_type == 'swimming' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🏊 Round 1 → Finals (Top 6 qualify)
+                </div>
+                {% elif event.event_type == 'swimming_relay' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🏊‍♂️ 4×50m mixed relay · Round 1 → Finals (Top 6 qualify)
+                </div>
+                {% elif event.event_type == 'kayaking' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    🛶 All houses ranked by time
+                </div>
+                {% elif event.event_type == 'football' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    ⚽ 12 → 6 → 3 · 7v7 · 15 min · penalties if tied
+                </div>
+                {% elif event.event_type == 'chess' %}
+                <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
+                    ♟️ 3 boards · win 1 / draw 0.5 · 1.5–1.5 goes to a tiebreak
+                </div>
+                {% endif %}
+                
+                <!-- Show an existing winner at the bottom of the card. -->
+                {% if event.winner_house or event.winner_name %}
+                <div style="margin-top: 0.5rem; padding: 0.5rem; background: #f0f9f0; border-radius: 8px; font-size: 0.9rem;">
+                    <span style="color: #155724;">🏆 Winner: {{ event.winner_house or '-' }}{% if event.winner_name %} · {{ event.winner_name }}{% endif %}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+    // Filter functionality
+    const filterBtns = document.querySelectorAll('.filter-btn');
+    const eventCards = document.querySelectorAll('.event-card');
+    const eventSearch = document.getElementById('eventSearch');
+    let currentFilter = 'all';
+
+    const applyFilters = () => {
+        const keyword = (eventSearch?.value || '').trim().toLowerCase();
+
+        eventCards.forEach(card => {
+            const matchesType = currentFilter === 'all' || card.dataset.type === currentFilter;
+            const haystack = (card.dataset.search || '').toLowerCase();
+            const matchesKeyword = !keyword || haystack.includes(keyword);
+
+            if (matchesType && matchesKeyword) {
+                card.style.display = 'block';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    };
+    
+    filterBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+            filterBtns.forEach(b => {
+                b.style.background = '#f8f9fa';
+                b.style.border = '1px solid #ddd';
+                b.style.color = 'var(--text-dark)';
+            });
+            
+            this.style.background = 'var(--uwc-green)';
+            this.style.color = 'white';
+            this.style.border = 'none';
+            
+            currentFilter = this.dataset.filter;
+            applyFilters();
+        });
+    });
+
+    if (eventSearch) {
+        eventSearch.addEventListener('input', applyFilters);
+    }
+</script>
+
+<style>
+    .event-card {
+        transition: all 0.3s;
+    }
+    
+    
+    @media (max-width: 768px) {
+        .events-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}

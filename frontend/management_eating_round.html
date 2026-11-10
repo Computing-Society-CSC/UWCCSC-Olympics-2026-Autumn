@@ -1,0 +1,277 @@
+<!-- templates/management_eating_round.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round {{ round_num }}</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                🍔 3 challenge rounds · each rank earns 12–1 points · totals decide the final ranking
+            </p>
+        </div>
+        <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Back to Events</a>
+    </div>
+
+    <div class="round-nav">
+        {% for r in rounds %}
+        <a href="/{{ key }}/management/eating/{{ event._id }}/round{{ r }}/"
+           class="round-chip {% if r == round_num %}active{% endif %}">
+            Round {{ r }}{% if r < round_num %} ✓{% endif %}
+        </a>
+        {% endfor %}
+        <a href="/{{ key }}/management/eating/{{ event._id }}/rankings/" class="round-chip">Final Standings</a>
+    </div>
+
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.5rem;">
+        <p style="color: #856404; margin: 0;">
+            <strong>Rule:</strong> rank all 12 houses for this challenge. A disqualified house still advances
+            to the next round but scores <strong>0 points</strong> for this round.
+        </p>
+    </div>
+
+    <form method="POST">
+        <div class="card-panel">
+            <div class="eat-list">
+                {% for i in range(1, 13) %}
+                {% set ns = namespace(selected_id='') %}
+                {% for house in houses %}
+                    {% if results.get(house._id) == i %}{% set ns.selected_id = house._id %}{% endif %}
+                {% endfor %}
+                <div class="eat-row">
+                    <div class="eat-rank">
+                        <span class="eat-rank-num">#{{ i }}</span>
+                        <span class="eat-points" id="points_{{ i }}">{{ 13 - i }} pts</span>
+                    </div>
+                    <select name="rank_{{ i }}" class="house-select eat-select">
+                        <option value="">Select House</option>
+                        {% for house_id in house_order %}
+                            {% for house in houses %}
+                                {% if house._id == house_id %}
+                                <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
+                                    {{ house._id }} - {{ house.name }}
+                                </option>
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
+                        {% for house in houses %}
+                            {% if house._id not in house_order %}
+                            <option value="{{ house._id }}" {% if results.get(house._id) == i %}selected{% endif %}>
+                                {{ house._id }} - {{ house.name }}
+                            </option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                    <label class="eat-dq">
+                        <input type="checkbox" name="dq_{{ i }}" value="1" id="dq_{{ i }}"
+                               {% if ns.selected_id in dq_houses %}checked{% endif %}>
+                        <span>DQ</span>
+                    </label>
+                </div>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="save-btn">
+                ✅ Save Round {{ round_num }} Results
+            </button>
+        </div>
+    </form>
+
+    {% if results %}
+    <div class="round-results">
+        <h3>📋 Current Round {{ round_num }} Rankings</h3>
+        <div class="round-result-list">
+            {% for i in range(1, 13) %}
+                {% for house in houses %}
+                    {% if results.get(house._id) == i %}
+                        <div class="round-result-row">
+                            <div class="medal {% if i == 1 %}gold{% elif i == 2 %}silver{% elif i == 3 %}bronze{% endif %}">{{ i }}</div>
+                            <div class="round-result-name">
+                                <div>{{ house.name }}</div>
+                                <small>{{ house._id }}{% if house._id in dq_houses %} · DQ{% endif %}</small>
+                            </div>
+                            <div class="round-result-points">
+                                {% if house._id in dq_houses %}0 pts{% else %}{{ 13 - i }} pts{% endif %}
+                            </div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="tips-box">
+        <h4>💡 Tips</h4>
+        <ul>
+            <li>Rank 1 gets 12 points, Rank 2 gets 11 points, ... Rank 12 gets 1 point.</li>
+            <li>Make sure each house appears exactly once per round.</li>
+            <li>The final ranking is the sum of all three rounds (Rulebook p.41).</li>
+        </ul>
+    </div>
+</div>
+
+<style>
+    .round-nav {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+    }
+    .round-chip {
+        padding: 0.5rem 1.1rem;
+        border-radius: 999px;
+        text-decoration: none;
+        font-weight: 600;
+        background: #eef3f6;
+        color: var(--uwc-blue);
+        font-size: 0.95rem;
+    }
+    .round-chip.active {
+        background: var(--uwc-green);
+        color: #fff;
+    }
+
+    .eat-list { margin-bottom: 1.5rem; }
+    .eat-row {
+        display: grid;
+        grid-template-columns: 84px minmax(0, 1fr) 84px;
+        gap: 0.75rem;
+        align-items: center;
+        padding: 0.7rem 0;
+        border-bottom: 1px solid #eee;
+    }
+    .eat-rank { line-height: 1.2; }
+    .eat-rank-num { display: block; font-weight: 700; color: var(--uwc-blue); }
+    .eat-points { font-size: 0.8rem; color: var(--text-light); }
+    .eat-select {
+        width: 100%;
+        padding: 0.65rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        background: #fff;
+        font-size: 1rem;
+    }
+    .eat-dq {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        padding: 0.55rem 0.5rem;
+        border: 1px solid #eee;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.9rem;
+        color: #a61b1b;
+        background: #fffafa;
+        white-space: nowrap;
+    }
+    .eat-dq input { width: 18px; height: 18px; accent-color: #dc3545; }
+
+    .save-btn {
+        width: 100%;
+        background: #F2A900;
+        color: #fff;
+        padding: 1rem;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.05rem;
+        cursor: pointer;
+    }
+
+    .round-results {
+        margin-top: 2rem;
+        background: linear-gradient(135deg, #1a4b6d, #2a7a62);
+        border-radius: var(--border-radius-card);
+        padding: 1.5rem;
+        color: #fff;
+    }
+    .round-results h3 { margin-bottom: 1rem; }
+    .round-result-list { display: grid; gap: 0.6rem; }
+    .round-result-row {
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        padding: 0.6rem 0.75rem;
+        background: rgba(255,255,255,0.1);
+        border-radius: 10px;
+    }
+    .medal {
+        width: 36px;
+        height: 36px;
+        flex: 0 0 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        color: #000;
+        background: rgba(255,255,255,0.2);
+    }
+    .medal.gold { background: #FFD700; }
+    .medal.silver { background: #C0C0C0; }
+    .medal.bronze { background: #CD7F32; }
+    .round-result-name { flex: 1; min-width: 0; }
+    .round-result-name small { opacity: 0.75; }
+    .round-result-points { font-weight: 700; white-space: nowrap; }
+
+    .tips-box {
+        margin-top: 1.5rem;
+        background: #e8f4f8;
+        border-radius: var(--border-radius-card);
+        padding: 1rem;
+    }
+    .tips-box h4 { color: var(--uwc-blue); margin-bottom: 0.5rem; }
+    .tips-box ul { color: var(--text-light); margin-left: 1.25rem; }
+
+    @media (max-width: 600px) {
+        .eat-row {
+            grid-template-columns: 60px minmax(0, 1fr);
+            gap: 0.5rem 0.75rem;
+            padding: 0.85rem 0;
+        }
+        .eat-dq {
+            grid-column: 2;
+            justify-self: start;
+            justify-content: flex-start;
+            padding: 0.35rem 0.6rem;
+            min-height: 44px;
+        }
+        .eat-select { padding: 0.7rem; font-size: 16px; }
+        .round-results { padding: 1.1rem; }
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selects = Array.from(document.querySelectorAll('.house-select'));
+        if (!selects.length) return;
+
+        const updateOptions = () => {
+            const chosen = new Set(selects.map(s => s.value).filter(Boolean));
+            selects.forEach(sel => {
+                const current = sel.value;
+                Array.from(sel.options).forEach(opt => {
+                    if (!opt.value) {
+                        opt.disabled = false;
+                        return;
+                    }
+                    opt.disabled = opt.value !== current && chosen.has(opt.value);
+                });
+            });
+        };
+
+        selects.forEach(sel => sel.addEventListener('change', updateOptions));
+        updateOptions();
+
+        document.querySelectorAll('input[id^="dq_"]').forEach(function(box) {
+            box.addEventListener('change', function() {
+                const rank = this.id.replace('dq_', '');
+                const cell = document.getElementById('points_' + rank);
+                if (!cell) return;
+                cell.textContent = this.checked ? '0 pts (DQ)' : (13 - rank) + ' pts';
+            });
+        });
+    });
+</script>
+{% endblock %}

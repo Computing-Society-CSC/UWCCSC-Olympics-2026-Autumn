@@ -1,0 +1,389 @@
+<!-- templates/management_general_round3.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <div>
+            <h1 style="color: var(--uwc-blue);">{{ event.name }} - Round 3</h1>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {{ event.general_type|replace('_', ' ')|title }}{% if event.gender %} · {{ event.gender }}{% endif %} ·
+                Round robin among top 3
+            </p>
+        </div>
+        <div class="page-actions">
+            <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: var(--uwc-blue); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">← Round 2</a>
+            <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
+        </div>
+    </div>
+
+    {% if not matches %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 2rem; text-align: center;">
+        <p style="color: #856404; margin-bottom: 1rem;">Round 3 has not been generated yet. Complete Round 2 first.</p>
+        <a href="/{{ key }}/management/general/{{ event._id }}/round2/" style="background: var(--uwc-green); color: white; padding: 0.75rem 2rem; border-radius: 30px; text-decoration: none;">
+            Go to Round 2
+        </a>
+    </div>
+    {% else %}
+    {% set form_data = form_data if form_data is defined else {} %}
+    {% set form_errors = form_errors if form_errors is defined else {} %}
+
+    {% set winner_only = event.general_type in ['armwrestling','dodgeball','tug_of_war'] %}
+    {% if event.general_type == 'basketball' %}
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #133a55;">
+        <strong>Basketball rules:</strong> the all-girls house chooses a size 6 or 7 ball · a mixed house may have at most
+        1 male player on the court, and he may not score from inside the key · female players' points count double on
+        both teams. If the mixed house fields an all-female lineup, normal rules apply.<br>
+        <strong>Manual entry:</strong> record each team's total and the points scored by its female players;
+        final score = total + female points. Enter the final score.
+    </div>
+    {% endif %}
+    {% if event.general_type == 'frisbee' %}
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #133a55;">
+        <strong>Frisbee rules:</strong> a mixed house may have at most 2 male players on the field. When an all-girls house
+        plays a mixed house, the all-girls house's points count double — enter the final score after doubling.
+        If the mixed house fields an all-female lineup, normal rules apply.
+    </div>
+    {% endif %}
+    {% if event.general_type == 'volleyball' %}
+    <div style="background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #133a55;">
+        <strong>Volleyball rules:</strong> a mixed house may have at most 2 male players in the event. Male players must
+        control the force of their spikes; the referee may remove players from the court.
+        If the mixed house fields an all-female lineup, normal rules apply.
+    </div>
+    {% endif %}
+    {% if event.general_type == 'dodgeball' %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #856404;">
+        <strong>House event:</strong> only one faculty member may participate, occupying one player slot; all-girls houses
+        may have three additional players.<br>
+        <strong>Technical fouls:</strong> two technical fouls in one game disqualify the team; technical fouls
+        accumulate throughout the event; false starts also accumulate. Use the DQ dropdown to mark a disqualified team (the opponent wins).
+    </div>
+    {% endif %}
+    {% if event.general_type == 'tug_of_war' %}
+    <div style="background: #fff3cd; border-radius: var(--border-radius-card); padding: 1rem; margin-bottom: 1.25rem; color: #856404;">
+        <strong>House event:</strong> only one faculty member may participate, occupying one player slot; all-girls houses
+        may have three additional players.
+    </div>
+    {% endif %}
+    <form method="POST">
+        <div class="card-panel" style="margin-bottom: 2rem;">
+            {% if event.general_type == 'badminton' %}
+            <div style="margin-bottom: 1rem; color: var(--text-light);">
+                Round 3: best of 3 sets (first to 2 sets). Leave a side blank when it scored 0.
+            </div>
+            {% elif event.general_type == 'tennis' %}
+            <div style="margin-bottom: 1rem; color: var(--text-light);">
+                Round 3: first to 4 sets wins the match. For each set, enter the final tennis score using 0, 15, 30, 40, or Win. Exactly one side must be Win for each completed set.
+            </div>
+            {% endif %}
+            {% for m in matches %}
+            {% if event.general_type == 'badminton' %}
+            <div style="margin-bottom: 1rem;">
+                <div class="set-row-head">
+                    <div></div>
+                    <div style="text-align: center;">{{ m.house1_name }}</div>
+                    <div style="text-align: center;">{{ m.house2_name }}</div>
+                </div>
+                {% set ss = m.set_scores if m.set_scores else [] %}
+                {% for i in range(1, 4) %}
+                {% set set_values = ss[i-1] if ss|length > (i-1) else [None, None] %}
+                {% set key_1 = 'set' ~ i ~ '_1_' ~ m._id %}
+                {% set key_2 = 'set' ~ i ~ '_2_' ~ m._id %}
+                {% set err = form_errors.get('set' ~ i ~ '_' ~ m._id) %}
+                {% set val_1 = form_data.get(key_1) %}
+                {% set val_2 = form_data.get(key_2) %}
+                <div class="set-row">
+                    <div style="text-align: right; color: var(--text-light);">Set {{ i }}</div>
+                    <input type="text" name="set{{ i }}_1_{{ m._id }}" value="{{ val_1 if val_1 is not none else (set_values[0] if set_values[0] is not none else '') }}"
+                           style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
+                    <input type="text" name="set{{ i }}_2_{{ m._id }}" value="{{ val_2 if val_2 is not none else (set_values[1] if set_values[1] is not none else '') }}"
+                           style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
+                </div>
+                {% if err %}
+                <div style="margin: -0.25rem 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ err }}</div>
+                {% endif %}
+                {% endfor %}
+                {% if m.set_scores %}
+                <div style="margin-top: 0.5rem; color: var(--text-light); font-size: 0.9rem;">
+                    Set wins: {{ m.score1 }} - {{ m.score2 }} |
+                    Sets:
+                    {% for s in m.set_scores %}
+                        {{ s[0] }}-{{ s[1] }}{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% set match_err = form_errors.get('match_' ~ m._id) %}
+                {% if match_err %}
+                <div style="margin-top: 0.5rem; color: #dc3545; font-size: 0.85rem;">{{ match_err }}</div>
+                {% endif %}
+            </div>
+            {% elif event.general_type == 'tennis' %}
+            <div style="margin-bottom: 1rem;">
+                <div class="set-row-head">
+                    <div></div>
+                    <div style="text-align: center;">{{ m.house1_name }}</div>
+                    <div style="text-align: center;">{{ m.house2_name }}</div>
+                </div>
+                {% set ss = m.set_scores if m.set_scores else [] %}
+                {% set opts = ['0','15','30','40','Win'] %}
+                {% for i in range(1, 8) %}
+                {% set g = ss[i-1] if ss|length > (i-1) else [None, None] %}
+                {% set key_1 = 'set' ~ i ~ '_1_' ~ m._id %}
+                {% set key_2 = 'set' ~ i ~ '_2_' ~ m._id %}
+                {% set err = form_errors.get('set' ~ i ~ '_' ~ m._id) %}
+                {% set val_1 = form_data.get(key_1) %}
+                {% set val_2 = form_data.get(key_2) %}
+                <div class="set-row">
+                    <div style="text-align: right; color: var(--text-light);">Set {{ i }}</div>
+                    <select name="set{{ i }}_1_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
+                        <option value="">-</option>
+                        {% for o in opts %}
+                        <option value="{{ o }}" {% if (val_1 is not none and val_1 == o) or (val_1 is none and g[0] == o) %}selected{% endif %}>{{ o }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="set{{ i }}_2_{{ m._id }}" style="padding: 0.4rem; border: 1px solid #ddd; {% if err %}border-color: #dc3545; background: #fff5f5;{% endif %} border-radius: 6px; text-align: center;">
+                        <option value="">-</option>
+                        {% for o in opts %}
+                        <option value="{{ o }}" {% if (val_2 is not none and val_2 == o) or (val_2 is none and g[1] == o) %}selected{% endif %}>{{ o }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% if err %}
+                <div style="margin: -0.25rem 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ err }}</div>
+                {% endif %}
+                {% endfor %}
+                {% set match_err = form_errors.get('match_' ~ m._id) %}
+                {% if match_err %}
+                <div style="margin: 0 0 0.5rem 80px; color: #dc3545; font-size: 0.85rem;">{{ match_err }}</div>
+                {% endif %}
+                {% if m.set_scores %}
+                <div style="margin-top: 0.5rem; color: var(--text-light); font-size: 0.9rem;">
+                    Sets won: {{ m.score1 }} - {{ m.score2 }} |
+                    Sets:
+                    {% for s in m.set_scores %}
+                        {{ s[0] }}-{{ s[1] }}{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            {% elif event.general_type == 'dodgeball' %}
+            <div class="dodgeball-card">
+                <div class="dodgeball-teams">
+                    <div class="dodgeball-team">{{ m.house1_name }}{% if m.house1_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</div>
+                    <div class="dodgeball-vs">vs</div>
+                    <div class="dodgeball-team dodgeball-team-right">{{ m.house2_name }}{% if m.house2_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</div>
+                </div>
+                <div class="dodgeball-inputs">
+                    <label class="dodgeball-input">
+                        <span>{{ m.house1_name }} players left</span>
+                        <input type="number" name="left1_{{ m._id }}" value="{{ m.left1 if m.left1 is not none else 0 }}" min="0">
+                    </label>
+                    <label class="dodgeball-input">
+                        <span>{{ m.house2_name }} players left</span>
+                        <input type="number" name="left2_{{ m._id }}" value="{{ m.left2 if m.left2 is not none else 0 }}" min="0">
+                    </label>
+                </div>
+                <select name="dq_{{ m._id }}" class="dodgeball-dq">
+                    <option value="">No disqualification</option>
+                    {% if m.house1_id %}<option value="{{ m.house1_id }}" {% if m.dq_house_id == m.house1_id %}selected{% endif %}>DQ: {{ m.house1_name }}</option>{% endif %}
+                    {% if m.house2_id %}<option value="{{ m.house2_id }}" {% if m.dq_house_id == m.house2_id %}selected{% endif %}>DQ: {{ m.house2_name }}</option>{% endif %}
+                </select>
+                <div class="dodgeball-hint">Enter players left. One side must be 0 (the losing side).</div>
+            </div>
+            {% else %}
+            <div class="match-row{% if winner_only %} match-row-winner{% endif %}">
+                <div style="text-align: right; font-weight: 600; padding-right: 0.5rem;">{{ m.house1_name }}{% if m.house1_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</div>
+                {% if winner_only %}
+                <div class="match-winner-cell">
+                    <select name="winner_{{ m._id }}" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="">Select Winner</option>
+                        {% if m.house1_id %}<option value="{% if m.entrant1_id %}e{{ m.entrant1_id }}{% else %}{{ m.house1_id }}{% endif %}" {% if (m.entrant1_id and m.winner_entrant_id == m.entrant1_id) or (not m.entrant1_id and m.winner_id == m.house1_id) %}selected{% endif %}>Winner: {{ m.house1_name }}</option>{% endif %}
+                        {% if m.house2_id %}<option value="{% if m.entrant2_id %}e{{ m.entrant2_id }}{% else %}{{ m.house2_id }}{% endif %}" {% if (m.entrant2_id and m.winner_entrant_id == m.entrant2_id) or (not m.entrant2_id and m.winner_id == m.house2_id) %}selected{% endif %}>Winner: {{ m.house2_name }}</option>{% endif %}
+                    </select>
+                </div>
+                {% else %}
+                <input type="number" name="score1_{{ m._id }}" value="{{ m.score1 if m.score1 is not none else 0 }}" min="0"
+                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="score2_{{ m._id }}" value="{{ m.score2 if m.score2 is not none else 0 }}" min="0"
+                       style="width: 90px; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                {% endif %}
+                <div style="font-weight: 600; padding-left: 0.5rem;">{{ m.house2_name }}{% if m.house2_id in all_girls_house_ids %}<span class="all-girls-tag">All-girls</span>{% endif %}</div>
+            </div>
+            {% endif %}
+            {% endfor %}
+
+            <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">
+                ✅ Save Round 3 Scores
+            </button>
+        </div>
+    </form>
+
+    <div class="danger-zone">
+        <div>
+            <strong>Clear Round 3 results</strong>
+            <p>Deletes the round-robin results (and podium points), keeps Round 1 and Round 2.</p>
+        </div>
+        <form method="POST" onsubmit="return confirm('Clear Round 3 results? Round 1 and Round 2 are kept.');">
+            <input type="hidden" name="action" value="clear_stage">
+            <button type="submit" class="danger-button">Clear Round 3 results</button>
+        </form>
+    </div>
+
+    {% if standings %}
+    <div style="background: #e8f4f8; --frozen-col-bg: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">🏆 Current Standings</h4>
+        <div class="table-wrap">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="border-bottom: 2px solid var(--uwc-green);">
+                    <th style="padding: 0.75rem 0.5rem; text-align: left;">Rank</th>
+                    <th style="padding: 0.75rem 0.5rem; text-align: left;">House</th>
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">Wins</th>
+                    {% if event.general_type == 'dodgeball' %}
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">Survivors</th>
+                    {% else %}
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">Diff</th>
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">For</th>
+                    <th style="padding: 0.75rem 0.5rem; text-align: center;">Against</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in standings %}
+                <tr style="border-bottom: 1px solid #eee;">
+                    <td style="padding: 0.75rem 0.5rem;">#{{ loop.index }}</td>
+                    <td style="padding: 0.75rem 0.5rem;">{{ row.house_name }}</td>
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.wins }}</td>
+                    {% if event.general_type == 'dodgeball' %}
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.survivors }}</td>
+                    {% else %}
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.diff }}</td>
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.points_for }}</td>
+                    <td style="padding: 0.75rem 0.5rem; text-align: center;">{{ row.points_against }}</td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+    {% endif %}
+
+    {% include '_manual_final_ranking.html' %}
+    {% endif %}
+</div>
+
+<style>
+    /* Dodgeball: team names, two labelled survivor inputs, then DQ. */
+    .dodgeball-card {
+        border: 1px solid #eee;
+        border-radius: 12px;
+        background: #fff;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    .dodgeball-teams {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 600;
+        margin-bottom: 0.75rem;
+    }
+    .dodgeball-team {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .dodgeball-team-right {
+        text-align: right;
+    }
+    .dodgeball-vs {
+        color: var(--text-light);
+        font-size: 0.8rem;
+        text-transform: uppercase;
+    }
+    .dodgeball-inputs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+    }
+    .dodgeball-input {
+        display: grid;
+        gap: 0.3rem;
+        min-width: 0;
+        font-size: 0.85rem;
+        color: var(--text-light);
+    }
+    .dodgeball-input span {
+        overflow-wrap: anywhere;
+    }
+    .dodgeball-input input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.6rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        text-align: center;
+        font-size: 1rem;
+    }
+    .dodgeball-dq {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.6rem;
+        border: 1px solid #f5c2c7;
+        border-radius: 8px;
+        color: #a61b1b;
+        margin-bottom: 0.5rem;
+    }
+    .dodgeball-hint {
+        text-align: center;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+    @media (max-width: 480px) {
+        .dodgeball-teams {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.15rem;
+            text-align: center;
+        }
+        .dodgeball-team-right {
+            text-align: center;
+        }
+        .dodgeball-vs {
+            display: none;
+        }
+        .dodgeball-inputs {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+    .danger-zone {
+        margin-top: 1.5rem;
+        padding: 1rem 1.25rem;
+        border: 1px dashed #f1aeb5;
+        border-radius: var(--border-radius-card);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: center;
+        justify-content: space-between;
+        background: #fff8f8;
+    }
+    .danger-zone p {
+        margin: 0.35rem 0 0;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
+    .danger-button {
+        background: white;
+        color: #b02a37;
+        border: 1px solid #dc3545;
+        padding: 0.65rem 1.2rem;
+        border-radius: 10px;
+        font-size: 0.95rem;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+</style>
+{% endblock %}
