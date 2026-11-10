@@ -2994,69 +2994,108 @@ def management_archery_darts_qualifying(key, event_id):
 
         if len(qualifiers) >= 4:
             top4 = qualifiers[:4]
-            # match_number is NOT NULL; assign it explicitly in the same order as round.
-            finals_matches = [
-                {
-                    'event_id': event_obj_id,
-                    'match_number': 1,
-                    'round': 'semi1',
-                    'house1_id': top4[0]['house_id'],
-                    'house1_name': top4[0]['house_name'],
-                    'house2_id': top4[3]['house_id'],
-                    'house2_name': top4[3]['house_name'],
-                    'score1': 0,
-                    'score2': 0,
-                    'winner_id': None,
-                    'status': 'scheduled'
-                },
-                {
-                    'event_id': event_obj_id,
-                    'match_number': 2,
-                    'round': 'semi2',
-                    'house1_id': top4[1]['house_id'],
-                    'house1_name': top4[1]['house_name'],
-                    'house2_id': top4[2]['house_id'],
-                    'house2_name': top4[2]['house_name'],
-                    'score1': 0,
-                    'score2': 0,
-                    'winner_id': None,
-                    'status': 'scheduled'
-                },
-                {
-                    'event_id': event_obj_id,
-                    'match_number': 3,
-                    'round': 'bronze',
-                    'house1_id': None,
-                    'house1_name': 'TBD',
-                    'house2_id': None,
-                    'house2_name': 'TBD',
-                    'score1': 0,
-                    'score2': 0,
-                    'winner_id': None,
-                    'status': 'scheduled'
-                },
-                {
-                    'event_id': event_obj_id,
-                    'match_number': 4,
-                    'round': 'gold',
-                    'house1_id': None,
-                    'house1_name': 'TBD',
-                    'house2_id': None,
-                    'house2_name': 'TBD',
-                    'score1': 0,
-                    'score2': 0,
-                    'winner_id': None,
-                    'status': 'scheduled'
-                }
-            ]
-            core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id).delete()
-            for data in finals_matches:
-                row = core.ArcheryDartsFinal()
-                _apply_fields(row, data)
-                core.db.session.add(row)
-            core.db.session.commit()
+            expected_pairings = (
+                (top4[0]['house_id'], top4[3]['house_id']),
+                (top4[1]['house_id'], top4[2]['house_id']),
+            )
+            existing_finals = core.ArcheryDartsFinal.query.filter_by(
+                event_id=event_obj_id
+            ).all()
+            existing_semis = {row.round: row for row in existing_finals}
+            existing_pairings = tuple(
+                (existing_semis[row_name].house1_id, existing_semis[row_name].house2_id)
+                if row_name in existing_semis else None
+                for row_name in ('semi1', 'semi2')
+            )
+            finals_are_current = (
+                len(existing_finals) == 4
+                and existing_pairings == expected_pairings
+                and all(row_name in existing_semis for row_name in ('gold', 'bronze'))
+            )
 
-        flash('Qualifying scores recorded!', 'success')
+            if finals_are_current:
+                # Correcting a qualifying score that does not change the top 4
+                # must not wipe results already entered in the finals.
+                flash('Qualifying scores recorded! Existing finals results were kept.', 'success')
+            else:
+                # The bracket changed; old finals and their podium points are
+                # no longer valid, so rebuild from the new top 4.
+                _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+                # match_number is NOT NULL; assign it explicitly in the same order as round.
+                finals_matches = [
+                    {
+                        'event_id': event_obj_id,
+                        'match_number': 1,
+                        'round': 'semi1',
+                        'house1_id': top4[0]['house_id'],
+                        'house1_name': top4[0]['house_name'],
+                        'house2_id': top4[3]['house_id'],
+                        'house2_name': top4[3]['house_name'],
+                        'score1': 0,
+                        'score2': 0,
+                        'winner_id': None,
+                        'status': 'scheduled'
+                    },
+                    {
+                        'event_id': event_obj_id,
+                        'match_number': 2,
+                        'round': 'semi2',
+                        'house1_id': top4[1]['house_id'],
+                        'house1_name': top4[1]['house_name'],
+                        'house2_id': top4[2]['house_id'],
+                        'house2_name': top4[2]['house_name'],
+                        'score1': 0,
+                        'score2': 0,
+                        'winner_id': None,
+                        'status': 'scheduled'
+                    },
+                    {
+                        'event_id': event_obj_id,
+                        'match_number': 3,
+                        'round': 'bronze',
+                        'house1_id': None,
+                        'house1_name': 'TBD',
+                        'house2_id': None,
+                        'house2_name': 'TBD',
+                        'score1': 0,
+                        'score2': 0,
+                        'winner_id': None,
+                        'status': 'scheduled'
+                    },
+                    {
+                        'event_id': event_obj_id,
+                        'match_number': 4,
+                        'round': 'gold',
+                        'house1_id': None,
+                        'house1_name': 'TBD',
+                        'house2_id': None,
+                        'house2_name': 'TBD',
+                        'score1': 0,
+                        'score2': 0,
+                        'winner_id': None,
+                        'status': 'scheduled'
+                    }
+                ]
+                core.ArcheryDartsFinal.query.filter_by(event_id=event_obj_id).delete()
+                for data in finals_matches:
+                    row = core.ArcheryDartsFinal()
+                    _apply_fields(row, data)
+                    core.db.session.add(row)
+                core.db.session.commit()
+                if existing_finals:
+                    flash(
+                        'Qualifying scores recorded! The top 4 changed, so the finals '
+                        'bracket was rebuilt and old final results were cleared.',
+                        'info'
+                    )
+                else:
+                    flash('Qualifying scores recorded! Finals bracket generated.', 'success')
+        else:
+            flash(
+                'Qualifying scores recorded. At least 4 scored Houses are needed '
+                'to generate the finals bracket.',
+                'info'
+            )
         return redirect(url_for('management_archery_darts_finals', key=key, event_id=event_id))
 
     scores = _rows_to_dicts(core.ArcheryDartsQualifying.query.filter_by(event_id=event_obj_id).all())

@@ -415,25 +415,113 @@ def init_default_data():
     db.session.commit()
 
 
-def _ensure_event_gender_column():
-    """Add events.gender for databases created before the 2026-11-05 change."""
+def _table_columns(inspector, table_name):
+    """Return ``{column_name: column_info}`` for one table, or ``{}`` if absent."""
+    try:
+        return {column['name']: column for column in inspector.get_columns(table_name)}
+    except SQLAlchemyError:
+        return {}
+
+
+def _is_float_column(column):
+    return column is not None and 'FLOAT' in str(column.get('type', '')).upper()
+
+
+def _ensure_schema_upgrades():
+    """Apply the idempotent schema changes documented in database/schema_mysql.sql.
+
+    A live database is often created from an older dump.  Relying on the operator
+    to re-run the SQL file leaves the ORM querying columns/tables that do not
+    exist, which turns the next score edit into a 500.  These guards upgrade the
+    schema in place at startup, so ``python run.py`` self-heals after a deploy.
+    The statements are safe to run repeatedly.
+    """
     try:
         inspector = inspect(db.engine)
-        if 'events' not in inspector.get_table_names():
-            return
-        if any(column['name'] == 'gender' for column in inspector.get_columns('events')):
-            return
-        with db.engine.begin() as connection:
-            connection.execute(text('ALTER TABLE events ADD COLUMN gender VARCHAR(10) NULL'))
-        print("Added events.gender column (2026-11-05 migration)")
+        tables = set(inspector.get_table_names())
+        is_mysql = db.engine.dialect.name == 'mysql'
+        statements = []
+
+        # 2026-11-05: explicit Male / Female / Mixed value.
+        if 'events' in tables and 'gender' not in _table_columns(inspector, 'events'):
+            statements.append('ALTER TABLE `events` ADD COLUMN `gender` VARCHAR(10) NULL')
+
+        # 2026-11-05: optional run-up-zone +5s penalty for relay events.
+        for table_name in ('track_field_heats', 'track_field_finals'):
+            if table_name in tables and 'penalty' not in _table_columns(inspector, table_name):
+                statements.append(
+                    f'ALTER TABLE `{table_name}` ADD COLUMN `penalty` FLOAT NOT NULL DEFAULT 0'
+                )
+
+        # 2026-11-05: chess board/match scores use half points (0.5 draws).
+        if is_mysql and 'chess_matches' in tables:
+            columns = _table_columns(inspector, 'chess_matches')
+            if not (_is_float_column(columns.get('score1'))
+                    and _is_float_column(columns.get('score2'))):
+                statements.append(
+                    'ALTER TABLE `chess_matches` '
+                    'MODIFY `score1` FLOAT NULL, MODIFY `score2` FLOAT NULL'
+                )
+        if is_mysql and 'chess_boards' in tables:
+            columns = _table_columns(inspector, 'chess_boards')
+            if not (_is_float_column(columns.get('points1'))
+                    and _is_float_column(columns.get('points2'))):
+                statements.append(
+                    'ALTER TABLE `chess_boards` '
+                    'MODIFY `points1` FLOAT NULL, MODIFY `points2` FLOAT NULL'
+                )
+
+        # 2026-11-08: individual draw slots and entrant-level placements.
+        # The tables themselves are created by db.create_all(); these two
+        # columns are the part create_all() cannot add to an existing table.
+        if 'general_matches' in tables:
+            columns = _table_columns(inspector, 'general_matches')
+            if 'entrant1_id' not in columns:
+                statements.append(
+                    'ALTER TABLE `general_matches` ADD COLUMN `entrant1_id` INT NULL'
+                )
+            if 'entrant2_id' not in columns:
+                statements.append(
+                    'ALTER TABLE `general_matches` ADD COLUMN `entrant2_id` INT NULL'
+                )
+
+        applied = 0
+        for statement in statements:
+            try:
+                with db.engine.begin() as connection:
+                    connection.execute(text(statement))
+            except SQLAlchemyError:
+                app.logger.exception('Schema upgrade failed: %s', statement)
+            else:
+                applied += 1
+                print(f"[schema] Applied: {statement}")
+        if applied:
+            print(f"[schema] Applied {applied} schema upgrade(s)")
+
+        # create_all() normally creates these, but verify explicitly so a
+        # partially initialized database cannot fall through to a request-time
+        # "table doesn't exist" error such as the darts qualifying save.
+        inspector = inspect(db.engine)
+        tables = set(inspector.get_table_names())
+        required_models = {
+            'event_entrants': EventEntrant,
+            'event_placements': EventPlacement,
+        }
+        for table_name, model in required_models.items():
+            if table_name not in tables:
+                model.__table__.create(bind=db.engine, checkfirst=True)
+                print(f"[schema] Created missing table: {table_name}")
     except SQLAlchemyError:
-        app.logger.exception("Unable to ensure events.gender column")
+        app.logger.exception(
+            'Unable to apply schema upgrades; run database/schema_mysql.sql '
+            'against the live database and restart the app'
+        )
 
 
 def init_collections():
-    """Create any missing MySQL tables and seed default data."""
+    """Create any missing MySQL tables and bring an older schema up to date."""
     db.create_all()
-    _ensure_event_gender_column()
+    _ensure_schema_upgrades()
     print("All MySQL tables initialized")
 
 
