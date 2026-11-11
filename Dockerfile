@@ -1,7 +1,5 @@
-FROM python:3.11-slim           
-                      
-# Pass variable container settings with docker run -e or --env-file .env.
-# Defaults keep the listening port aligned with EXPOSE; port 80 requires root in the container.
+FROM python:3.11-slim
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     FLASK_ENV=production \
@@ -11,12 +9,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install dependencies first for better layer caching
+RUN apt-get update && apt-get install -y \
+    gcc \
+    python3-dev \
+    libffi-dev \
+    libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt /app/requirements.txt
-RUN apt-get update && apt-get install -y gcc python3-dev libffi-dev libssl-dev
-< requirements.txt
-RUN python3 -m pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -r requi>
-# Copy application code
+
+RUN python3 -m pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
+
 COPY . /app
 
 EXPOSE 5000
