@@ -735,7 +735,8 @@
 
     /* Today's events */
     .today-schedule,
-    .results-card {
+    .results-card,
+    .photos-card {
         display: flex;
         flex-direction: column;
         padding: clamp(1.4rem, 3vw, 2rem);
@@ -748,8 +749,13 @@
         background: linear-gradient(145deg, #102f4c, #195476);
     }
 
+    .photos-card {
+        background: linear-gradient(145deg, #9b4216, #d67125);
+    }
+
     .today-schedule .schedule-header h2,
-    .results-card .schedule-header h2 {
+    .results-card .schedule-header h2,
+    .photos-card .schedule-header h2 {
         color: white;
     }
 
@@ -854,22 +860,29 @@
     .highlights-link {
         display: inline-flex;
         align-items: center;
-        min-height: 44px;
+        justify-content: center;
+        align-self: flex-start;
+        min-height: 48px;
         margin-top: 1rem;
+        padding: 0.75rem 1.5rem;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.16);
         color: white;
-        font-size: 0.9rem;
+        font-size: 1rem;
         font-weight: 700;
         text-decoration: none;
+        transition: background-color 0.2s ease, border-color 0.2s ease;
     }
 
     .highlights-link:hover {
-        text-decoration: underline;
+        background: rgba(255, 255, 255, 0.25);
+        border-color: rgba(255, 255, 255, 0.6);
     }
 
     .highlights-link:focus-visible {
         outline: 2px solid white;
         outline-offset: 3px;
-        border-radius: 2px;
     }
 
     @media (max-width: 520px) {
@@ -1243,6 +1256,18 @@
                     <a class="highlights-link" href="/timetable/">View full schedule</a>
                 </section>
 
+                <section class="highlight-card photos-card" id="photos-highlight" aria-labelledby="photos-card-title">
+                    <div class="schedule-header">
+                        <h2 id="photos-card-title">Photos</h2>
+                    </div>
+                    <div class="schedule-grid">
+                        <div class="schedule-item">
+                            <p class="results-copy">Explore photos from the Olympics. If you're taking photos during the events, we'd love for you to contribute to the collection.</p>
+                        </div>
+                    </div>
+                    <a class="highlights-link" href="https://drive.google.com/drive/folders/1sIqcvpVeTR9CNKYP8o500j_Ig7zOmDCK" target="_blank" rel="noopener noreferrer">View photos</a>
+                </section>
+
                 <section class="highlight-card results-card" id="results-center" aria-labelledby="results-card-title">
                     <div class="schedule-header">
                         <h2 id="results-card-title">Results Center</h2>
@@ -1262,7 +1287,8 @@
             </div>
             <button class="highlights-progress-step" type="button" data-slide="0" aria-label="Show welcome slide" aria-current="true"></button>
             <button class="highlights-progress-step" type="button" data-slide="1" aria-label="Show today's schedule slide" aria-current="false"></button>
-            <button class="highlights-progress-step" type="button" data-slide="2" aria-label="Show results slide" aria-current="false"></button>
+            <button class="highlights-progress-step" type="button" data-slide="2" aria-label="Show photos slide" aria-current="false"></button>
+            <button class="highlights-progress-step" type="button" data-slide="3" aria-label="Show results slide" aria-current="false"></button>
         </div>
     </section>
 
@@ -1615,7 +1641,7 @@
         });
 
         function openHighlightFromHash() {
-            var targets = { '#welcome-highlight': 0, '#today-schedule': 1, '#results-center': 2 };
+            var targets = { '#welcome-highlight': 0, '#today-schedule': 1, '#photos-highlight': 2, '#results-center': 3 };
             if (!Object.prototype.hasOwnProperty.call(targets, window.location.hash)) {
                 return false;
             }
