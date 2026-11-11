@@ -249,7 +249,28 @@ def _event_draw_size(event):
     if default_size is None:
         return None
     event_id = event.get('_id') or event.get('id')
-    if event_id and core.GeneralMatch.query.filter_by(event_id=event_id).count():
+    if not event_id:
+        return default_size
+
+    if event.get('event_type') == 'kayaking':
+        # A legacy kayaking event has 12 house rows. Only auto-upgrade it while
+        # every row is still an untouched placeholder; once a time exists it
+        # must stay on the legacy page so no result is ever hidden.
+        rows = core.KayakingResult.query.filter_by(event_id=event_id).all()
+        has_legacy_data = any(
+            row.time_total is not None
+            or row.entrant_id is not None
+            or row.rank is not None
+            or row.status not in (None, 'pending')
+            for row in rows
+        )
+        if has_legacy_data:
+            return None
+        # A Mixed kayaking event keeps the old 12-house UI instead of showing a
+        # half-configured individual draw.
+        return default_size if default_size in (10, 14) else None
+
+    if core.GeneralMatch.query.filter_by(event_id=event_id).count():
         # Existing (legacy) bracket: keep its UI instead of switching mid-event.
         return None
     return default_size
@@ -804,10 +825,22 @@ def management_create_event(key):
                 'swimming_rounds': 2,
                 'swimming_type': 'relay'
             })
-        # Kayaking section
+        # Kayaking section: individual timed event, split into a 10-player
+        # male event and a 14-player female event.
         elif event_type == 'kayaking':
+            if gender not in ('Male', 'Female'):
+                flash(
+                    'Kayaking is an individual timed event. Choose Male (10 participants) '
+                    'or Female (14 participants); create one event per gender.',
+                    'error'
+                )
+                return redirect(request.url)
             new_event.update({
-                'kayaking_rounds': 1
+                'kayaking_rounds': 1,
+                'format': {
+                    'draw_size': DRAW_SIZE_BY_GENDER.get(gender, DRAW_SIZE_FALLBACK),
+                    'event_format': 'individual_timed',
+                },
             })
         # Football section
         elif event_type == 'football':
@@ -1726,10 +1759,42 @@ def management_swimming_finals(key, event_id):
                          is_relay=event.get('event_type') == 'swimming_relay'
                          or event.get('swimming_type') == 'relay')
 
-# ============= Kayaking (House-Based) =============
-def _ensure_kayaking_results(event_obj_id):
+# ============= Kayaking (Individual timed final) =============
+def _ensure_kayaking_results(event_obj_id, draw_size=None):
+    """Create the row set for a kayaking event.
+
+    Individual mode (``draw_size`` 10 or 14) creates one lane per participant.
+    Legacy mode keeps the original 12 house lanes byte for byte.
+    """
+    existing = (
+        core.KayakingResult.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.KayakingResult.lane_number)
+        .all()
+    )
+
+    if draw_size:
+        by_lane = {lane.lane_number: lane for lane in existing}
+        for lane_num in range(1, draw_size + 1):
+            if lane_num not in by_lane:
+                core.db.session.add(core.KayakingResult(
+                    event_id=event_obj_id,
+                    lane_number=lane_num,
+                    house_id=None,
+                    entrant_id=None,
+                    minutes=None,
+                    seconds=None,
+                    time_total=None,
+                    rank=None,
+                    status='pending',
+                ))
+        for lane in existing:
+            if lane.status is None:
+                lane.status = 'completed' if lane.time_total is not None else 'pending'
+        core.db.session.commit()
+        return
+
     houses = _all_houses(core.House.id)
-    existing = core.KayakingResult.query.filter_by(event_id=event_obj_id).order_by(core.KayakingResult.lane_number).all()
     if not existing:
         for lane_num in range(1, 13):
             house_id = houses[lane_num - 1]['_id'] if lane_num <= len(houses) else None
@@ -1755,6 +1820,160 @@ def _ensure_kayaking_results(event_obj_id):
     core.db.session.commit()
 
 
+def _kayaking_time_from_form(minutes_raw, seconds_raw):
+    """Return ``(minutes, seconds, total, status)`` or raise ValueError."""
+    if minutes_raw == '' and seconds_raw == '':
+        return None, None, None, 'pending'
+    if _is_na(minutes_raw) or _is_na(seconds_raw):
+        return None, None, None, 'dnf'
+    if minutes_raw == '':
+        minutes_raw = '0'
+    if seconds_raw == '':
+        seconds_raw = '0'
+    try:
+        int(minutes_raw)
+        float(seconds_raw)
+    except ValueError:
+        raise ValueError('Minutes and seconds must be numbers, or N/A / DNF.')
+    minutes, seconds, total = _track_field_time_total(minutes_raw, seconds_raw)
+    return minutes, seconds, total, 'completed'
+
+
+def _save_kayaking_individual_results(event_obj_id, draw_size):
+    """Persist the 10/14 participant roster and times, then recalculate podiums."""
+    selected = []
+    for slot_no in range(1, draw_size + 1):
+        house_id = (request.form.get(f'slot{slot_no}_house', '') or '').strip()
+        # Male events use one participant per house, so names are not needed.
+        # In the 14-player female event a house may enter twice, and a name is
+        # required to tell those two participants apart.
+        player_name = None
+        if draw_size == 14:
+            player_name = (request.form.get(f'slot{slot_no}_name', '') or '').strip() or None
+        if not house_id or not _house_by_id(house_id):
+            flash(f'Choose a house for participant #{slot_no}.', 'error')
+            return redirect(request.url)
+        selected.append((slot_no, house_id, player_name))
+
+    house_counts = {}
+    for _, house_id, _ in selected:
+        house_counts[house_id] = house_counts.get(house_id, 0) + 1
+
+    if draw_size == 10:
+        duplicates = [house_id for house_id, count in house_counts.items() if count > 1]
+        if duplicates:
+            flash('Each house can only enter one participant in a 10-player event.', 'error')
+            return redirect(request.url)
+
+    for slot_no, house_id, player_name in selected:
+        if house_counts.get(house_id, 0) > 1 and not player_name:
+            house = _house_by_id(house_id)
+            flash(
+                f'{house["name"] if house else house_id} enters more than one participant; '
+                f'add a name for participant #{slot_no}.',
+                'error'
+            )
+            return redirect(request.url)
+
+    parsed_times = {}
+    for slot_no, _, _ in selected:
+        minutes_raw = (request.form.get(f'slot{slot_no}_min', '') or '').strip()
+        seconds_raw = (request.form.get(f'slot{slot_no}_sec', '') or '').strip()
+        try:
+            parsed_times[slot_no] = _kayaking_time_from_form(minutes_raw, seconds_raw)
+        except ValueError as exc:
+            flash(f'Participant #{slot_no}: {exc}', 'error')
+            return redirect(request.url)
+
+    for slot_no, house_id, player_name in selected:
+        entrant = core.EventEntrant.query.filter_by(
+            event_id=event_obj_id, slot_no=slot_no
+        ).first()
+        if entrant is None:
+            entrant = core.EventEntrant(
+                event_id=event_obj_id,
+                slot_no=slot_no,
+                house_id=house_id,
+                player_name=player_name,
+                status='active',
+            )
+            core.db.session.add(entrant)
+            core.db.session.flush()
+        else:
+            entrant.house_id = house_id
+            entrant.player_name = player_name
+            entrant.status = 'active'
+
+        result = core.KayakingResult.query.filter_by(
+            event_id=event_obj_id, lane_number=slot_no
+        ).first()
+        if result is None:
+            result = core.KayakingResult(event_id=event_obj_id, lane_number=slot_no)
+            core.db.session.add(result)
+        minutes, seconds, total, status = parsed_times[slot_no]
+        result.entrant_id = entrant.id
+        result.house_id = house_id
+        result.minutes = minutes
+        result.seconds = seconds
+        result.time_total = total
+        result.status = status
+
+    # Persist the format so later visits cannot fall back to the legacy 12-house
+    # page after the first roster save.
+    _store_event_extra(event_obj_id, {
+        'format': {'draw_size': draw_size, 'event_format': 'individual_timed'},
+    })
+    core.db.session.commit()
+
+    results = (
+        core.KayakingResult.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.KayakingResult.lane_number)
+        .all()
+    )
+    for result in results:
+        result.rank = None
+
+    completed = [row for row in results if row.time_total is not None]
+    completed.sort(key=lambda row: (row.time_total, row.lane_number))
+    for index, row in enumerate(completed, start=1):
+        row.rank = index
+
+    all_final = all(
+        any(row.lane_number == slot_no and row.status in ('completed', 'dnf') for row in results)
+        for slot_no in range(1, draw_size + 1)
+    )
+
+    event_model = core.db.session.get(core.Event, event_obj_id)
+    _clear_event_final_ranking(event_model)
+    core.db.session.commit()
+
+    if all_final and len(completed) >= 3:
+        ranking_map = {
+            f"e{row.entrant_id}": position
+            for row, position in zip(completed[:3], ('1st', '2nd', '3rd'))
+            if row.entrant_id
+        }
+        if len(ranking_map) == 3:
+            _apply_final_ranking(event_obj_id, ranking_map)
+
+    if all_final and len(completed) >= 3:
+        flash('Kayaking results saved and final podium updated!', 'success')
+    elif all_final:
+        flash(
+            'Kayaking results saved, but fewer than 3 participants have a valid time, '
+            'so no podium was awarded.',
+            'info'
+        )
+    else:
+        flash(
+            'Kayaking roster and times saved. The podium will be awarded once every '
+            'participant has a time or N/A.',
+            'info'
+        )
+    return redirect(request.url)
+
+
 @core.app.route('/<key>/management/kayaking/<string:event_id>/results/', methods=['GET', 'POST'])
 @login_required
 def management_kayaking_results(key, event_id):
@@ -1772,8 +1991,13 @@ def management_kayaking_results(key, event_id):
         flash('This page is only for Kayaking events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
+    draw_size = _event_draw_size(event)
+    draw_mode = draw_size is not None
     houses = _all_houses(core.House.id)
-    _ensure_kayaking_results(event_obj_id)
+    _ensure_kayaking_results(event_obj_id, draw_size)
+
+    if request.method == 'POST' and draw_mode:
+        return _save_kayaking_individual_results(event_obj_id, draw_size)
 
     if request.method == 'POST':
         for lane_num in range(1, 13):
@@ -1781,23 +2005,17 @@ def management_kayaking_results(key, event_id):
             minutes_raw = (request.form.get(f'lane{lane_num}_min', '') or '').strip()
             seconds_raw = (request.form.get(f'lane{lane_num}_sec', '') or '').strip()
 
-            if minutes_raw == '' and seconds_raw == '':
-                minutes, seconds, total, status = None, None, None, 'pending'
-            elif _is_na(minutes_raw) or _is_na(seconds_raw):
-                minutes, seconds, total, status = None, None, None, 'dnf'
-            else:
-                if minutes_raw == '':
-                    minutes_raw = '0'
-                if seconds_raw == '':
-                    seconds_raw = '0'
-                try:
-                    minutes, seconds, total = _track_field_time_total(minutes_raw, seconds_raw)
-                except ValueError as e:
-                    flash(str(e), 'error')
-                    return redirect(request.url)
-                status = 'completed'
+            try:
+                minutes, seconds, total, status = _kayaking_time_from_form(
+                    minutes_raw, seconds_raw
+                )
+            except ValueError as exc:
+                flash(str(exc), 'error')
+                return redirect(request.url)
 
-            lane = core.KayakingResult.query.filter_by(event_id=event_obj_id, lane_number=lane_num).first()
+            lane = core.KayakingResult.query.filter_by(
+                event_id=event_obj_id, lane_number=lane_num
+            ).first()
             if lane is None:
                 continue
             lane.house_id = house_id
@@ -1812,10 +2030,44 @@ def management_kayaking_results(key, event_id):
     results = _rows_to_dicts(
         core.KayakingResult.query.filter_by(event_id=event_obj_id).order_by(core.KayakingResult.lane_number).all()
     )
+    entrants = _event_entrants(event_obj_id) if draw_mode else []
+    if draw_size == 10:
+        # The 10-player male event has one participant per house, so it does
+        # not use player names at all.
+        for entrant in entrants:
+            entrant['player_name'] = None
+    entrant_by_slot = {entrant['slot_no']: entrant for entrant in entrants}
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
+    result_by_lane = {lane['lane_number']: lane for lane in results}
+
+    slots = []
+    if draw_mode:
+        for slot_no in range(1, draw_size + 1):
+            entrant = entrant_by_slot.get(slot_no)
+            result = result_by_lane.get(slot_no) or {}
+            slots.append({
+                'slot': slot_no,
+                'house_id': (entrant or {}).get('house_id') or result.get('house_id') or '',
+                'player_name': (entrant or {}).get('player_name') or '',
+                'minutes': result.get('minutes'),
+                'seconds': result.get('seconds'),
+                'status': result.get('status') or 'pending',
+            })
+
     rankings = []
     for lane in results:
+        if draw_mode and (
+            not lane.get('entrant_id')
+            or (lane.get('lane_number') or 0) > draw_size
+        ):
+            continue
         house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
+        entrant = entrant_by_slot.get(lane.get('lane_number'))
+        lane['participant_name'] = entrant_labels.get(
+            (entrant or {}).get('_id')
+        ) if entrant else None
+        lane['display_name'] = lane.get('participant_name') or lane['house_name']
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
         else:
@@ -1823,21 +2075,27 @@ def management_kayaking_results(key, event_id):
         if lane.get('time_total') is not None:
             rankings.append(lane)
 
-    if rankings:
-        rankings.sort(key=lambda x: x['time_total'])
-        for row in core.KayakingResult.query.filter_by(event_id=event_obj_id).all():
-            row.rank = None
-        for idx, lane in enumerate(rankings, start=1):
-            row = core.db.session.get(core.KayakingResult, lane['_id'])
-            if row:
-                row.rank = idx
-        core.db.session.commit()
-        if len(rankings) >= 3:
-            _apply_house_winners(event_obj_id, rankings[0]['house_id'], rankings[1]['house_id'], rankings[2]['house_id'])
+    rankings.sort(key=lambda x: x['time_total'])
+
+    if not draw_mode:
+        if rankings:
+            for row in core.KayakingResult.query.filter_by(event_id=event_obj_id).all():
+                row.rank = None
+            for idx, lane in enumerate(rankings, start=1):
+                row = core.db.session.get(core.KayakingResult, lane['_id'])
+                if row:
+                    row.rank = idx
+            core.db.session.commit()
+            if len(rankings) >= 3:
+                _apply_house_winners(event_obj_id, rankings[0]['house_id'], rankings[1]['house_id'], rankings[2]['house_id'])
 
     return render_template('management_kayaking_results.html',
                          key=key,
                          event=event,
+                         houses=houses,
+                         draw_mode=draw_mode,
+                         draw_size=draw_size,
+                         slots=slots,
                          results=results,
                          rankings=rankings)
 
@@ -2508,6 +2766,35 @@ def edit_match(key, event_id):
             elif not draw_sport and not has_matches and 'format' in extra:
                 extra.pop('format', None)
                 event_model.extra = extra or None
+
+        # Kayaking uses the same gender split but has no bracket fixtures: its
+        # "fixtures" are timed result rows. The size may follow the gender as
+        # long as no time (and no existing podium) has been recorded.
+        elif event_model.event_type == 'kayaking':
+            extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
+            fmt = extra.get('format') if isinstance(extra.get('format'), dict) else {}
+            wanted = DRAW_SIZE_BY_GENDER.get(gender)
+            has_times = core.KayakingResult.query.filter(
+                core.KayakingResult.event_id == event_obj_id,
+                core.KayakingResult.time_total.isnot(None),
+            ).count() > 0
+            has_placements = core.EventPlacement.query.filter_by(
+                event_id=event_obj_id
+            ).count() > 0
+            if wanted and not (has_times or has_placements):
+                extra['format'] = {
+                    'draw_size': wanted,
+                    'event_format': 'individual_timed',
+                }
+                event_model.extra = extra
+            elif (has_times or has_placements) and fmt.get('draw_size') \
+                    and wanted and fmt['draw_size'] != wanted:
+                flash(
+                    f'Kayaking stays at {fmt["draw_size"]} participants because results '
+                    f'already exist. Clear the results first if it should become a '
+                    f'{wanted}-participant event.',
+                    'info'
+                )
 
         core.db.session.commit()
         flash('Match updated successfully!', 'success')

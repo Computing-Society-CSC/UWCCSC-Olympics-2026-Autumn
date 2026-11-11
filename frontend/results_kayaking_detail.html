@@ -28,7 +28,7 @@
             {% for row in rankings[:3] %}
             <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if loop.index == 1 %}#FFD700{% elif loop.index == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
                 <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
-                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
+                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.display_name or row.house_name }}</div>
                 <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
                     {% if locked %}TBD{% else %}{{ row.time_display if row.time_display else '-' }}{% endif %}
                 </div>
@@ -47,6 +47,7 @@
                 <tr>
                     <th style="width: 80px;">Rank</th>
                     <th style="width: 80px;">Lane</th>
+                    <th>Participant</th>
                     <th>House</th>
                     <th style="width: 140px;">Time</th>
                 </tr>
@@ -56,6 +57,7 @@
                 <tr>
                     <td>{% if lane.rank %}#{{ lane.rank }}{% else %}-{% endif %}</td>
                     <td>{{ lane.lane_number }}</td>
+                    <td>{{ lane.participant_name or lane.house_name }}</td>
                     <td>
                         <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
                             <span style="width: 10px; height: 10px; border-radius: 50%; background: {{ color_map.get(lane.house_id, '#ccc') }};"></span>

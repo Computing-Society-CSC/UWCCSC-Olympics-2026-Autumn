@@ -21,16 +21,21 @@ SUPPORTED_DRAW_SIZES = (10, 12, 14)
 DRAW_GENERAL_TYPES = ('badminton', 'tennis', 'table_tennis', 'armwrestling')
 DRAW_SIZE_BY_GENDER = {'Male': 10, 'Female': 14}
 
+# Kayaking is a timed event, not a bracket, but it uses the same 10 male /
+# 14 female participant split as the individual draw sports.
+DRAW_EVENT_TYPES = ('general', 'kayaking')
+
 # Ordered pairs used by the 3-player round robin (matches 1, 2 and 3).
 ROUND_ROBIN_PAIRINGS = ((0, 1), (0, 2), (1, 2))
 
 
 def default_draw_size(event):
     """Draw size implied by the sport and gender, or None for other events."""
-    if not isinstance(event, dict) or event.get('event_type') != 'general':
+    if not isinstance(event, dict) or event.get('event_type') not in DRAW_EVENT_TYPES:
         return None
-    if event.get('general_type') not in DRAW_GENERAL_TYPES:
-        return None
+    if event.get('event_type') == 'general':
+        if event.get('general_type') not in DRAW_GENERAL_TYPES:
+            return None
     return DRAW_SIZE_BY_GENDER.get(event.get('gender') or 'Mixed', DEFAULT_DRAW_SIZE)
 
 

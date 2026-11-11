@@ -1338,11 +1338,56 @@ def results_kayaking_detail(event_id):
         .order_by(core.KayakingResult.lane_number)
         .all()
     )
+    entrants = _rows_to_dicts(
+        core.EventEntrant.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.EventEntrant.slot_no)
+        .all()
+    )
+    draw_size = formats.plan_for_event(event)['draw_size'] if entrants else None
+    if draw_size:
+        entrants = [
+            entrant for entrant in entrants
+            if (entrant.get('slot_no') or 0) <= draw_size
+        ]
+    # A house can enter two kayaking participants. Show the player name when it
+    # was recorded, and number repeated houses otherwise.
+    house_counts = {}
+    for entrant in entrants:
+        house_id = entrant.get('house_id')
+        house_counts[house_id] = house_counts.get(house_id, 0) + 1
+    house_seen = {}
+    entrant_labels = {}
+    for entrant in entrants:
+        house_id = entrant.get('house_id')
+        house = house_map.get(house_id)
+        house_name = house['name'] if house else (house_id or 'N/A')
+        player_name = (entrant.get('player_name') or '').strip()
+        if draw_size == 10:
+            # Male kayaking has exactly one participant per house, so names are
+            # not used and the house label is enough.
+            player_name = ''
+        if player_name:
+            entrant_labels[entrant['_id']] = f'{player_name} ({house_name})'
+        elif house_counts.get(house_id, 0) > 1:
+            house_seen[house_id] = house_seen.get(house_id, 0) + 1
+            entrant_labels[entrant['_id']] = f'{house_name} {house_seen[house_id]}'
+        else:
+            entrant_labels[entrant['_id']] = house_name
+
     ranked = []
     non_ranked = []
     for lane in results:
+        if entrants and (
+            not lane.get('entrant_id')
+            or (draw_size and (lane.get('lane_number') or 0) > draw_size)
+        ):
+            # Empty legacy placeholder rows must not appear in a 10/14 page.
+            continue
         house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
+        lane['participant_name'] = entrant_labels.get(lane.get('entrant_id'))
+        lane['display_name'] = lane.get('participant_name') or lane['house_name']
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
         else:

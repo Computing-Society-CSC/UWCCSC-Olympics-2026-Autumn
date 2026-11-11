@@ -803,3 +803,61 @@ DEALLOCATE PREPARE stmt;
 -- Run this before restarting the app: the ORM now maps the new columns, so a
 -- database without them will fail on the first general-event query.
 -- =============================================================================
+
+-- =============================================================================
+-- Schema change: 2026-11-11
+-- Kayaking is an individual timed event (10 male / 14 female participants).
+-- -----------------------------------------------------------------------------
+-- Why: each kayaking lane used to belong to a whole house. The 2026 format
+-- enters 10 male or 14 female participants, and a house may enter two players
+-- in the 14-player event. ``kayaking_results.entrant_id`` links a timed lane to
+-- one row in ``event_entrants``; ranking and points then use the existing
+-- entrant-level ``event_placements`` rows.
+--
+-- Safe for live data:
+--   * only a NULLable column and an index are added;
+--   * no table is rebuilt, dropped or truncated;
+--   * legacy 12-house rows keep entrant_id = NULL and stay readable.
+--
+-- Safe to run more than once (information_schema guards).
+-- =============================================================================
+
+USE `olympics2026`;
+
+SET @has_kayaking_entrant := (
+    SELECT COUNT(*)
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'kayaking_results'
+      AND COLUMN_NAME = 'entrant_id'
+);
+SET @sql := IF(
+    @has_kayaking_entrant = 0,
+    'ALTER TABLE `kayaking_results`
+        ADD COLUMN `entrant_id` INT NULL AFTER `house_id`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has_kayaking_entrant_index := (
+    SELECT COUNT(*)
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'kayaking_results'
+      AND INDEX_NAME = 'ix_kayaking_results_entrant_id'
+);
+SET @sql := IF(
+    @has_kayaking_entrant_index = 0,
+    'ALTER TABLE `kayaking_results`
+        ADD KEY `ix_kayaking_results_entrant_id` (`entrant_id`)',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- =============================================================================
+-- End of 2026-11-11 section.
+-- =============================================================================

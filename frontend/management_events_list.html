@@ -210,7 +210,7 @@
                 </div>
                 {% elif event.event_type == 'kayaking' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">
-                    🛶 All houses ranked by time
+                    🛶 Individual timed final{% if event.draw_size %} · {{ event.draw_size }} participants{% endif %} · top 3 by time
                 </div>
                 {% elif event.event_type == 'football' %}
                 <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #856404; background: #fff3cd; padding: 0.25rem; border-radius: 4px; text-align: center;">

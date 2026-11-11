@@ -145,6 +145,12 @@ class KayakingResult(db.Model, TimedLaneResultMixin):
     __tablename__ = 'kayaking_results'
 
     id = db.Column(db.Integer, primary_key=True)
+    # 2026-11-11: kayaking is an individual timed event (10 male / 14 female),
+    # so a lane belongs to a draw slot instead of a whole house. NULL keeps the
+    # legacy 12-house rows readable.
+    entrant_id = db.Column(
+        db.Integer, db.ForeignKey('event_entrants.id'), nullable=True, index=True
+    )
 
 
 class TrackFieldLongJump(db.Model):
@@ -483,6 +489,26 @@ def _ensure_schema_upgrades():
             if 'entrant2_id' not in columns:
                 statements.append(
                     'ALTER TABLE `general_matches` ADD COLUMN `entrant2_id` INT NULL'
+                )
+
+        # 2026-11-11: kayaking became an individual timed event. A lane now
+        # points at a draw slot, so add the nullable column and its index
+        # without touching any existing 12-house result row.
+        if 'kayaking_results' in tables:
+            columns = _table_columns(inspector, 'kayaking_results')
+            if 'entrant_id' not in columns:
+                statements.append(
+                    'ALTER TABLE `kayaking_results` '
+                    'ADD COLUMN `entrant_id` INT NULL AFTER `house_id`'
+                )
+            existing_indexes = {
+                index.get('name')
+                for index in inspector.get_indexes('kayaking_results')
+            }
+            if 'ix_kayaking_results_entrant_id' not in existing_indexes:
+                statements.append(
+                    'ALTER TABLE `kayaking_results` '
+                    'ADD INDEX `ix_kayaking_results_entrant_id` (`entrant_id`)'
                 )
 
         applied = 0

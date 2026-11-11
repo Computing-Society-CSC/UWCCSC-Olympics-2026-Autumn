@@ -1,19 +1,152 @@
 <!-- templates/management_kayaking_results.html -->
 {% extends "base.html" %}
 
+{% block css_style %}
+<style>
+    .kayak-row,
+    .kayak-row-head {
+        display: grid;
+        grid-template-columns: 3.25rem minmax(0, 1.1fr) minmax(0, 1.2fr) 5rem 5rem;
+        gap: 0.75rem;
+        align-items: center;
+    }
+    .kayak-row {
+        padding: 0.65rem 0.5rem;
+        border-bottom: 1px solid #eee;
+    }
+    .kayak-row:last-child { border-bottom: 0; }
+    .kayak-row-head {
+        padding: 0.4rem 0.5rem;
+        color: var(--text-light);
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    /* 10-player male event: no participant-name column. */
+    .kayak-row-compact {
+        grid-template-columns: 3.25rem minmax(0, 1.5fr) 5rem 5rem;
+    }
+    .kayak-slot { font-weight: 700; text-align: center; }
+    .kayak-row select,
+    .kayak-row input {
+        width: 100%;
+        min-width: 0;
+        padding: 0.55rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+    }
+    .kayak-row input[type="text"] { text-align: center; }
+    .kayak-row .kayak-name { text-align: left; }
+    .kayak-note {
+        background: #e8f4f8;
+        border-radius: 10px;
+        padding: 0.9rem 1rem;
+        color: var(--text-light);
+        margin-bottom: 1rem;
+    }
+    @media (max-width: 760px) {
+        .kayak-row-head { display: none; }
+        .kayak-row {
+            grid-template-columns: 2.5rem minmax(0, 1fr) 4.25rem 4.25rem;
+            grid-template-areas:
+                "slot house house house"
+                "slot name name name"
+                ". min sec sec";
+            gap: 0.4rem;
+            padding: 0.75rem 0.35rem;
+        }
+        .kayak-slot { grid-area: slot; align-self: start; padding-top: 0.55rem; }
+        .kayak-house { grid-area: house; }
+        .kayak-name { grid-area: name; }
+        .kayak-min { grid-area: min; }
+        .kayak-sec { grid-area: sec; }
+        .kayak-row input::placeholder { font-size: 0.8rem; }
+        .kayak-row-compact {
+            grid-template-columns: 2.5rem minmax(0, 1fr) 4.25rem 4.25rem;
+            grid-template-areas:
+                "slot house house house"
+                "slot min sec sec";
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container">
     <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Kayaking</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">All 12 houses ranked by time</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if draw_mode %}
+                    {{ event.gender or 'Individual' }} · {{ draw_size }} participants · individual timed final
+                {% else %}
+                    Legacy 12-house results
+                {% endif %}
+            </p>
         </div>
         <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
     </div>
 
+    {% if draw_mode %}
     <form method="POST">
         <div class="card-panel">
-            <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.</div>
+            <div class="kayak-note">
+                Enter one house and time per participant. Use <strong>N/A</strong> or <strong>DNF</strong>
+                for a participant who did not finish. The top 3 times score Individual points.
+                {% if draw_size == 14 %}
+                A house may enter two participants in the 14-player event, so add their names to tell them apart.
+                {% else %}
+                The 10-player male event has one participant per house, so names are not needed.
+                {% endif %}
+            </div>
+            <div class="kayak-row-head{% if draw_size == 10 %} kayak-row-compact{% endif %}">
+                <div style="text-align:center;">#</div>
+                <div>House</div>
+                {% if draw_size == 14 %}<div>Participant</div>{% endif %}
+                <div style="text-align:center;">Minutes</div>
+                <div style="text-align:center;">Seconds</div>
+            </div>
+            {% for slot in slots %}
+            <div class="kayak-row{% if draw_size == 10 %} kayak-row-compact{% endif %}">
+                <div class="kayak-slot">{{ slot.slot }}</div>
+                <div class="kayak-house">
+                    <select name="slot{{ slot.slot }}_house">
+                        <option value="" {% if not slot.house_id %}selected{% endif %}>Select house…</option>
+                        {% for h in houses %}
+                        <option value="{{ h._id }}" {% if slot.house_id == h._id %}selected{% endif %}>{{ h.name }} ({{ h._id }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% if draw_size == 14 %}
+                <div class="kayak-name">
+                    <input type="text" name="slot{{ slot.slot }}_name" value="{{ slot.player_name or '' }}"
+                           placeholder="Participant name (needed if a house enters two)">
+                </div>
+                {% endif %}
+                <div class="kayak-min">
+                    <input type="text" inputmode="numeric" name="slot{{ slot.slot }}_min"
+                           value="{% if slot.status == 'dnf' %}N/A{% elif slot.minutes is not none %}{{ slot.minutes }}{% endif %}"
+                           placeholder="min">
+                </div>
+                <div class="kayak-sec">
+                    <input type="text" inputmode="decimal" name="slot{{ slot.slot }}_sec"
+                           value="{% if slot.status == 'dnf' %}N/A{% elif slot.seconds is not none %}{{ slot.seconds }}{% endif %}"
+                           placeholder="sec">
+                </div>
+            </div>
+            {% endfor %}
+            <button type="submit" style="width: 100%; margin-top: 1rem; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">✅ Save Kayaking Results</button>
+        </div>
+    </form>
+    {% else %}
+    <form method="POST">
+        <div class="card-panel">
+            <div class="kayak-note">
+                This event still uses the original 12-house kayaking layout. Create separate
+                Male and Female kayaking events for the 10/14-player individual format, or open
+                an empty legacy event to upgrade it automatically.
+            </div>
             <div class="lane-row-head">
                 <div>Lane</div>
                 <div>House</div>
@@ -31,13 +164,14 @@
             <button type="submit" style="width: 100%; background: #F2A900; color: white; padding: 1rem; border: none; border-radius: 8px; font-size: 1.1rem; cursor: pointer;">✅ Save Kayaking Results</button>
         </div>
     </form>
+    {% endif %}
 
     {% if rankings %}
     <div style="margin-top: 2rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
         <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Current Rankings</h4>
         <ol style="margin: 0; padding-left: 1.5rem;">
             {% for r in rankings %}
-            <li>{{ r.house_name }} — {{ r.time_display }}</li>
+            <li>{{ r.display_name or r.house_name }} — {{ r.time_display }}</li>
             {% endfor %}
         </ol>
     </div>
