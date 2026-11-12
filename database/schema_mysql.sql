@@ -861,3 +861,10 @@ DEALLOCATE PREPARE stmt;
 -- =============================================================================
 -- End of 2026-11-11 section.
 -- =============================================================================
+
+-- Align existing Archery events with Team scoring.
+UPDATE `events`
+SET `category` = 'Team'
+WHERE `event_type` = 'archery_darts'
+  AND `archery_darts_type` = 'archery'
+  AND `category` <> 'Team';

@@ -62,12 +62,17 @@
             </div>
 
             <!-- Category -->
+            {% set is_archery = event.event_type == 'archery_darts' and event.archery_darts_type == 'archery' %}
             <div style="margin-bottom: 1.5rem;">
                 <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Category:</label>
-                <select name="category" style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                <select name="category" {% if is_archery %}disabled{% endif %} style="width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 8px;">
+                    {% if is_archery %}
+                    <option value="Team">Team</option>
+                    {% else %}
                     <option value="Individual" {% if event.category == 'Individual' %}selected{% endif %}>Individual</option>
                     <option value="Team" {% if event.category == 'Team' %}selected{% endif %}>Team</option>
                     <option value="House" {% if event.category == 'House' %}selected{% endif %}>House</option>
+                    {% endif %}
                 </select>
             </div>
 

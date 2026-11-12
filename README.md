@@ -50,13 +50,13 @@ Source: [`RuleBook/2026 Rule Updates - Mixed vs All-Girls.docx`](RuleBook/2026%2
 - **House events** (dodgeball, tug of war): at most one faculty member may participate and occupies one player slot; all-girls houses may field three additional players.
 - **Individual events**: no mixed male/female fields. A female participant registered for a male event competes as an additional participant in the corresponding female event. The site only warns in the event form; it does not block or move entries.
 
-Category mapping from the 2026 rulebook events list (p.4–5 colour legend):
+2026 event scoring categories:
 
 | Category | Sports |
 | --- | --- |
 | Individual | Track and Field, Swimming, Tennis, Badminton, Long Jump, Table Tennis, Food Eating, Arm Wrestling, Darts, Kayaking |
-| Team | Track and Field Relay, Swimming Relay, Basketball, Volleyball, Football, Frisbee, Speed Chess |
-| House | Archery, Tug of War, Dodgeball |
+| Team | Archery, Track and Field Relay, Swimming Relay, Basketball, Volleyball, Football, Frisbee, Speed Chess |
+| House | Tug of War, Dodgeball |
 
 ### 2. Scoring System
 

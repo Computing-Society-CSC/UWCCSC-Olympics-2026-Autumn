@@ -188,13 +188,7 @@ def _sport_mentioned_in_name(name):
 
 def _default_event_category(event_type, general_type=None, track_field_type=None,
                             swimming_type=None, archery_darts_type=None):
-    """Return the rulebook category for a sport.
-
-    The 2026 rulebook colour-codes the events list (p.4-5): orange =
-    individual, blue = team, green = house. The management form still submits a
-    category and managers may override it; this helper only supplies the default
-    so a forgotten dropdown cannot move an event into the wrong point band.
-    """
+    """Return the default scoring category for a sport."""
     if event_type == 'general':
         if general_type in ('basketball', 'frisbee', 'volleyball'):
             return 'Team'
@@ -202,7 +196,7 @@ def _default_event_category(event_type, general_type=None, track_field_type=None
             return 'House'
         return 'Individual'
     if event_type == 'archery_darts':
-        return 'House' if archery_darts_type == 'archery' else 'Individual'
+        return 'Team' if archery_darts_type == 'archery' else 'Individual'
     if event_type == 'track_field':
         return 'Team' if track_field_type == '4x100m' else 'Individual'
     if event_type == 'swimming':
@@ -870,10 +864,9 @@ def management_create_event(key):
                 }
             })
 
-        # Category defaults to the rulebook band for the chosen sport; the
-        # management form can still submit a deliberate override.
         category = (request.form.get('category') or '').strip()
-        if not category:
+        is_archery = event_type == 'archery_darts' and new_event.get('archery_darts_type') == 'archery'
+        if is_archery or not category:
             category = _default_event_category(
                 event_type,
                 new_event.get('general_type'),
@@ -2727,6 +2720,8 @@ def edit_match(key, event_id):
         end_time_raw = request.form.get('end_time', '').strip()
         status = request.form.get('status')
         category = request.form.get('category')
+        if event.get('event_type') == 'archery_darts' and event.get('archery_darts_type') == 'archery':
+            category = 'Team'
         gender = request.form.get('gender') or 'Mixed'
         if gender not in ('Male', 'Female', 'Mixed'):
             gender = 'Mixed'
@@ -2825,10 +2820,12 @@ def fix_event_type(key, event_id):
             event.event_type != 'archery_darts'
             or event.archery_darts_type != 'archery'
             or event.name != 'Archery & Darts (Archery)'
+            or event.category != 'Team'
         )
         event.event_type = 'archery_darts'
         event.archery_darts_type = 'archery'
         event.name = 'Archery & Darts (Archery)'
+        event.category = 'Team'
         core.db.session.commit()
         flash('✅ Event fixed to Archery & Darts (Archery)!' if changed else 'No changes needed',
               'success' if changed else 'info')

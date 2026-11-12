@@ -511,6 +511,14 @@ def _ensure_schema_upgrades():
                     'ADD INDEX `ix_kayaking_results_entrant_id` (`entrant_id`)'
                 )
 
+        # Archery is scored as a Team event, including previously saved events.
+        if 'events' in tables:
+            statements.append(
+                "UPDATE `events` SET `category` = 'Team' "
+                "WHERE `event_type` = 'archery_darts' "
+                "AND `archery_darts_type` = 'archery' AND `category` <> 'Team'"
+            )
+
         applied = 0
         for statement in statements:
             try:

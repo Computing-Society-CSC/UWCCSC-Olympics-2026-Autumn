@@ -275,14 +275,13 @@
     const categorySelect = document.querySelector('select[name="category"]');
     const categoryHint = document.getElementById('categoryHint');
 
-    // Rulebook categories (events list p.4-5: orange individual, blue team, green house).
     function defaultCategory(type, subtype) {
         if (type === 'general') {
             if (['basketball', 'frisbee', 'volleyball'].includes(subtype)) return 'Team';
             if (['dodgeball', 'tug_of_war'].includes(subtype)) return 'House';
             return 'Individual';  // badminton, table tennis, tennis, arm wrestling
         }
-        if (type === 'archery_darts') return subtype === 'archery' ? 'House' : 'Individual';
+        if (type === 'archery_darts') return subtype === 'archery' ? 'Team' : 'Individual';
         if (type === 'track_field') return subtype === '4x100m' ? 'Team' : 'Individual';
         if (type === 'swimming') return subtype === 'relay' ? 'Team' : 'Individual';
         if (type === 'football' || type === 'chess') return 'Team';
@@ -300,11 +299,14 @@
     function applyAutoCategory() {
         const type = eventTypeInput.value;
         if (!type || !categorySelect) return;
-        const category = defaultCategory(type, currentSubtype(type));
+        const subtype = currentSubtype(type);
+        const category = defaultCategory(type, subtype);
+        const isArchery = type === 'archery_darts' && subtype === 'archery';
         categorySelect.value = category;
-        if (categoryHint) {
-            categoryHint.textContent = 'Auto-selected: ' + category + ' (you can still override it).';
-        }
+        categorySelect.disabled = isArchery;
+        categoryHint.textContent = isArchery
+            ? 'Archery is scored as a Team event.'
+            : 'Auto-selected: ' + category + ' (you can still override it).';
     }
 
     typeBtns.forEach(btn => {
