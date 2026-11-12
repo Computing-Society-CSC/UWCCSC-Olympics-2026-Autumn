@@ -49,11 +49,7 @@
         body {
             font-family: 'Zalando Sans Expanded', sans-serif;
             font-weight: 400;
-            background:
-                radial-gradient(ellipse 900px 700px at 8% 72%, rgba(110, 145, 224, 0.38), transparent 68%),
-                radial-gradient(ellipse 900px 700px at 92% 72%, rgba(163, 101, 221, 0.36), transparent 68%),
-                radial-gradient(ellipse 900px 700px at 100% 48%, rgba(102, 136, 203, 0.19), transparent 65%),
-                linear-gradient(180deg, #faf8fc, var(--background-light));
+            background: #f7f5fb;
             color: var(--text-dark);
             line-height: 1.7;
             min-height: 100vh;
@@ -66,68 +62,68 @@
             isolation: isolate;
         }
 
-        /* Clip the animated glow layer to the page width, not the page itself. */
+        /* A viewport-sized atmosphere keeps the color present as the page scrolls. */
         .page-glows {
-            position: absolute;
-            top: 0;
-            left: 0;
+            position: fixed;
+            inset: 0;
             z-index: -1;
-            width: 100%;
-            height: clamp(24rem, 78vw, 66rem);
             overflow: hidden;
             pointer-events: none;
+            background: linear-gradient(145deg, #f1f9f8 0%, #ececff 52%, #fff0f5 100%);
+            -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 82%);
+            mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 82%);
         }
 
         .page-glows::before,
         .page-glows::after {
             content: '';
             position: absolute;
-            top: 0;
-            width: min(74%, 1200px);
-            height: clamp(20rem, 65vw, 55rem);
+            inset: -18%;
+            opacity: 1;
+            will-change: transform;
         }
 
         .page-glows::before {
-            left: -18%;
-            background: radial-gradient(ellipse closest-side, rgba(48, 187, 179, 0.57), transparent);
-            animation: teal-glow-drift 10s ease-in-out infinite alternate;
+            background:
+                radial-gradient(ellipse 42% 45% at 18% 18%, rgba(44, 195, 183, 0.56), transparent 80%),
+                radial-gradient(ellipse 46% 48% at 78% 72%, rgba(101, 121, 232, 0.49), transparent 80%),
+                radial-gradient(ellipse 36% 40% at 20% 85%, rgba(83, 179, 230, 0.42), transparent 80%);
+            animation: teal-glow-drift 22s ease-in-out infinite alternate;
         }
 
         .page-glows::after {
-            right: -18%;
-            background: radial-gradient(ellipse closest-side, rgba(233, 77, 94, 0.49), transparent);
-            animation: red-glow-drift 13s ease-in-out infinite alternate;
+            background:
+                radial-gradient(ellipse 44% 46% at 85% 22%, rgba(244, 93, 139, 0.48), transparent 80%),
+                radial-gradient(ellipse 42% 46% at 38% 65%, rgba(163, 106, 224, 0.44), transparent 80%),
+                radial-gradient(ellipse 30% 34% at 75% 88%, rgba(250, 160, 112, 0.36), transparent 80%);
+            animation: red-glow-drift 28s ease-in-out infinite alternate;
         }
 
         @keyframes teal-glow-drift {
-            from { transform: translate(-3%, -2%) scale(0.94); opacity: 0.8; }
-            to { transform: translate(5%, 8%) scale(1.08); opacity: 1; }
+            from { transform: translate3d(-3%, -2%, 0) scale(0.98); }
+            to { transform: translate3d(4%, 4%, 0) scale(1.08); }
         }
 
         @keyframes red-glow-drift {
-            from { transform: translate(3%, 7%) scale(1.06); opacity: 1; }
-            to { transform: translate(-5%, -2%) scale(0.94); opacity: 0.8; }
+            from { transform: translate3d(3%, 3%, 0) scale(1.04); }
+            to { transform: translate3d(-4%, -3%, 0) scale(0.97); }
         }
 
-        @media (max-width: 600px) {
-            .page-glows {
-                height: clamp(22rem, 90vw, 29rem);
-            }
+        /* Headings settle into place once as they enter the viewport. */
+        @keyframes text-arrive {
+            from { opacity: 0.25; transform: translate3d(0, 18px, 0); filter: blur(5px); }
+            to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+        }
 
-            .page-glows::before,
-            .page-glows::after {
-                width: 85%;
-                height: clamp(18rem, 75vw, 24rem);
-            }
-
-            .page-glows::before { left: -25%; }
-            .page-glows::after { right: -25%; }
+        .text-arriving {
+            animation: text-arrive 0.85s cubic-bezier(0.16, 1, 0.3, 1) backwards;
         }
 
         @media (prefers-reduced-motion: reduce) {
             .page-glows::before,
-            .page-glows::after {
-                animation: none;
+            .page-glows::after,
+            .text-arriving {
+                animation: none !important;
             }
         }
 
@@ -1241,6 +1237,29 @@
     </footer>
 
     <script>
+        // Leave text readable without JavaScript and reveal it only once.
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            var observer = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (!entry.isIntersecting) return;
+                    entry.target.classList.add('text-arriving');
+                    observer.unobserve(entry.target);
+                });
+            }, { threshold: 0.15 });
+            function observeHeadings() {
+                document.querySelectorAll('.main-content h1, .main-content h2, .main-content .section-title, .olympics-day').forEach(function(heading) {
+                    // Carousel slides are cloned and may be off-screen horizontally.
+                    if (!heading.closest('.home-highlights')) observer.observe(heading);
+                });
+            }
+            if (document.documentElement.classList.contains('home-loading')) {
+                document.addEventListener('home-loader-hidden', observeHeadings, { once: true });
+            } else {
+                observeHeadings();
+            }
+        });
+
         // Dismiss flash messages automatically.
         document.addEventListener('DOMContentLoaded', function() {
             setTimeout(function() {

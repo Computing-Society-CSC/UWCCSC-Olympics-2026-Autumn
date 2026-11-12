@@ -413,16 +413,34 @@
 
     @supports ((-webkit-background-clip: text) or (background-clip: text)) {
         .olympics-day:not([data-day="outside"]) {
-            background-image: linear-gradient(
-                180deg,
+            background-image: linear-gradient(105deg,
                 color-mix(in srgb, var(--day-color) 80%, white),
-                color-mix(in srgb, var(--day-color) 75%, #17243c)
-            );
+                var(--day-color),
+                color-mix(in srgb, var(--day-color) 62%, #42578f),
+                color-mix(in srgb, var(--day-color) 80%, white));
+            background-size: 250% 100%;
+            animation: day-color-flow 9s ease-in-out infinite alternate;
             -webkit-background-clip: text;
             background-clip: text;
             -webkit-text-fill-color: transparent;
             color: transparent;
         }
+    }
+
+    @keyframes day-color-flow {
+        from { background-position: 0% 50%; }
+        to { background-position: 100% 50%; }
+    }
+
+    @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+        .olympics-day.text-arriving:not([data-day="outside"]) {
+            animation: text-arrive 0.85s cubic-bezier(0.16, 1, 0.3, 1) backwards,
+                       day-color-flow 9s ease-in-out infinite alternate;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .olympics-day:not([data-day="outside"]) { animation: none; }
     }
 
     .olympics-day[data-day="outside"] {
@@ -805,6 +823,16 @@
         max-height: 245px;
         overflow-y: auto;
         padding-right: 0.25rem;
+    }
+
+    @media (min-width: 1200px) {
+        .highlight-card {
+            min-height: clamp(500px, 40vw, 620px);
+        }
+
+        .today-schedule .schedule-grid {
+            max-height: clamp(280px, 24vw, 380px);
+        }
     }
 
     .schedule-item {
@@ -1256,18 +1284,6 @@
                     <a class="highlights-link" href="/timetable/">View full schedule</a>
                 </section>
 
-                <section class="highlight-card photos-card" id="photos-highlight" aria-labelledby="photos-card-title">
-                    <div class="schedule-header">
-                        <h2 id="photos-card-title">Photos</h2>
-                    </div>
-                    <div class="schedule-grid">
-                        <div class="schedule-item">
-                            <p class="results-copy">Explore photos from the Olympics. If you're taking photos during the events, we'd love for you to contribute to the collection.</p>
-                        </div>
-                    </div>
-                    <a class="highlights-link" href="https://drive.google.com/drive/folders/1sIqcvpVeTR9CNKYP8o500j_Ig7zOmDCK" target="_blank" rel="noopener noreferrer">View photos</a>
-                </section>
-
                 <section class="highlight-card results-card" id="results-center" aria-labelledby="results-card-title">
                     <div class="schedule-header">
                         <h2 id="results-card-title">Results Center</h2>
@@ -1279,6 +1295,18 @@
                     </div>
                     <a class="highlights-link" href="/results/">Explore results</a>
                 </section>
+
+                <section class="highlight-card photos-card" id="photos-highlight" aria-labelledby="photos-card-title">
+                    <div class="schedule-header">
+                        <h2 id="photos-card-title">Photos</h2>
+                    </div>
+                    <div class="schedule-grid">
+                        <div class="schedule-item">
+                            <p class="results-copy">Explore photos from the Olympics. If you're taking photos during the events, we'd love for you to contribute to the collection.</p>
+                        </div>
+                    </div>
+                    <a class="highlights-link" href="https://drive.google.com/drive/folders/1sIqcvpVeTR9CNKYP8o500j_Ig7zOmDCK" target="_blank" rel="noopener noreferrer">View photos</a>
+                </section>
             </div>
         </div>
         <div class="highlights-progress" id="highlights-progress" role="group" aria-label="Choose a highlight slide">
@@ -1287,8 +1315,8 @@
             </div>
             <button class="highlights-progress-step" type="button" data-slide="0" aria-label="Show welcome slide" aria-current="true"></button>
             <button class="highlights-progress-step" type="button" data-slide="1" aria-label="Show today's schedule slide" aria-current="false"></button>
-            <button class="highlights-progress-step" type="button" data-slide="2" aria-label="Show photos slide" aria-current="false"></button>
-            <button class="highlights-progress-step" type="button" data-slide="3" aria-label="Show results slide" aria-current="false"></button>
+            <button class="highlights-progress-step" type="button" data-slide="2" aria-label="Show results slide" aria-current="false"></button>
+            <button class="highlights-progress-step" type="button" data-slide="3" aria-label="Show photos slide" aria-current="false"></button>
         </div>
     </section>
 
@@ -1641,7 +1669,7 @@
         });
 
         function openHighlightFromHash() {
-            var targets = { '#welcome-highlight': 0, '#today-schedule': 1, '#photos-highlight': 2, '#results-center': 3 };
+            var targets = { '#welcome-highlight': 0, '#today-schedule': 1, '#results-center': 2, '#photos-highlight': 3 };
             if (!Object.prototype.hasOwnProperty.call(targets, window.location.hash)) {
                 return false;
             }
@@ -1794,6 +1822,7 @@
                 loader.classList.add('is-hidden');
                 document.documentElement.classList.remove('home-loading');
                 loader.setAttribute('aria-hidden', 'true');
+                document.dispatchEvent(new Event('home-loader-hidden'));
                 window.setTimeout(function() {
                     loader.remove();
                 }, exitAnimationTime);
