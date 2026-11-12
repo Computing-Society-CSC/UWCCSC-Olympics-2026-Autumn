@@ -3935,6 +3935,101 @@ def _generate_general_round2(event_obj_id, bye_entrant_id=None, bye_key=None,
     core.db.session.commit()
 
 
+def _clear_general_match_result(row, *, keep_bye=False):
+    """Forget a result but keep the fixture, its draw slots and any bye marker.
+
+    Used when a manager corrects the participants of an existing Round 2 match:
+    the old score belonged to the old pair, so the match goes back to pending
+    and must be entered again.
+    """
+    row.score1 = None
+    row.score2 = None
+    row.left1 = None
+    row.left2 = None
+    row.set_scores = None
+    row.winner_id = None
+    row.status = 'pending'
+    extra = dict(row.extra) if isinstance(row.extra, dict) else {}
+    extra.pop('winner_entrant_id', None)
+    if not keep_bye:
+        extra.pop('bye', None)
+    row.extra = extra or None
+
+
+def _remap_general_round2(event_obj_id, pairs, bye_entry, *, clear_later=False):
+    """Correct the participants of the existing Round 2 rows in place.
+
+    Unlike ``_generate_general_round2`` this never deletes Round 2: only the
+    sides of the fixtures the manager changed are rewritten. A changed fixture
+    loses its score (and therefore its winner) so it can be entered again; an
+    unchanged fixture keeps its result. Returns ``(changed, later_cleared)``.
+    """
+    matches = _general_matches(event_obj_id, '2')
+    non_bye = [match for match in matches if not match.get('bye')]
+    bye_match = next((match for match in matches if match.get('bye')), None)
+    changed = 0
+
+    for match, (left, right) in zip(non_bye, pairs):
+        row = core.db.session.get(core.GeneralMatch, int(match['_id']))
+        if row is None:
+            continue
+        old_sides = (_side_key(match, 1), _side_key(match, 2))
+        new_sides = (_winner_key(left), _winner_key(right))
+        if old_sides == new_sides:
+            continue
+        row.house1_id = left.get('house_id')
+        row.house2_id = right.get('house_id')
+        row.house1_name = left.get('label') or 'N/A'
+        row.house2_name = right.get('label') or 'N/A'
+        row.entrant1_id = left.get('entrant_id')
+        row.entrant2_id = right.get('entrant_id')
+        _clear_general_match_result(row)
+        changed += 1
+
+    if bye_match and bye_entry:
+        row = core.db.session.get(core.GeneralMatch, int(bye_match['_id']))
+        if row is not None and _side_key(bye_match, 1) != _winner_key(bye_entry):
+            row.house1_id = bye_entry.get('house_id')
+            row.house2_id = None
+            row.house1_name = bye_entry.get('label') or 'N/A'
+            row.house2_name = 'BYE'
+            row.entrant1_id = bye_entry.get('entrant_id')
+            row.entrant2_id = None
+            # A bye always advances, so it stays completed with a fresh winner.
+            row.score1 = 0
+            row.score2 = 0
+            row.set_scores = None
+            row.winner_id = bye_entry.get('house_id')
+            row.status = 'completed'
+            extra = dict(row.extra) if isinstance(row.extra, dict) else {}
+            if bye_entry.get('entrant_id'):
+                extra['winner_entrant_id'] = bye_entry.get('entrant_id')
+            else:
+                extra.pop('winner_entrant_id', None)
+            extra['bye'] = True
+            row.extra = extra
+            changed += 1
+
+    if changed:
+        _store_event_extra(event_obj_id, {'round2_manual': True})
+    core.db.session.commit()
+
+    later_cleared = False
+    if clear_later and changed:
+        _clear_general_stage(event_obj_id, '3')
+        later_cleared = True
+        if bye_entry:
+            _store_event_extra(event_obj_id, {
+                'bye_entrant_id': bye_entry.get('entrant_id'),
+                'bye_label': bye_entry.get('label'),
+            })
+        else:
+            _clear_event_extra_keys(event_obj_id, ('bye_entrant_id', 'bye_label'))
+        core.db.session.commit()
+
+    return changed, later_cleared
+
+
 def _generate_general_round3(event_obj_id):
     plan = _draw_plan(_event_by_id(event_obj_id))
     round2_matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
@@ -4068,6 +4163,67 @@ def _parse_manual_pairs(form, rows_by_key, match_count, need_bye):
         pairs.append((rows_by_key[left_key], rows_by_key[right_key]))
 
     bye_key = (form.get('bye_winner') or '').strip()
+    bye_entry = None
+    if need_bye:
+        if not bye_key or bye_key not in rows_by_key or bye_key in used:
+            return None
+        bye_entry = rows_by_key[bye_key]
+        used.append(bye_key)
+    elif bye_key:
+        return None
+
+    if len(used) != len(rows_by_key):
+        return None
+    return pairs, bye_entry
+
+
+def _round2_remap_rows(matches):
+    """Describe the existing Round 2 fixtures for the in-place editor."""
+    rows = []
+    bye = None
+    for match in matches:
+        if match.get('bye'):
+            bye = {
+                'number': match.get('match_number'),
+                'key': _side_key(match, 1),
+                'label': match.get('house1_name') or '',
+            }
+            continue
+        rows.append({
+            'number': match.get('match_number'),
+            'left': _side_key(match, 1),
+            'right': _side_key(match, 2),
+            'left_label': match.get('house1_name') or '',
+            'right_label': match.get('house2_name') or '',
+            'score1': match.get('score1'),
+            'score2': match.get('score2'),
+            'set_scores': match.get('set_scores') or [],
+            'status': match.get('status'),
+        })
+    return rows, bye
+
+
+def _parse_remap_slots(form, rows_by_key, match_numbers, need_bye):
+    """Read the in-place Round 2 fixture editor and validate the draw.
+
+    Field names are ``remap<match_number>_side1`` / ``remap<match_number>_side2``
+    so the form can sit next to the existing (rebuild) manual-pairing panel
+    without sharing field names. Returns ``(pairs, bye_entry)`` or ``None``.
+    """
+    used = []
+    pairs = []
+    for number in match_numbers:
+        left_key = (form.get(f'remap{number}_side1') or '').strip()
+        right_key = (form.get(f'remap{number}_side2') or '').strip()
+        if not left_key or not right_key or left_key == right_key:
+            return None
+        for key in (left_key, right_key):
+            if key not in rows_by_key or key in used:
+                return None
+            used.append(key)
+        pairs.append((rows_by_key[left_key], rows_by_key[right_key]))
+
+    bye_key = (form.get('remap_bye') or '').strip()
     bye_entry = None
     if need_bye:
         if not bye_key or bye_key not in rows_by_key or bye_key in used:
@@ -4599,7 +4755,10 @@ def management_general_round2(key, event_id):
     stage2 = formats.stage_by_key(plan, '2') or {}
     next_stage = formats.next_stage(plan, '2')
     entrants = _event_entrants(event_obj_id)
-    draw_mode = _event_draw_size(event) is not None
+    draw_size = _event_draw_size(event)
+    draw_mode = draw_size is not None
+    # The in-place fixture editor is for the 2026 10/14-player individual draws.
+    remap_mode = draw_size in (10, 14)
     entrant_labels = _entrant_labels(entrants) if entrants else {}
     round1_matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(
         event_id=event_obj_id, round='1'
@@ -4671,9 +4830,43 @@ def management_general_round2(key, event_id):
             'label': f"{label} (+{diff})" if diff is not None else label,
         })
 
+    remap_rows, remap_bye = _round2_remap_rows(matches) if remap_mode else ([], None)
+    remap_options = [
+        {'key': _winner_key(row), 'label': row.get('label') or row.get('house_id')}
+        for row in round1_winners
+    ]
+
     if request.method == 'POST' and request.form.get('action') == 'clear_stage':
         _clear_general_stage(event_obj_id, '2')
         flash('Round 2 and all later results cleared. Round 1 results are kept.', 'info')
+        return redirect(url_for('management_general_round2', key=key, event_id=event_id))
+
+    if request.method == 'POST' and request.form.get('action') == 'remap_round2':
+        if not remap_mode or not remap_rows:
+            flash('This event has no 10/14-player Round 2 fixtures to adjust.', 'error')
+            return redirect(request.url)
+        if not round1_complete or not round1_winners:
+            flash('Finish every Round 1 match before adjusting the Round 2 matchups.', 'error')
+            return redirect(request.url)
+        submitted = _parse_remap_slots(
+            request.form, winners_by_key,
+            [row['number'] for row in remap_rows], bool(remap_bye),
+        )
+        if submitted is None:
+            flash('Incomplete matchups: every qualifier must appear exactly once, '
+                  'the bye must be one of them, and nobody can play themselves.', 'error')
+            return redirect(request.url)
+        pairs, bye_entry = submitted
+        clear_later = bool(request.form.get('rebuild_later'))
+        changed, later_cleared = _remap_general_round2(
+            event_obj_id, pairs, bye_entry, clear_later=clear_later,
+        )
+        if not changed:
+            flash('No matchup changed; the existing Round 2 results were left untouched.', 'info')
+        elif later_cleared:
+            flash('Round 2 matchups updated. Changed fixtures need new scores; later rounds were cleared and must be regenerated.', 'success')
+        else:
+            flash('Round 2 matchups updated. Changed fixtures need new scores; later rounds were kept.', 'success')
         return redirect(url_for('management_general_round2', key=key, event_id=event_id))
 
     if request.method == 'POST' and request.form.get('action') == 'pair_round2':
@@ -4756,6 +4949,7 @@ def management_general_round2(key, event_id):
         core.db.session.commit()
 
         matches = _rows_to_dicts(core.GeneralMatch.query.filter_by(event_id=event_obj_id, round='2').all())
+        remap_rows, remap_bye = _round2_remap_rows(matches) if remap_mode else ([], None)
         if form_errors:
             flash(f'Not saved: {_error_summary(form_errors)}', 'error')
             return render_template('management_general_round2.html',
@@ -4777,6 +4971,10 @@ def management_general_round2(key, event_id):
                                  current_bye_label=current_bye_label,
                                  bye_ties=bye_ties,
                                  can_pair=bool(round1_complete and round1_winners),
+                                 remap_mode=remap_mode,
+                                 remap_rows=remap_rows,
+                                 remap_bye=remap_bye,
+                                 remap_options=remap_options,
                                  form_data=request.form,
                                  form_errors=form_errors,
                                  has_later_rounds=(
@@ -4830,6 +5028,10 @@ def management_general_round2(key, event_id):
                          current_bye_label=current_bye_label,
                          bye_ties=bye_ties,
                          can_pair=bool(round1_complete and round1_winners),
+                         remap_mode=remap_mode,
+                         remap_rows=remap_rows,
+                         remap_bye=remap_bye,
+                         remap_options=remap_options,
                          form_data={},
                          form_errors={},
                          has_later_rounds=(

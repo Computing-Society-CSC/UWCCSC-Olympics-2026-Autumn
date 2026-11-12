@@ -59,6 +59,76 @@
     </div>
     {% endif %}
 
+    {% if remap_mode and remap_rows and can_pair %}
+    <details class="manual-pair-card" open>
+        <summary>
+            Adjust the actual Round 2 matchups (keeps existing results)
+        </summary>
+        <form method="POST" class="manual-pair-form">
+            <input type="hidden" name="action" value="remap_round2">
+            <p class="manual-pair-note">
+                Use this when the fixture that was actually played does not match the generated one.
+                Change only the sides that are wrong: an unchanged match keeps its score, while a
+                changed match loses its score and must be entered again. Later rounds are not deleted
+                unless you tick the rebuild option below.
+            </p>
+            {% for row in remap_rows %}
+            <div class="manual-pair-row">
+                <div class="manual-pair-label">Match {{ row.number }}</div>
+                <select name="remap{{ row.number }}_side1" class="house-select"
+                        style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">Select…</option>
+                    {% for option in remap_options %}
+                    <option value="{{ option.key }}" {% if row.left == option.key %}selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                </select>
+                <div class="manual-pair-vs">vs</div>
+                <select name="remap{{ row.number }}_side2" class="house-select"
+                        style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">Select…</option>
+                    {% for option in remap_options %}
+                    <option value="{{ option.key }}" {% if row.right == option.key %}selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="remap-current">
+                Current result:
+                {% if row.status == 'completed' %}
+                    {{ row.score1 }} - {{ row.score2 }}
+                    {% if row.set_scores %}
+                        · Sets:
+                        {% for s in row.set_scores %}{{ s[0] }}-{{ s[1] }}{% if not loop.last %}, {% endif %}{% endfor %}
+                    {% endif %}
+                {% else %}
+                    {{ row.status or 'pending' }}
+                {% endif %}
+            </div>
+            {% endfor %}
+            {% if remap_bye %}
+            <div class="manual-pair-row">
+                <div class="manual-pair-label">Bye</div>
+                <select name="remap_bye" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">Select…</option>
+                    {% for option in remap_options %}
+                    <option value="{{ option.key }}" {% if remap_bye.key == option.key %}selected{% endif %}>{{ option.label }}</option>
+                    {% endfor %}
+                </select>
+                <div></div>
+                <div></div>
+            </div>
+            {% endif %}
+            <label style="display:flex;gap:.6rem;align-items:flex-start;margin-top:1rem;padding:.85rem;background:#fff3cd;border-radius:10px;color:#856404;font-size:.9rem;">
+                <input type="checkbox" name="rebuild_later" value="1" style="margin-top:.2rem;">
+                <span><strong>Also clear later rounds</strong> — the next round, semifinals, medal matches and podium will be deleted
+                    so they can be regenerated from the corrected Round 2 winners.</span>
+            </label>
+            <button type="submit" style="width: 100%; margin-top: 0.75rem; background: #6f42c1; color: white; padding: 0.9rem; border: none; border-radius: 8px; cursor: pointer;">
+                Save actual matchups (changed fixtures need new scores)
+            </button>
+        </form>
+    </details>
+    {% endif %}
+
     {% if can_pair %}
     <details class="manual-pair-card">
         <summary>
@@ -322,12 +392,18 @@
         color: var(--text-light);
         font-size: 0.8rem;
     }
+    .remap-current {
+        margin: -0.25rem 0 0.65rem 90px;
+        color: var(--text-light);
+        font-size: 0.85rem;
+    }
     @media (max-width: 560px) {
         .manual-pair-row {
             grid-template-columns: 64px minmax(0, 1fr);
         }
         .manual-pair-vs { display: none; }
         .manual-pair-row select:nth-of-type(2) { grid-column: 2; }
+        .remap-current { margin-left: 64px; }
     }
     .danger-zone {
         margin-top: 1.5rem;
