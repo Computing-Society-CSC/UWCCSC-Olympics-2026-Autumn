@@ -29,6 +29,36 @@ DRAW_EVENT_TYPES = ('general', 'kayaking')
 ROUND_ROBIN_PAIRINGS = ((0, 1), (0, 2), (1, 2))
 
 
+def pair_round_with_bye(entrants, bye_index):
+    """Return ``(pairs, bye_entry)`` for the 10/14-player Round 2.
+
+    ``entrants`` are the qualifying entrants in bracket order. The printed
+    bracket reserves the last slot for the bye. When ``bye_index`` points at a
+    different entrant, that entrant moves to the last slot and the last entrant
+    fills the vacated slot; every other pairing keeps its position, so the
+    entrants after the bye no longer shift up one slot.
+
+    Without a bye (``bye_index`` is ``None``/out of range) the entrants are
+    paired in order and an odd last entrant is left unpaired (``None``).
+    """
+    ordered = list(entrants)
+    if not ordered:
+        return [], None
+    if bye_index is None or bye_index < 0 or bye_index >= len(ordered):
+        pairs = [
+            (ordered[index], ordered[index + 1] if index + 1 < len(ordered) else None)
+            for index in range(0, len(ordered), 2)
+        ]
+        return pairs, None
+
+    last = len(ordered) - 1
+    bye_entry = ordered[bye_index]
+    if bye_index != last:
+        ordered[bye_index], ordered[last] = ordered[last], ordered[bye_index]
+    pairs = [(ordered[index], ordered[index + 1]) for index in range(0, last, 2)]
+    return pairs, bye_entry
+
+
 def default_draw_size(event):
     """Draw size implied by the sport and gender, or None for other events."""
     if not isinstance(event, dict) or event.get('event_type') not in DRAW_EVENT_TYPES:

@@ -9,7 +9,7 @@
             <p style="color: var(--text-light); margin-top: 0.5rem;">
                 {{ event.general_type|replace('_', ' ')|title }}{% if event.gender %} · {{ event.gender }}{% endif %} ·
                 {% if stage2 and stage2.byes %}
-                Winners paired in order; one winner gets a bye (largest Round 1 points difference)
+                Winners paired in Round 1 order; the bye moves to the last slot and the last qualifier fills the gap (largest Round 1 points difference gets the bye)
                 {% else %}
                 Winners paired in order (w1 vs w2, w3 vs w4, w5 vs w6)
                 {% endif %}

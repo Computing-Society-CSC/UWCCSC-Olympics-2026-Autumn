@@ -3772,13 +3772,21 @@ def _general_apply_dodgeball_dq(row, match, match_id, form):
 
 
 def _general_round2_pairs(winners, bye_entry):
-    """Return the Round 2 pairings, leaving the bye slot unpaired."""
-    remaining = [winner for winner in winners if winner is not bye_entry]
-    pairs = []
-    for index in range(0, len(remaining) - 1, 2):
-        pairs.append((remaining[index], remaining[index + 1]))
-    if len(remaining) % 2 == 1:
-        pairs.append((remaining[-1], None))
+    """Return the Round 2 pairings, leaving the bye in the last slot.
+
+    The bye entrant is moved to the final slot and the last qualifier takes the
+    vacated slot; the other pairs keep their bracket order. This avoids the old
+    behaviour where every qualifier after the bye shifted up one position.
+    """
+    if bye_entry is None:
+        pairs, _ = formats.pair_round_with_bye(winners, None)
+        return pairs
+    bye_index = next(
+        (index for index, row in enumerate(winners)
+         if _winner_key(row) == _winner_key(bye_entry)),
+        None,
+    )
+    pairs, _ = formats.pair_round_with_bye(winners, bye_index)
     return pairs
 
 
@@ -3835,6 +3843,10 @@ def _propose_round2(event_obj_id, bye_entrant_id=None, bye_key=None):
     priority: an explicitly chosen qualifier (``bye_key`` / ``bye_entrant_id``),
     otherwise the winner with the largest Round 1 points difference, otherwise
     the first qualifier when that difference is tied (confirmed 2026-11-08).
+
+    The bye entrant is placed in the last slot and the last qualifier fills the
+    vacated slot, so the other pairs keep their bracket order (confirmed
+    2026-11-12).
     """
     event = _event_by_id(event_obj_id)
     plan = _draw_plan(event)
@@ -3883,8 +3895,10 @@ def _generate_general_round2(event_obj_id, bye_entrant_id=None, bye_key=None,
 
     By default the automatic rules apply: pairs follow the Round 1 order and the
     winner with the largest points difference gets the bye (a tie falls back to
-    the first qualifier). ``bye_key`` forces a qualifier, and ``manual_pairs`` /
-    ``manual_bye`` replace the pairings a manager entered by hand.
+    the first qualifier). The bye drops to the last slot and the last qualifier
+    takes its place, so nobody after the bye shifts up. ``bye_key`` forces a
+    qualifier, and ``manual_pairs`` / ``manual_bye`` replace the pairings a
+    manager entered by hand.
     """
     if manual_pairs is not None:
         pairs, bye_entry = manual_pairs, manual_bye
