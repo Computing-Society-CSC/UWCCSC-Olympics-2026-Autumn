@@ -20,10 +20,12 @@ def login_required(f):
 
 
 def calculate_points(category, position, house_id, event_name=None, gender=None):
-    """Calculate points, including the girls' house bonus.
+    """Calculate points, including the remaining girls' house bonus.
 
-    ``gender`` is the event's explicit Male/Female/Mixed value. Legacy events
-    without it fall back to the old event-name check.
+    Since 2026-11-14 the 1.5x multiplier applies only to House events and to
+    individual men's events; Team events score at face value. ``gender`` is the
+    event's explicit Male/Female/Mixed value. Legacy events without it fall back
+    to the old event-name check.
     """
     points_table = {
         'Individual': {'1st': 25, '2nd': 20, '3rd': 15},
@@ -33,7 +35,7 @@ def calculate_points(category, position, house_id, event_name=None, gender=None)
     base_points = points_table.get(category, points_table['Individual'])[position]
     multiplier = 1.0
     if house_id in core.ALL_GIRLS_HOUSE_IDS:
-        if category in ['Team', 'House']:
+        if category == 'House':
             multiplier = 1.5
         elif category == 'Individual':
             if gender:

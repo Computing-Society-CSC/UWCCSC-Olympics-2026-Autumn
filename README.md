@@ -36,7 +36,7 @@ schema in `database/schema_mysql.sql`.
 - **Food Eating**: three challenge rounds, 12–1 points per round, cumulative final ranking
 - **Speed Chess**: 3 boards per fixture; win 1, draw 0.5; a 1.5–1.5 fixture goes to a head-to-head tiebreak
 - **Category**: Individual / Team / House is auto-selected from the sport and can still be overridden
-- **Gender**: each event can be tagged Male / Female / Mixed. Individual events are single-gender after the 2026-11-08 update. Create separate Male and Female events for split draws; this also drives the B3/C5 placement bonus.
+- **Gender**: each event can be tagged Male / Female / Mixed. Individual events are single-gender after the 2026-11-08 update. Create separate Male and Female events for split draws; this also drives the B3/C5 placement bonus on individual men's events. Since 2026-11-14 Team events no longer receive that bonus; House events still do.
 
 ### 1c. Mixed vs All-Girls House Rules (2026-11-08)
 
