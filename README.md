@@ -30,8 +30,10 @@ schema in `database/schema_mysql.sql`.
 ### 1b. Sport Formats (2026 Rulebook)
 
 - **Track & Field**: 60m, 125m, 400m, 800m, 4×100m relay, long jump
-  - 60m / 125m / 400m / 4×100m use heats + finals; 800m is a single race without finals
+  - Since 2026-11-16 every track & field event is split into Male (10 participants) and Female (14 participants); B3 Baile and C5 Efie do not enter male events.
+  - 60m / 200m / 400m / 4×100m use heats + finals; 800m is a single race without finals. Heats are entered manually: male 2×5, female 5/5/5; finals use 6 lanes seeded 5/3/1/2/4/6 by qualifying place.
 - **Swimming**: 50m freestyle, 50m breaststroke, and the 4×50m mixed relay
+  - Individual swimming is split into Male (10) and Female (14) events; the relay stays Mixed (12 house teams).
 - **Football**: 12 houses → 6 → 3 → 3-house round robin · 7v7 · 15 minutes; knockout ties go to penalties; Round 3 uses win 3 / draw 1 / loss 0
 - **Food Eating**: three challenge rounds, 12–1 points per round, cumulative final ranking
 - **Speed Chess**: 3 boards per fixture; win 1, draw 0.5; a 1.5–1.5 fixture goes to a head-to-head tiebreak

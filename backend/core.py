@@ -120,6 +120,11 @@ class TrackFieldHeat(db.Model, TimedLaneResultMixin):
 
     id = db.Column(db.Integer, primary_key=True)
     penalty = db.Column(db.Float, nullable=False, default=0)
+    # 2026-11-16: a lane belongs to a draw slot when the event is split by
+    # gender (10 male / 14 female). NULL keeps legacy 12-house rows readable.
+    entrant_id = db.Column(
+        db.Integer, db.ForeignKey('event_entrants.id'), nullable=True, index=True
+    )
 
 
 class TrackFieldFinal(db.Model, TimedLaneResultMixin):
@@ -127,18 +132,27 @@ class TrackFieldFinal(db.Model, TimedLaneResultMixin):
 
     id = db.Column(db.Integer, primary_key=True)
     penalty = db.Column(db.Float, nullable=False, default=0)
+    entrant_id = db.Column(
+        db.Integer, db.ForeignKey('event_entrants.id'), nullable=True, index=True
+    )
 
 
 class SwimmingHeat(db.Model, TimedLaneResultMixin):
     __tablename__ = 'swimming_heats'
 
     id = db.Column(db.Integer, primary_key=True)
+    entrant_id = db.Column(
+        db.Integer, db.ForeignKey('event_entrants.id'), nullable=True, index=True
+    )
 
 
 class SwimmingFinal(db.Model, TimedLaneResultMixin):
     __tablename__ = 'swimming_finals'
 
     id = db.Column(db.Integer, primary_key=True)
+    entrant_id = db.Column(
+        db.Integer, db.ForeignKey('event_entrants.id'), nullable=True, index=True
+    )
 
 
 class KayakingResult(db.Model, TimedLaneResultMixin):
@@ -159,6 +173,9 @@ class TrackFieldLongJump(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     event_id = db.Column(db.Integer, db.ForeignKey('events.id'), nullable=False, index=True)
     house_id = db.Column(db.String(8), db.ForeignKey('houses.id'), nullable=True, index=True)
+    entrant_id = db.Column(
+        db.Integer, db.ForeignKey('event_entrants.id'), nullable=True, index=True
+    )
     attempt1 = db.Column(db.Float, nullable=True)
     attempt2 = db.Column(db.Float, nullable=True)
     attempt3 = db.Column(db.Float, nullable=True)
@@ -509,6 +526,32 @@ def _ensure_schema_upgrades():
                 statements.append(
                     'ALTER TABLE `kayaking_results` '
                     'ADD INDEX `ix_kayaking_results_entrant_id` (`entrant_id`)'
+                )
+
+        # 2026-11-16: individual track & field and swimming are split by gender
+        # and use draw slots (10 male / 14 female). Only a nullable column and
+        # its index are added, so every legacy 12-house row keeps working.
+        for table_name, index_name in (
+            ('track_field_heats', 'ix_track_field_heats_entrant_id'),
+            ('track_field_finals', 'ix_track_field_finals_entrant_id'),
+            ('track_field_long_jump', 'ix_track_field_long_jump_entrant_id'),
+            ('swimming_heats', 'ix_swimming_heats_entrant_id'),
+            ('swimming_finals', 'ix_swimming_finals_entrant_id'),
+        ):
+            if table_name not in tables:
+                continue
+            columns = _table_columns(inspector, table_name)
+            if 'entrant_id' not in columns:
+                statements.append(
+                    f'ALTER TABLE `{table_name}` ADD COLUMN `entrant_id` INT NULL'
+                )
+            existing_indexes = {
+                index.get('name')
+                for index in inspector.get_indexes(table_name)
+            }
+            if index_name not in existing_indexes:
+                statements.append(
+                    f'ALTER TABLE `{table_name}` ADD INDEX `{index_name}` (`entrant_id`)'
                 )
 
         # Archery is scored as a Team event, including previously saved events.

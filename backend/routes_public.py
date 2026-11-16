@@ -221,6 +221,100 @@ def _order_rows_by_final_ranking(rows, event, key='house_id'):
     )
 
 
+def _event_entrants(event_id):
+    return _rows_to_dicts(
+        core.EventEntrant.query
+        .filter_by(event_id=event_id)
+        .order_by(core.EventEntrant.slot_no)
+        .all()
+    )
+
+
+def _entrant_labels(event_id):
+    """Map entrant id -> ``Name (House)`` / ``House 1`` for timed events."""
+    entrants = _event_entrants(event_id)
+    totals = {}
+    for entrant in entrants:
+        house_id = entrant.get('house_id')
+        totals[house_id] = totals.get(house_id, 0) + 1
+    seen = {}
+    labels = {}
+    for entrant in entrants:
+        house_id = entrant.get('house_id')
+        house = _house_by_id(house_id)
+        house_name = house['name'] if house else (house_id or 'N/A')
+        seen[house_id] = seen.get(house_id, 0) + 1
+        player_name = (entrant.get('player_name') or '').strip()
+        if player_name:
+            labels[entrant['_id']] = f'{player_name} ({house_name})'
+        elif totals.get(house_id, 0) > 1:
+            labels[entrant['_id']] = f'{house_name} {seen[house_id]}'
+        else:
+            labels[entrant['_id']] = house_name
+    return labels
+
+
+def _placement_rows(event):
+    """Return placements with draw-slot keys, falling back to house keys."""
+    return [
+        {
+            **row,
+            'key': (
+                f"e{row['entrant_id']}" if row.get('entrant_id')
+                else row.get('house_id')
+            ),
+        }
+        for row in event_placements(event)
+    ]
+
+
+def _row_placement_key(row):
+    if row.get('entrant_id'):
+        return f"e{row['entrant_id']}"
+    return row.get('house_id')
+
+
+def _public_timed_podium(rows, event):
+    """Order timed-result rows by entrant-aware placements, else top three."""
+    rows = [row for row in rows if row]
+    placements = _placement_rows(event)
+    if placements:
+        ordered = []
+        used = set()
+        for position in ('1st', '2nd', '3rd'):
+            for placement in placements:
+                if placement['position'] != position:
+                    continue
+                key = placement['key']
+                row = next(
+                    (candidate for candidate in rows
+                     if _row_placement_key(candidate) == key
+                     and id(candidate) not in used),
+                    None,
+                )
+                if row is not None:
+                    used.add(id(row))
+                    ordered.append({**row, 'position': position})
+        if ordered:
+            return ordered
+    return [
+        {**row, 'position': position}
+        for position, row in zip(('1st', '2nd', '3rd'), rows[:3])
+    ]
+
+
+def _order_rows_by_placements(rows, event):
+    placements = _placement_rows(event)
+    if not placements:
+        return rows
+    by_key = {placement['key']: placement['position'] for placement in placements}
+    order = {'1st': 0, '2nd': 1, '3rd': 2}
+    return sorted(
+        rows,
+        key=lambda row: order.get(by_key.get(_row_placement_key(row)), 9),
+    )
+
+
 def _build_public_house_points_breakdown():
     houses = _all_houses(core.House.id)
     context = _get_public_points_context()
@@ -628,34 +722,7 @@ def _format_track_time(total_seconds):
 
 
 def _compute_track_field_qualifiers(heats):
-    heats_by = {1: [], 2: [], 3: []}
-    for lane in heats:
-        if not lane.get('house_id'):
-            continue
-        if lane.get('time_total') is None:
-            continue
-        heats_by[lane['heat_number']].append(lane)
-
-    heat_winners = []
-    winner_ids = set()
-    for heat_num in [1, 2, 3]:
-        lanes = heats_by.get(heat_num, [])
-        if not lanes:
-            continue
-        winner = min(lanes, key=lambda x: x['time_total'])
-        heat_winners.append(winner)
-        winner_ids.add(str(winner['_id']))
-
-    remaining = []
-    for lanes in heats_by.values():
-        for lane in lanes:
-            if str(lane['_id']) not in winner_ids:
-                remaining.append(lane)
-
-    remaining.sort(key=lambda x: x['time_total'])
-    fastest_next = remaining[:3]
-    qualifiers = heat_winners + fastest_next
-    return heat_winners, fastest_next, qualifiers
+    return formats.track_qualifiers(heats)
 
 
 def _track_field_has_finals(track_field_type):
@@ -1146,6 +1213,7 @@ def results_track_field_detail(event_id):
     houses = _all_houses()
     house_map = {h['_id']: h for h in houses}
     color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
+    entrant_labels = _entrant_labels(event_obj_id)
 
     heats = _rows_to_dicts(
         core.TrackFieldHeat.query
@@ -1153,20 +1221,19 @@ def results_track_field_detail(event_id):
         .order_by(core.TrackFieldHeat.heat_number, core.TrackFieldHeat.lane_number)
         .all()
     )
-    heats_by = {1: [], 2: [], 3: []}
-    for lane in heats:
+    heats_by = {}
+    for index, lane in enumerate(heats, start=1):
         house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
+        lane['label'] = entrant_labels.get(lane.get('entrant_id'), lane['house_name'])
+        lane['display_name'] = lane['label']
+        lane['display_lane_number'] = index
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
         else:
             lane['time_display'] = _format_track_time(lane.get('time_total'))
-        heats_by[lane['heat_number']].append(lane)
-    race_entries = []
-    if event.get('track_field_type') == '800m':
-        for index, lane in enumerate(heats, start=1):
-            lane['display_lane_number'] = index
-            race_entries.append(lane)
+        heats_by.setdefault(lane.get('heat_number') or 1, []).append(lane)
+    race_entries = heats if event.get('track_field_type') == '800m' else []
 
     heat_winners, fastest_next, qualifiers = _compute_track_field_qualifiers(heats)
 
@@ -1182,6 +1249,8 @@ def results_track_field_detail(event_id):
         for lane in finals:
             house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
             lane['house_name'] = house['name'] if house else 'N/A'
+            lane['label'] = entrant_labels.get(lane.get('entrant_id'), lane['house_name'])
+            lane['display_name'] = lane['label']
             if lane.get('status') == 'dnf':
                 lane['time_display'] = 'N/A'
             else:
@@ -1192,6 +1261,10 @@ def results_track_field_detail(event_id):
 
     heats_ranked = [l for l in heats if l.get('time_total') is not None]
     heats_ranked.sort(key=lambda x: x.get('time_total'))
+    podium = _public_timed_podium(
+        finals_ranked if event.get('track_field_type') != '800m' else heats_ranked,
+        event,
+    )
 
     return render_template(
         'results_track_field_detail.html',
@@ -1205,6 +1278,7 @@ def results_track_field_detail(event_id):
         finals_ranked=finals_ranked,
         heats_ranked=heats_ranked,
         race_entries=race_entries,
+        podium=podium,
         color_map=color_map
     )
 
@@ -1227,19 +1301,26 @@ def results_track_field_long_jump(event_id):
     results = _rows_to_dicts(
         core.TrackFieldLongJump.query
         .filter_by(event_id=event_obj_id)
-        .order_by(core.TrackFieldLongJump.house_id)
+        .order_by(
+            core.TrackFieldLongJump.entrant_id,
+            core.TrackFieldLongJump.id,
+            core.TrackFieldLongJump.house_id,
+        )
         .all()
     )
+    entrant_labels = _entrant_labels(event_obj_id)
     for row in results:
         house = _house_by_id(row.get('house_id'))
-        row['house_name'] = house['name'] if house else row.get('house_id')
+        house_name = house['name'] if house else row.get('house_id')
+        row['house_name'] = entrant_labels.get(row.get('entrant_id'), house_name)
+        row['label'] = row['house_name']
 
     ranked = [r for r in results if r.get('best') is not None]
     ranked.sort(key=lambda x: x.get('best', 0), reverse=True)
-    ranked = _order_rows_by_final_ranking(ranked, event)
+    ranked = _order_rows_by_placements(ranked, event)
     for idx, row in enumerate(ranked, start=1):
         row['rank'] = idx
-    podium = _public_podium(ranked, event)
+    podium = _public_timed_podium(ranked, event)
 
     return render_template(
         'results_track_field_long_jump.html',
@@ -1266,6 +1347,7 @@ def results_swimming_detail(event_id):
     houses = _all_houses()
     house_map = {h['_id']: h for h in houses}
     color_map = {h['_id']: h.get('color', '#ccc') for h in houses}
+    entrant_labels = _entrant_labels(event_obj_id)
 
     heats = _rows_to_dicts(
         core.SwimmingHeat.query
@@ -1276,13 +1358,14 @@ def results_swimming_detail(event_id):
     for lane in heats:
         house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
+        lane['label'] = entrant_labels.get(lane.get('entrant_id'), lane['house_name'])
+        lane['display_name'] = lane['label']
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
         else:
             lane['time_display'] = _format_track_time(lane.get('time_total'))
 
-    ranked_heats = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])
-    qualifiers = ranked_heats[:6]
+    qualifiers = formats.fastest_qualifiers(heats)
 
     finals = _rows_to_dicts(
         core.SwimmingFinal.query
@@ -1294,6 +1377,8 @@ def results_swimming_detail(event_id):
     for lane in finals:
         house = house_map.get(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
+        lane['label'] = entrant_labels.get(lane.get('entrant_id'), lane['house_name'])
+        lane['display_name'] = lane['label']
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
         else:
@@ -1301,6 +1386,7 @@ def results_swimming_detail(event_id):
         if lane.get('time_total') is not None:
             finals_ranked.append(lane)
     finals_ranked.sort(key=lambda x: x.get('time_total') or 999999)
+    podium = _public_timed_podium(finals_ranked, event)
 
     return render_template(
         'results_swimming_detail.html',
@@ -1310,9 +1396,9 @@ def results_swimming_detail(event_id):
         qualifiers=qualifiers,
         finals=finals,
         finals_ranked=finals_ranked,
+        podium=podium,
         color_map=color_map,
-        is_relay=event.get('event_type') == 'swimming_relay'
-        or event.get('swimming_type') == 'relay'
+        is_relay=formats.is_swimming_relay(event)
     )
 
 

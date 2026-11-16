@@ -9,6 +9,8 @@
             <p style="color: var(--text-light); margin-top: 0.5rem;">
                 {% if is_relay %}
                 4×50m mixed relay · 3 heats (A / B+P3 / C blocks) · fastest 6 houses qualify for finals
+                {% elif draw_mode %}
+                {{ draw_size }} participants · {{ heats_by|length }} heats · fastest 6 advance to the final
                 {% else %}
                 3 heats of 4 lanes (A / B+P3 / C blocks) · fastest 6 houses qualify for finals
                 {% endif %}
@@ -19,22 +21,71 @@
 
     <form method="POST">
         <div class="card-panel">
-            <div style="margin-bottom: 1rem; color: var(--text-light);">Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.</div>
+            <div style="margin-bottom: 1rem; color: var(--text-light);">
+                Enter minutes + seconds (seconds must be less than 60), or type N/A or DNF.
+                {% if draw_mode and not has_results %}
+                Pick the house and add a name when a house enters two participants.
+                {% endif %}
+            </div>
             {% for heat_number, lanes in heats_by.items() %}
             <div class="heat-block">
                 <h3 class="heat-title">Heat {{ heat_number }}</h3>
                 <div class="lane-row-head">
                     <div>Lane</div>
-                    <div>House</div>
+                    <div>{% if draw_mode %}Participant{% else %}House{% endif %}</div>
                     <div>Min</div>
                     <div>Sec</div>
                 </div>
                 {% for lane in lanes %}
+                {% set slot_no = lane.slot_no %}
                 <div class="lane-row">
                     <div style="font-weight: 600;">{{ lane.lane_number }}</div>
+                    {% if draw_mode %}
+                        {% if has_results %}
+                        <div style="padding: 0.5rem 0; font-weight: 600;">{{ lane.display_name }}</div>
+                        {% else %}
+                        {% if draw_size == 14 %}
+                        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.4rem;">
+                            <select name="slot{{ slot_no }}_house" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                                <option value="">Select house…</option>
+                                {% for house_id in house_order %}
+                                    {% for h in houses %}
+                                        {% if h._id == house_id %}
+                                        <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% endfor %}
+                                {% for h in houses %}
+                                    {% if h._id not in house_order %}
+                                    <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                            <input type="text" name="slot{{ slot_no }}_name" value="{{ lane.player_name or '' }}" placeholder="Name" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                        </div>
+                        {% else %}
+                        <select name="slot{{ slot_no }}_house" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                            <option value="">Select house…</option>
+                            {% for house_id in house_order %}
+                                {% for h in houses %}
+                                    {% if h._id == house_id %}
+                                    <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            {% endfor %}
+                            {% for h in houses %}
+                                {% if h._id not in house_order %}
+                                <option value="{{ h._id }}" {% if lane.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                        {% endif %}
+                        {% endif %}
+                    {% else %}
                     <div style="padding: 0.5rem 0; font-weight: 600;">{{ lane.house_name }}</div>
-                    <input type="text" name="heat{{ heat_number }}_lane{{ lane.lane_number }}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                    <input type="text" name="heat{{ heat_number }}_lane{{ lane.lane_number }}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    {% endif %}
+                    <input type="text" name="{% if draw_mode %}slot{{ slot_no }}{% else %}heat{{ heat_number }}_lane{{ lane.lane_number }}{% endif %}_min" value="{% if lane.status == 'dnf' %}N/A{% elif lane.minutes is not none %}{{ lane.minutes }}{% else %}{% endif %}" placeholder="min" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                    <input type="text" name="{% if draw_mode %}slot{{ slot_no }}{% else %}heat{{ heat_number }}_lane{{ lane.lane_number }}{% endif %}_sec" value="{% if lane.status == 'dnf' %}N/A{% elif lane.seconds is not none %}{{ lane.seconds }}{% else %}{% endif %}" placeholder="sec" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
                 </div>
                 {% endfor %}
             </div>
@@ -46,10 +97,10 @@
 
     {% if qualifiers %}
     <div style="margin-top: 2rem; background: #e8f4f8; border-radius: var(--border-radius-card); padding: 1.5rem;">
-        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Finals Qualifiers (Top 6)</h4>
+        <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Finals Qualifiers (Fastest 6)</h4>
         <ol style="margin: 0; padding-left: 1.5rem;">
             {% for q in qualifiers %}
-            <li>{{ q.house_name }} — {{ q.time_display }}</li>
+            <li>{{ q.display_name or q.house_name }} — {{ q.time_display }}</li>
             {% endfor %}
         </ol>
         <a href="/{{ key }}/management/swimming/{{ event._id }}/finals/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Go to Finals</a>

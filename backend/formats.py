@@ -25,6 +25,137 @@ DRAW_SIZE_BY_GENDER = {'Male': 10, 'Female': 14}
 # 14 female participant split as the individual draw sports.
 DRAW_EVENT_TYPES = ('general', 'kayaking')
 
+# 2026-11-16: individual track & field and swimming events are also split by
+# gender. The baseline is 12 houses; the all-girls houses (B3/C5) do not enter
+# the male event, and their displaced female participants become extra slots in
+# the female event, so male = 10 and female = 14.
+TIMED_DRAW_SIZE_BY_GENDER = {'Male': 10, 'Female': 14}
+TIMED_HEAT_LAYOUT = {10: (5, 5), 12: (4, 4, 4), 14: (5, 5, 5)}
+TIMED_FINALS_LANES = 6
+# Finals are seeded by qualifying place, matching the printed track sheets:
+# lane 1 = 5th, lane 2 = 3rd, lane 3 = 1st, lane 4 = 2nd, lane 5 = 4th,
+# lane 6 = 6th.
+TIMED_FINAL_LANE_BY_RANK = {1: 3, 2: 4, 3: 2, 4: 5, 5: 1, 6: 6}
+
+
+def is_swimming_relay(event):
+    """True for the mixed 4x50 relay (a house team event, not an individual draw)."""
+    if not isinstance(event, dict):
+        return False
+    if event.get('event_type') == 'swimming_relay':
+        return True
+    return (
+        event.get('event_type') == 'swimming'
+        and event.get('swimming_type') == 'relay'
+    )
+
+
+def timed_draw_size(event):
+    """Draw size for individual timed events, or None for legacy/relay events.
+
+    Only an explicitly Male/Female event gets the 10/14 model. A legacy Mixed
+    event keeps the old 12-house page, which preserves every recorded result.
+    """
+    if not isinstance(event, dict):
+        return None
+    event_type = event.get('event_type')
+    if event_type == 'track_field':
+        return TIMED_DRAW_SIZE_BY_GENDER.get(event.get('gender'))
+    if event_type in ('swimming', 'swimming_relay'):
+        if is_swimming_relay(event):
+            return None
+        return TIMED_DRAW_SIZE_BY_GENDER.get(event.get('gender'))
+    return None
+
+
+def heat_lane_counts(draw_size, single_race=False):
+    """Return the number of lanes in each heat.
+
+    800 m is one race; every other timed event uses the printed 2/3-heat
+    layout. ``12`` is the legacy layout so old events render byte for byte.
+    """
+    if single_race:
+        try:
+            return (max(int(draw_size), 1),)
+        except (TypeError, ValueError):
+            return (12,)
+    try:
+        size = int(draw_size)
+    except (TypeError, ValueError):
+        size = DEFAULT_DRAW_SIZE
+    return TIMED_HEAT_LAYOUT.get(size, TIMED_HEAT_LAYOUT[DEFAULT_DRAW_SIZE])
+
+
+def heat_slots(draw_size, single_race=False):
+    """Return ``[(heat_number, lane_number), ...]`` in page order."""
+    return [
+        (heat_number, lane_number)
+        for heat_number, lane_count in enumerate(
+            heat_lane_counts(draw_size, single_race=single_race), start=1
+        )
+        for lane_number in range(1, lane_count + 1)
+    ]
+
+
+def _lane_has_participant(lane):
+    return bool(lane.get('house_id') or lane.get('entrant_id'))
+
+
+def _lane_key(lane):
+    return lane.get('_id', id(lane))
+
+
+def _time_key(lane):
+    total = lane.get('time_total')
+    return (total is None, total if total is not None else 0)
+
+
+def track_qualifiers(heats, lanes=TIMED_FINALS_LANES):
+    """Heat winners plus the fastest remaining runners, filling ``lanes``.
+
+    This is the printed track rule: every heat winner advances, then the next
+    fastest times fill the final. A two-heat male event therefore takes 2 heat
+    winners + 4 fastest; a three-heat female event takes 3 + 3.
+    """
+    timed = [
+        lane for lane in heats
+        if _lane_has_participant(lane) and lane.get('time_total') is not None
+    ]
+    by_heat = {}
+    for lane in timed:
+        by_heat.setdefault(lane.get('heat_number') or 1, []).append(lane)
+
+    heat_winners = [
+        min(rows, key=lambda row: row['time_total'])
+        for _, rows in sorted(by_heat.items())
+    ]
+    winner_keys = {_lane_key(winner) for winner in heat_winners}
+    remaining = sorted(
+        [lane for lane in timed if _lane_key(lane) not in winner_keys],
+        key=_time_key,
+    )
+    need = max(0, lanes - len(heat_winners))
+    fastest_next = remaining[:need]
+    return heat_winners, fastest_next, heat_winners + fastest_next
+
+
+def fastest_qualifiers(heats, lanes=TIMED_FINALS_LANES):
+    """Fastest ``lanes`` participants overall (swimming prelims rule)."""
+    timed = [
+        lane for lane in heats
+        if _lane_has_participant(lane) and lane.get('time_total') is not None
+    ]
+    return sorted(timed, key=_time_key)[:lanes]
+
+
+def seed_final_lanes(qualifiers):
+    """Return ``[(lane_number, row), ...]`` seeded by qualifying time."""
+    ordered = sorted(qualifiers, key=_time_key)
+    return [
+        (TIMED_FINAL_LANE_BY_RANK.get(rank, rank), row)
+        for rank, row in enumerate(ordered, start=1)
+    ]
+
 # Ordered pairs used by the 3-player round robin (matches 1, 2 and 3).
 ROUND_ROBIN_PAIRINGS = ((0, 1), (0, 2), (1, 2))
 

@@ -10,7 +10,7 @@
             <h1 style="color: var(--uwc-blue);">{{ event.name }}</h1>
             <p style="color: var(--text-light); margin-top: 0.5rem;">
                 {% if is_relay %}
-                4×50m mixed relay advancement overview
+                4脳50m mixed relay advancement overview
                 {% else %}
                 Swimming advancement overview
                 {% endif %}
@@ -27,14 +27,14 @@
     </div>
     {% endif %}
 
-    {% if finals_ranked %}
+    {% if podium %}
     <div style="background: var(--card-white); border-radius: var(--border-radius-card); padding: 1.5rem; box-shadow: var(--shadow-subtle); margin-bottom: 2rem;">
         <h3 style="margin-bottom: 1rem; color: var(--uwc-blue);">Top 3 Podium</h3>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
-            {% for row in finals_ranked[:3] %}
-            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if loop.index == 1 %}#FFD700{% elif loop.index == 2 %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
-                <div style="font-weight: 700; color: var(--uwc-blue);">#{{ loop.index }}</div>
-                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.house_name }}</div>
+            {% for row in podium %}
+            <div style="text-align: center; padding: 1rem; border-radius: 12px; border: 2px solid {% if row.position == '1st' %}#FFD700{% elif row.position == '2nd' %}#C0C0C0{% else %}#CD7F32{% endif %}; background: #fafafa;">
+                <div style="font-weight: 700; color: var(--uwc-blue);">{{ row.position }}</div>
+                <div style="font-size: 1.1rem; font-weight: 600; margin-top: 0.25rem;">{{ row.display_name or row.house_name }}</div>
                 <div style="font-size: 0.9rem; color: var(--text-light); margin-top: 0.25rem;">
                     {% if locked %}TBD{% else %}{{ row.time_display if row.time_display else '-' }}{% endif %}
                 </div>
@@ -64,7 +64,7 @@
                     <td>
                         <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
                             <span style="width: 10px; height: 10px; border-radius: 50%; background: {{ color_map.get(lane.house_id, '#ccc') }};"></span>
-                            {{ lane.house_name }}
+                            {{ lane.display_name or lane.house_name }}
                         </span>
                     </td>
                     <td>{% if locked %}TBD{% else %}{{ lane.time_display if lane.time_display else '-' }}{% endif %}</td>
@@ -91,7 +91,7 @@
                 {% for lane in qualifiers %}
                 <tr>
                     <td>#{{ loop.index }}</td>
-                    <td>{{ lane.house_name }}</td>
+                    <td>{{ lane.display_name or lane.house_name }}</td>
                     <td>{% if locked %}TBD{% else %}{{ lane.time_display if lane.time_display else '-' }}{% endif %}</td>
                 </tr>
                 {% endfor %}
@@ -119,7 +119,7 @@
                 {% for lane in finals_ranked %}
                 <tr>
                     <td>#{{ loop.index }}</td>
-                    <td>{{ lane.house_name }}</td>
+                    <td>{{ lane.display_name or lane.house_name }}</td>
                     <td>{% if locked %}TBD{% else %}{{ lane.time_display if lane.time_display else '-' }}{% endif %}</td>
                 </tr>
                 {% endfor %}

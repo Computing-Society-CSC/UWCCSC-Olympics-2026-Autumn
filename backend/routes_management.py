@@ -31,12 +31,12 @@ def _management_error_page(error):
             '<!doctype html><html><head><meta charset="utf-8">'
             '<title>Management error</title></head>'
             '<body style="font-family: sans-serif; padding: 2rem; max-width: 960px; margin: auto;">'
-            '<h1 style="color: #b00020;">管理后台出错了 / Management error</h1>'
-            '<p>请把下面这段错误信息复制发给开发者。</p>'
+            '<h1 style="color: #b00020;">绠＄悊鍚庡彴鍑洪敊浜?/ Management error</h1>'
+            '<p>璇锋妸涓嬮潰杩欐閿欒淇℃伅澶嶅埗鍙戠粰寮€鍙戣€呫€?/p>'
             '<pre style="white-space: pre-wrap; background: #f5f5f5; '
             'padding: 1rem; border-radius: 8px; overflow-wrap: anywhere;">'
             f'{escape(summary)}</pre>'
-            '<p><a href="javascript:history.back()">返回上一页 / Back</a></p>'
+            '<p><a href="javascript:history.back()">杩斿洖涓婁竴椤?/ Back</a></p>'
             '</body></html>',
             500,
         )
@@ -220,11 +220,46 @@ def _default_draw_size(event):
     return formats.default_draw_size(event)
 
 
+def _timed_event_has_results(event, event_id):
+    """True once a timed event has a time, DNF, jump mark or podium.
+
+    Placeholder rows (including the old 12-house heat rows) do not count, so a
+    gender change may rebuild the layout. Any recorded result locks it.
+    """
+    event_type = event.get('event_type')
+    rows = []
+    if event_type == 'track_field':
+        if event.get('track_field_type') == 'long_jump':
+            if core.TrackFieldLongJump.query.filter(
+                core.TrackFieldLongJump.event_id == event_id,
+                core.TrackFieldLongJump.best.isnot(None),
+            ).count():
+                return True
+        else:
+            rows = (
+                core.TrackFieldHeat.query.filter_by(event_id=event_id).all()
+                + core.TrackFieldFinal.query.filter_by(event_id=event_id).all()
+            )
+    elif event_type in ('swimming', 'swimming_relay'):
+        rows = (
+            core.SwimmingHeat.query.filter_by(event_id=event_id).all()
+            + core.SwimmingFinal.query.filter_by(event_id=event_id).all()
+        )
+
+    if any(
+        row.time_total is not None
+        or (row.status and row.status != 'pending')
+        for row in rows
+    ):
+        return True
+    return core.EventPlacement.query.filter_by(event_id=event_id).count() > 0
+
+
 def _event_draw_size(event):
     """Return the configured draw size, or None for a legacy 12-house event.
 
-    Order: saved ``format.draw_size`` → sport/gender default (only while the
-    event has no fixtures, so a bracket already in progress is never switched) →
+    Order: saved ``format.draw_size`` 鈫?sport/gender default (only while the
+    event has no fixtures, so a bracket already in progress is never switched) 鈫?
     None (legacy 12-house UI).
 
     ``_event_by_id`` returns the model dict with ``extra`` merged to the top
@@ -238,6 +273,15 @@ def _event_draw_size(event):
         fmt = extra.get(DRAW_FORMAT_KEY) if isinstance(extra, dict) else None
     if isinstance(fmt, dict) and fmt.get('draw_size'):
         return formats.normalize_draw_size(fmt['draw_size'])
+
+    # Individual track & field / swimming: 10 male, 14 female. A legacy Mixed
+    # event (or one with recorded results) stays on the 12-house UI.
+    timed_size = formats.timed_draw_size(event)
+    if timed_size is not None:
+        event_id = event.get('_id') or event.get('id')
+        if not event_id:
+            return timed_size
+        return None if _timed_event_has_results(event, event_id) else timed_size
 
     default_size = _default_draw_size(event)
     if default_size is None:
@@ -800,8 +844,20 @@ def management_create_event(key):
         # Track & Field section
         elif event_type == 'track_field':
             track_field_type = request.form.get('track_field_type', '60m')
+            if gender not in ('Male', 'Female'):
+                flash(
+                    'Track & Field individual events are split by gender. '
+                    'Choose Male (10 participants) or Female (14 participants); '
+                    'create one event per gender.',
+                    'error'
+                )
+                return redirect(request.url)
             new_event.update({
-                'track_field_type': track_field_type
+                'track_field_type': track_field_type,
+                'format': {
+                    'draw_size': formats.TIMED_DRAW_SIZE_BY_GENDER[gender],
+                    'event_format': 'track_field',
+                },
             })
 
         # Swimming section: one event type, with individual/relay as a format.
@@ -809,15 +865,32 @@ def management_create_event(key):
             swimming_type = request.form.get('swimming_type', 'individual')
             if swimming_type not in ('individual', 'relay'):
                 swimming_type = 'individual'
+            if swimming_type == 'individual' and gender not in ('Male', 'Female'):
+                flash(
+                    'Individual swimming is split by gender. Choose Male (10 participants) '
+                    'or Female (14 participants); the mixed 4x50 relay stays Mixed.',
+                    'error'
+                )
+                return redirect(request.url)
             new_event.update({
                 'swimming_rounds': 2,
                 'swimming_type': swimming_type
             })
+            if swimming_type == 'individual':
+                new_event['format'] = {
+                    'draw_size': formats.TIMED_DRAW_SIZE_BY_GENDER[gender],
+                    'event_format': 'swimming_individual',
+                }
+            else:
+                # The relay is a mixed house team event; no draw slots.
+                new_event['gender'] = 'Mixed'
+                new_event.pop('format', None)
         # Legacy separate relay type remains readable after the merge.
         elif event_type == 'swimming_relay':
             new_event.update({
                 'swimming_rounds': 2,
-                'swimming_type': 'relay'
+                'swimming_type': 'relay',
+                'gender': 'Mixed',
             })
         # Kayaking section: individual timed event, split into a 10-player
         # male event and a 14-player female event.
@@ -887,6 +960,15 @@ def management_create_event(key):
                 duplicate_note = (
                     f"A {gender} {new_event['general_type']} event already exists "
                     f"({existing[0].name}). Delete the duplicate or edit it instead of adding a second one."
+                )
+        elif event_type == 'track_field' and new_event.get('track_field_type'):
+            existing = core.Event.query.filter_by(
+                event_type='track_field', gender=gender
+            ).filter(core.Event.track_field_type == new_event['track_field_type']).all()
+            if existing:
+                duplicate_note = (
+                    f"A {gender} {new_event['track_field_type']} event already exists "
+                    f"({existing[0].name}). Edit it instead of adding a second one."
                 )
         else:
             existing = core.Event.query.filter_by(name=name, gender=gender).all()
@@ -1100,14 +1182,75 @@ def _format_track_time(total_seconds):
     return f"{minutes}:{seconds:05.2f}"
 
 
-def _ensure_track_field_heats(event_obj_id, track_field_type=None):
-    existing = core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).count()
-    if existing > 0:
+def _timed_rows_have_results(rows):
+    def value(row, key):
+        return row.get(key) if isinstance(row, dict) else getattr(row, key, None)
+
+    return any(
+        value(row, 'time_total') is not None
+        or (value(row, 'status') and value(row, 'status') != 'pending')
+        for row in rows
+    )
+
+
+def _ensure_track_field_heats(event_obj_id, track_field_type=None, draw_size=None):
+    """Create the heat rows for a 10/14 draw, or keep the legacy 12-house rows.
+
+    The 10/14 layout is rebuilt only while every existing row is still an
+    untouched placeholder; a single recorded time locks the current layout.
+    """
+    single_race = track_field_type == '800m'
+    existing = (
+        core.TrackFieldHeat.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.TrackFieldHeat.heat_number, core.TrackFieldHeat.lane_number)
+        .all()
+    )
+
+    if draw_size:
+        expected = formats.heat_slots(draw_size, single_race=single_race)
+        expected_set = set(expected)
+        current = {(row.heat_number or 1, row.lane_number) for row in existing}
+        if current != expected_set:
+            if _timed_rows_have_results(existing):
+                return
+            core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).delete()
+            core.db.session.commit()
+            existing = []
+            current = set()
+        by_key = {(row.heat_number or 1, row.lane_number): row for row in existing}
+        for heat_number, lane_number in expected:
+            if (heat_number, lane_number) not in by_key:
+                core.db.session.add(core.TrackFieldHeat(
+                    event_id=event_obj_id,
+                    heat_number=heat_number,
+                    lane_number=lane_number,
+                    house_id=None,
+                    entrant_id=None,
+                    minutes=None,
+                    seconds=None,
+                    time_total=None,
+                    status='pending',
+                ))
+        core.db.session.commit()
         return
+
+    if existing:
+        for lane in existing:
+            if lane.status is None:
+                lane.status = 'completed' if lane.time_total is not None else 'pending'
+        core.db.session.commit()
+        return
+
+    # Legacy 12-house layout: 3 heats x 4 lanes, 800m as one 12-lane race.
     if track_field_type == '800m':
         heat_lane_pairs = [(1, lane_num) for lane_num in range(1, 13)]
     else:
-        heat_lane_pairs = [(heat_num, lane_num) for heat_num in range(1, 4) for lane_num in range(1, 5)]
+        heat_lane_pairs = [
+            (heat_num, lane_num)
+            for heat_num in range(1, 4)
+            for lane_num in range(1, 5)
+        ]
     for heat_num, lane_num in heat_lane_pairs:
         core.db.session.add(core.TrackFieldHeat(
             event_id=event_obj_id,
@@ -1122,61 +1265,156 @@ def _ensure_track_field_heats(event_obj_id, track_field_type=None):
     core.db.session.commit()
 
 
-def _track_field_all_times_complete(heats):
-    for lane in heats:
-        if lane.get('house_id') and lane.get('time_total') is None and lane.get('status') != 'dnf':
+def _read_timed_slots(form, slot_count, allow_names=True):
+    """Read ``slot<n>_house`` / ``slot<n>_name`` for every printed lane.
+
+    Female heats have 3 x 5 lanes but only 14 participants, so one lane may be
+    left blank. The 10-participant male draw has exactly one entrant per house,
+    so names are ignored there.
+    """
+    selected = []
+    for slot_no in range(1, slot_count + 1):
+        house_id = (form.get(f'slot{slot_no}_house', '') or '').strip()
+        player_name = None
+        if allow_names:
+            player_name = (form.get(f'slot{slot_no}_name', '') or '').strip() or None
+        selected.append((slot_no, house_id, player_name))
+    return selected
+
+
+def _store_timed_entrants(event_obj_id, selected, allow_duplicates,
+                          allow_empty=False, max_entrants=None):
+    """Validate a 10/14 roster and replace ``event_entrants``.
+
+    Male (10) draws require ten distinct houses. Female (14) draws use three
+    heats of five lanes, so one lane may be blank; a house may appear twice,
+    but the second seat must carry a player name.
+    """
+    if not allow_empty:
+        for slot_no, house_id, _ in selected:
+            if not house_id:
+                raise ValueError(
+                    f'Choose a house for every participant (lane #{slot_no} is empty).'
+                )
+
+    active = [
+        (slot_no, house_id, player_name)
+        for slot_no, house_id, player_name in selected
+        if house_id
+    ]
+    if max_entrants is not None and len(active) > max_entrants:
+        raise ValueError(f'This draw allows at most {max_entrants} participants.')
+
+    house_counts = {}
+    for _, house_id, _ in active:
+        if not _house_by_id(house_id):
+            raise ValueError('Choose a valid house for every participant.')
+        house_counts[house_id] = house_counts.get(house_id, 0) + 1
+
+    if not allow_duplicates:
+        duplicates = [house_id for house_id, count in house_counts.items() if count > 1]
+        if duplicates:
+            raise ValueError('Each house can only enter one participant in this draw.')
+
+    for slot_no, house_id, player_name in active:
+        if house_counts.get(house_id, 0) > 1:
+            if house_counts[house_id] > 2:
+                raise ValueError('A house can enter at most two participants.')
+            if not player_name:
+                house = _house_by_id(house_id)
+                raise ValueError(
+                    f'{house["name"] if house else house_id} enters more than one participant; '
+                    f'add a name for participant #{slot_no}.'
+                )
+
+    core.EventPlacement.query.filter_by(event_id=event_obj_id).delete()
+    core.EventEntrant.query.filter_by(event_id=event_obj_id).delete()
+    core.db.session.flush()
+    created = {}
+    for slot_no, house_id, player_name in active:
+        entrant = core.EventEntrant(
+            event_id=event_obj_id,
+            slot_no=slot_no,
+            house_id=house_id,
+            player_name=player_name,
+            status='active',
+        )
+        core.db.session.add(entrant)
+        core.db.session.flush()
+        created[slot_no] = entrant
+    return created
+
+
+def _apply_entrants_to_rows(rows, entrants_by_slot, slots):
+    for index, row in enumerate(rows, start=1):
+        entrant = entrants_by_slot.get(index)
+        if entrant is None:
+            continue
+        row.entrant_id = entrant.id
+        row.house_id = entrant.house_id
+
+
+def _track_field_all_times_complete(heats, draw_size=None):
+    rows = [lane for lane in heats if lane.get('house_id') or lane.get('entrant_id')]
+    if draw_size and len(rows) < draw_size:
+        return False
+    for lane in rows:
+        if lane.get('time_total') is None and lane.get('status') != 'dnf':
             return False
     return True
 
 
 def _compute_track_field_qualifiers(heats):
-    heats_by = {1: [], 2: [], 3: []}
-    for lane in heats:
-        if not lane.get('house_id'):
-            continue
-        if lane.get('time_total') is None:
-            continue
-        heats_by[lane['heat_number']].append(lane)
-
-    heat_winners = []
-    winner_ids = set()
-    for heat_num in [1, 2, 3]:
-        lanes = heats_by.get(heat_num, [])
-        if not lanes:
-            continue
-        winner = min(lanes, key=lambda x: x['time_total'])
-        heat_winners.append(winner)
-        winner_ids.add(str(winner['_id']))
-
-    remaining = []
-    for lanes in heats_by.values():
-        for lane in lanes:
-            if str(lane['_id']) not in winner_ids:
-                remaining.append(lane)
-
-    remaining.sort(key=lambda x: x['time_total'])
-    fastest_next = remaining[:3]
-    qualifiers = heat_winners + fastest_next
-    return heat_winners, fastest_next, qualifiers
+    return formats.track_qualifiers(heats)
 
 
 def _generate_track_field_finals(event_obj_id, qualifiers):
-    for lane_num in range(1, 7):
-        house_id = qualifiers[lane_num - 1]['house_id'] if lane_num <= len(qualifiers) else None
-        row = _get_or_create(core.TrackFieldFinal, {'event_id': event_obj_id, 'lane_number': lane_num})
+    for lane_num in range(1, formats.TIMED_FINALS_LANES + 1):
+        row = _get_or_create(
+            core.TrackFieldFinal,
+            {'event_id': event_obj_id, 'lane_number': lane_num},
+        )
         _apply_fields(row, {
-            'house_id': house_id,
+            'entrant_id': None,
+            'house_id': None,
             'minutes': None,
             'seconds': None,
             'time_total': None,
             'rank': None,
             'status': 'pending'
         })
+    for lane_num, qualifier in formats.seed_final_lanes(qualifiers):
+        row = core.TrackFieldFinal.query.filter_by(
+            event_id=event_obj_id, lane_number=lane_num
+        ).first()
+        if row is None:
+            continue
+        row.entrant_id = qualifier.get('entrant_id')
+        row.house_id = qualifier.get('house_id')
     core.db.session.commit()
 
 
 def _track_field_has_finals(track_field_type):
     return track_field_type not in ['800m', 'long_jump']
+
+
+def _apply_timed_placements(event_obj_id, ranked_rows):
+    """Write the top three for a timed event, entrant-aware when possible."""
+    if len(ranked_rows) < 3:
+        return False
+    top_three = ranked_rows[:3]
+    if all(row.get('entrant_id') for row in top_three):
+        ranking_map = {
+            f"e{row['entrant_id']}": position
+            for row, position in zip(top_three, FINAL_POSITION_ORDER)
+        }
+        return _apply_final_ranking(event_obj_id, ranking_map)
+    return _apply_house_winners(
+        event_obj_id,
+        top_three[0].get('house_id'),
+        top_three[1].get('house_id'),
+        top_three[2].get('house_id'),
+    )
 
 
 @core.app.route('/<key>/management/track-field/<string:event_id>/heats/', methods=['GET', 'POST'])
@@ -1199,33 +1437,122 @@ def management_track_field_heats(key, event_id):
     if event.get('track_field_type') == 'long_jump':
         return redirect(url_for('management_track_field_long_jump', key=key, event_id=event_id))
 
+    track_field_type = event.get('track_field_type')
+    single_race = track_field_type == '800m'
+    draw_size = _event_draw_size(event)
+    draw_mode = draw_size is not None
     houses = _all_houses(core.House.id)
-    _ensure_track_field_heats(event_obj_id, event.get('track_field_type'))
-    # Backfill missing status for older records
-    for lane in core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).filter(core.TrackFieldHeat.status.is_(None)).all():
-        lane.status = 'completed' if lane.time_total is not None else 'pending'
-    core.db.session.commit()
+
+    _ensure_track_field_heats(event_obj_id, track_field_type, draw_size)
+    heat_models = (
+        core.TrackFieldHeat.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.TrackFieldHeat.heat_number, core.TrackFieldHeat.lane_number)
+        .all()
+    )
+    heats = _rows_to_dicts(heat_models)
+    has_results = _timed_rows_have_results(heat_models)
+    slots = (
+        formats.heat_slots(draw_size, single_race=single_race)
+        if draw_mode else []
+    )
+    slot_count = len(slots)
 
     if request.method == 'POST':
-        if event.get('track_field_type') == '800m':
-            heats = core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).order_by(
-                core.TrackFieldHeat.heat_number, core.TrackFieldHeat.lane_number).all()
+        if draw_mode:
+            if not has_results:
+                try:
+                    selected = _read_timed_slots(
+                        request.form,
+                        slot_count,
+                        allow_names=(draw_size == 14),
+                    )
+                    # Drop old slot references before replacing the entrant rows;
+                    # MySQL would otherwise reject the entrant DELETE on its FK.
+                    for row in heat_models:
+                        row.entrant_id = None
+                    core.db.session.flush()
+                    entrants_by_slot = _store_timed_entrants(
+                        event_obj_id,
+                        selected,
+                        allow_duplicates=(draw_size == 14),
+                        allow_empty=(draw_size == 14),
+                        max_entrants=draw_size,
+                    )
+                except ValueError as exc:
+                    core.db.session.rollback()
+                    flash(str(exc), 'error')
+                    return redirect(request.url)
+                _apply_entrants_to_rows(heat_models, entrants_by_slot, slots)
+                # Persist the draw size so the page keeps the 10/14 layout after
+                # the first result is saved.
+                _store_event_extra(event_obj_id, {
+                    'format': {
+                        'draw_size': draw_size,
+                        'event_format': 'track_field',
+                    },
+                })
+
+            # Parse each lane by its position in the printed heat order.
+            for index, row in enumerate(heat_models, start=1):
+                if not row.house_id:
+                    row.minutes = None
+                    row.seconds = None
+                    row.time_total = None
+                    row.penalty = 0
+                    row.status = 'pending'
+                    continue
+                minutes_raw = request.form.get(f'slot{index}_min', '')
+                seconds_raw = request.form.get(f'slot{index}_sec', '')
+                penalty_raw = request.form.get(f'slot{index}_penalty', '')
+                try:
+                    minutes, seconds, total, status = _parse_time_with_status(
+                        minutes_raw, seconds_raw
+                    )
+                    penalty = _parse_penalty_seconds(penalty_raw)
+                except ValueError as exc:
+                    flash(str(exc), 'error')
+                    return redirect(request.url)
+                row.minutes = minutes
+                row.seconds = seconds
+                row.penalty = penalty
+                row.time_total = (total + penalty) if total is not None else None
+                row.status = status
+        else:
             used_houses = []
-            for index, lane in enumerate(heats, start=1):
-                house_id = request.form.get(f'race_lane{index}_house', '')
+            lane_pairs = (
+                [(1, lane_num) for lane_num in range(1, 13)]
+                if single_race else
+                [(heat_num, lane_num)
+                 for heat_num in range(1, 4) for lane_num in range(1, 5)]
+            )
+            for heat_num, lane_num in lane_pairs:
+                prefix = (
+                    f'race_lane{lane_num}' if single_race
+                    else f'heat{heat_num}_lane{lane_num}'
+                )
+                house_id = request.form.get(f'{prefix}_house', '')
                 if house_id and house_id != 'NA':
                     used_houses.append(house_id)
 
             if len(set(used_houses)) != len(used_houses):
-                flash('Each house can only be used once in the 800m race.', 'error')
+                flash('Each house can only be used once in the heats.', 'error')
                 return redirect(request.url)
 
-            for index, lane in enumerate(heats, start=1):
-                house_id = request.form.get(f'race_lane{index}_house', '')
-                minutes_raw = request.form.get(f'race_lane{index}_min', '')
-                seconds_raw = request.form.get(f'race_lane{index}_sec', '')
-                penalty_raw = request.form.get(f'race_lane{index}_penalty', '')
-
+            for heat_num, lane_num in lane_pairs:
+                prefix = (
+                    f'race_lane{lane_num}' if single_race
+                    else f'heat{heat_num}_lane{lane_num}'
+                )
+                house_id = request.form.get(f'{prefix}_house', '')
+                minutes_raw = request.form.get(f'{prefix}_min', '')
+                seconds_raw = request.form.get(f'{prefix}_sec', '')
+                penalty_raw = request.form.get(f'{prefix}_penalty', '')
+                lane = core.TrackFieldHeat.query.filter_by(
+                    event_id=event_obj_id, heat_number=heat_num, lane_number=lane_num
+                ).first()
+                if lane is None:
+                    continue
                 if house_id == 'NA' or house_id == '':
                     lane.house_id = None
                     lane.minutes = None
@@ -1234,119 +1561,98 @@ def management_track_field_heats(key, event_id):
                     lane.penalty = 0
                     lane.status = 'pending'
                     continue
-
                 try:
-                    minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
+                    minutes, seconds, total, status = _parse_time_with_status(
+                        minutes_raw, seconds_raw
+                    )
                     penalty = _parse_penalty_seconds(penalty_raw)
-                except ValueError as e:
-                    flash(str(e), 'error')
+                except ValueError as exc:
+                    flash(str(exc), 'error')
                     return redirect(request.url)
-
                 lane.house_id = house_id
                 lane.minutes = minutes
                 lane.seconds = seconds
                 lane.penalty = penalty
                 lane.time_total = (total + penalty) if total is not None else None
                 lane.status = status
-            core.db.session.commit()
-        else:
-            used_houses = []
-            for heat_num in range(1, 4):
-                for lane_num in range(1, 5):
-                    house_id = request.form.get(f'heat{heat_num}_lane{lane_num}_house', '')
-                    if house_id and house_id != 'NA':
-                        used_houses.append(house_id)
 
-            if len(set(used_houses)) != len(used_houses):
-                flash('Each house can only be used once in the heats.', 'error')
-                return redirect(request.url)
-
-            for heat_num in range(1, 4):
-                for lane_num in range(1, 5):
-                    house_id = request.form.get(f'heat{heat_num}_lane{lane_num}_house', '')
-                    minutes_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_min', '')
-                    seconds_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_sec', '')
-                    penalty_raw = request.form.get(f'heat{heat_num}_lane{lane_num}_penalty', '')
-                    lane = core.TrackFieldHeat.query.filter_by(
-                        event_id=event_obj_id, heat_number=heat_num, lane_number=lane_num).first()
-                    if lane is None:
-                        continue
-
-                    if house_id == 'NA' or house_id == '':
-                        lane.house_id = None
-                        lane.minutes = None
-                        lane.seconds = None
-                        lane.time_total = None
-                        lane.penalty = 0
-                        lane.status = 'pending'
-                        continue
-
-                    try:
-                        minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
-                        penalty = _parse_penalty_seconds(penalty_raw)
-                    except ValueError as e:
-                        flash(str(e), 'error')
-                        return redirect(request.url)
-
-                    lane.house_id = house_id
-                    lane.minutes = minutes
-                    lane.seconds = seconds
-                    lane.penalty = penalty
-                    lane.time_total = (total + penalty) if total is not None else None
-                    lane.status = status
-            core.db.session.commit()
+        core.db.session.commit()
+        event_model = core.db.session.get(core.Event, event_obj_id)
+        _clear_event_final_ranking(event_model)
+        core.db.session.commit()
         flash('Results updated!', 'success')
+        return redirect(request.url)
 
+    # Re-read after the ensure step so labels and entrant ids are current.
     heats = _rows_to_dicts(
-        core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).order_by(
-            core.TrackFieldHeat.heat_number, core.TrackFieldHeat.lane_number).all()
+        core.TrackFieldHeat.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.TrackFieldHeat.heat_number, core.TrackFieldHeat.lane_number)
+        .all()
     )
-    heats_by = {1: [], 2: [], 3: []}
-    for lane in heats:
+    entrants = _event_entrants(event_obj_id) if draw_mode else []
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
+    entrants_by_id = {entrant['_id']: entrant for entrant in entrants}
+    for index, lane in enumerate(heats):
         house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
-        lane['house_name'] = house['name'] if house else 'N/A'
+        lane['house_name'] = house['name'] if house else ('' if draw_mode else 'N/A')
+        lane['label'] = entrant_labels.get(lane.get('entrant_id'), lane['house_name'])
+        lane['display_name'] = lane['label']
+        lane['player_name'] = (
+            entrants_by_id.get(lane.get('entrant_id')) or {}
+        ).get('player_name')
+        lane['slot_no'] = index + 1
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
         else:
             lane['time_display'] = _format_track_time(lane.get('time_total'))
-        heats_by[lane['heat_number']].append(lane)
-    race_entries = []
-    if event.get('track_field_type') == '800m':
-        for index, lane in enumerate(heats, start=1):
-            race_entries.append({
-                **lane,
-                'display_lane_number': index
-            })
+
+    heats_by = {}
+    for lane in heats:
+        heats_by.setdefault(lane.get('heat_number') or 1, []).append(lane)
+    race_entries = heats if single_race else []
 
     heat_winners, fastest_next, qualifiers = _compute_track_field_qualifiers(heats)
-    rankings = []
-    for lane in sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total']):
-        rankings.append({
-            'house_name': lane.get('house_name', 'N/A'),
+    rankings = [
+        {
+            'house_name': lane.get('display_name', lane.get('house_name', 'N/A')),
             'time_display': _format_track_time(lane.get('time_total'))
-        })
+        }
+        for lane in sorted(
+            [l for l in heats if l.get('time_total') is not None],
+            key=lambda x: x['time_total'],
+        )
+    ]
 
-    if _track_field_all_times_complete(heats):
-        if event.get('track_field_type') == '800m':
-            if len(rankings) >= 3:
-                top3 = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])[:3]
-                _apply_house_winners(event_obj_id, top3[0]['house_id'], top3[1]['house_id'], top3[2]['house_id'])
-        else:
-            if qualifiers:
-                finals_count = core.TrackFieldFinal.query.filter_by(event_id=event_obj_id).count()
-                if finals_count == 0:
-                    _generate_track_field_finals(event_obj_id, qualifiers)
+    if _track_field_all_times_complete(heats, draw_size if draw_mode else None):
+        if single_race:
+            timed_rows = sorted(
+                [l for l in heats if l.get('time_total') is not None],
+                key=lambda x: x['time_total'],
+            )
+            if len(timed_rows) >= 3:
+                _apply_timed_placements(event_obj_id, timed_rows)
+        elif qualifiers:
+            if core.TrackFieldFinal.query.filter_by(event_id=event_obj_id).count() == 0:
+                _generate_track_field_finals(event_obj_id, qualifiers)
 
-    return render_template('management_track_field_heats.html',
-                         key=key,
-                         event=event,
-                         houses=houses,
-                         heats_by=heats_by,
-                         race_entries=race_entries,
-                         heat_winners=heat_winners,
-                         fastest_next=fastest_next,
-                         qualifiers=qualifiers,
-                         rankings=rankings)
+    return render_template(
+        'management_track_field_heats.html',
+        key=key,
+        event=event,
+        houses=houses,
+        heat_rows=heats,
+        heats_by=heats_by,
+        race_entries=race_entries,
+        heat_winners=heat_winners,
+        fastest_next=fastest_next,
+        qualifiers=qualifiers,
+        rankings=rankings,
+        draw_mode=draw_mode,
+        draw_size=draw_size,
+        single_race=single_race,
+        has_results=has_results,
+    )
 
 
 @core.app.route('/<key>/management/track-field/<string:event_id>/finals/', methods=['GET', 'POST'])
@@ -1370,24 +1676,32 @@ def management_track_field_finals(key, event_id):
         flash('This event does not have a finals round.', 'info')
         return redirect(url_for('management_track_field_heats', key=key, event_id=event_id))
 
-    # Backfill missing status for older records
+    draw_size = _event_draw_size(event)
+    draw_mode = draw_size is not None
+    entrants = _event_entrants(event_obj_id) if draw_mode else []
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
+
     for lane in core.TrackFieldFinal.query.filter_by(event_id=event_obj_id).filter(core.TrackFieldFinal.status.is_(None)).all():
         lane.status = 'completed' if lane.time_total is not None else 'pending'
     core.db.session.commit()
 
     if request.method == 'POST':
-        for lane_num in range(1, 7):
-            lane = core.TrackFieldFinal.query.filter_by(event_id=event_obj_id, lane_number=lane_num).first()
-            if not lane or not lane.house_id:
+        for lane_num in range(1, formats.TIMED_FINALS_LANES + 1):
+            lane = core.TrackFieldFinal.query.filter_by(
+                event_id=event_obj_id, lane_number=lane_num
+            ).first()
+            if not lane or not (lane.house_id or lane.entrant_id):
                 continue
             minutes_raw = request.form.get(f'lane{lane_num}_min', '')
             seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
             penalty_raw = request.form.get(f'lane{lane_num}_penalty', '')
             try:
-                minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
+                minutes, seconds, total, status = _parse_time_with_status(
+                    minutes_raw, seconds_raw
+                )
                 penalty = _parse_penalty_seconds(penalty_raw)
-            except ValueError as e:
-                flash(str(e), 'error')
+            except ValueError as exc:
+                flash(str(exc), 'error')
                 return redirect(request.url)
 
             lane.minutes = minutes
@@ -1396,19 +1710,27 @@ def management_track_field_finals(key, event_id):
             lane.time_total = (total + penalty) if total is not None else None
             lane.status = status
         core.db.session.commit()
-
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+        core.db.session.commit()
         flash('Finals updated!', 'success')
+        return redirect(request.url)
 
     finals = _rows_to_dicts(
-        core.TrackFieldFinal.query.filter_by(event_id=event_obj_id).order_by(core.TrackFieldFinal.lane_number).all()
+        core.TrackFieldFinal.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.TrackFieldFinal.lane_number)
+        .all()
     )
     if not finals:
         flash('Finals have not been generated yet. Complete heats first.', 'info')
         return redirect(url_for('management_track_field_heats', key=key, event_id=event_id))
+
     rankings = []
     for lane in finals:
         house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
+        lane['label'] = entrant_labels.get(lane.get('entrant_id'), lane['house_name'])
+        lane['display_name'] = lane['label']
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
         else:
@@ -1416,21 +1738,26 @@ def management_track_field_finals(key, event_id):
         if lane.get('time_total') is not None:
             rankings.append(lane)
 
-    if finals and all((l.get('time_total') is not None or l.get('status') == 'dnf') for l in finals if l.get('house_id')):
+    if finals and all(
+        (l.get('time_total') is not None or l.get('status') == 'dnf')
+        for l in finals if (l.get('house_id') or l.get('entrant_id'))
+    ):
         rankings.sort(key=lambda x: x['time_total'])
         for idx, lane in enumerate(rankings, start=1):
             row = core.db.session.get(core.TrackFieldFinal, lane['_id'])
             if row:
                 row.rank = idx
         core.db.session.commit()
-        if len(rankings) >= 3:
-            _apply_house_winners(event_obj_id, rankings[0]['house_id'], rankings[1]['house_id'], rankings[2]['house_id'])
+        _apply_timed_placements(event_obj_id, rankings)
 
-    return render_template('management_track_field_finals.html',
-                         key=key,
-                         event=event,
-                         finals=finals,
-                         rankings=rankings)
+    return render_template(
+        'management_track_field_finals.html',
+        key=key,
+        event=event,
+        finals=finals,
+        rankings=rankings,
+        draw_mode=draw_mode,
+    )
 
 
 @core.app.route('/<key>/management/track-field/<string:event_id>/long-jump/', methods=['GET', 'POST'])
@@ -1453,18 +1780,40 @@ def management_track_field_long_jump(key, event_id):
     if event.get('track_field_type') != 'long_jump':
         return redirect(url_for('management_track_field_heats', key=key, event_id=event_id))
 
+    draw_size = _event_draw_size(event)
+    draw_mode = draw_size is not None
     houses = _all_houses(core.House.id)
-    for house in houses:
-        _get_or_create(core.TrackFieldLongJump, {'event_id': event_obj_id, 'house_id': house['_id']})
-    core.db.session.commit()
+
+    if draw_mode:
+        results, ranked = _long_jump_results_and_ranked(event_obj_id)
+        has_results = any(row.get('best') is not None for row in results)
+        if not has_results and len(results) != draw_size:
+            core.TrackFieldLongJump.query.filter_by(event_id=event_obj_id).delete()
+            for _ in range(draw_size):
+                core.db.session.add(core.TrackFieldLongJump(
+                    event_id=event_obj_id,
+                    house_id=None,
+                    entrant_id=None,
+                ))
+            core.db.session.commit()
+    else:
+        for house in houses:
+            _get_or_create(
+                core.TrackFieldLongJump,
+                {'event_id': event_obj_id, 'house_id': house['_id']},
+            )
+        core.db.session.commit()
 
     results, ranked = _long_jump_results_and_ranked(event_obj_id)
+    has_results = any(row.get('best') is not None for row in results)
+    entrants = _event_entrants(event_obj_id) if draw_mode else []
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
 
     if request.method == 'POST':
         if request.form.get('save_final_ranking'):
             candidates = _long_jump_candidates(ranked)
-            valid_ids = [row['house_id'] for row in candidates]
-            ranking_map = _parse_final_ranking_form(request.form, valid_ids)
+            valid_keys = [row['key'] for row in candidates]
+            ranking_map = _parse_final_ranking_form(request.form, valid_keys)
             if ranking_map is None:
                 flash('Choose 1st, 2nd or 3rd for every finalist. Equal ranks are allowed.', 'error')
                 return redirect(request.url)
@@ -1474,36 +1823,89 @@ def management_track_field_long_jump(key, event_id):
                 flash('Final ranking could not be saved.', 'error')
             return redirect(url_for('management_track_field_long_jump', key=key, event_id=event_id))
 
-        for house in houses:
-            h_id = house['_id']
-            a1_raw = request.form.get(f'{h_id}_attempt1', '')
-            a2_raw = request.form.get(f'{h_id}_attempt2', '')
+        if draw_mode and not has_results:
+            # The old rows point at the old entrants, so remove them before the
+            # entrant rows are rebuilt (MySQL enforces the FK immediately).
+            core.TrackFieldLongJump.query.filter_by(event_id=event_obj_id).delete()
+            core.db.session.flush()
             try:
-                attempt1 = round(float(a1_raw), 2) if a1_raw != '' else None
-                attempt2 = round(float(a2_raw), 2) if a2_raw != '' else None
-            except ValueError:
-                flash('Long jump distances must be numbers.', 'error')
+                selected = _read_timed_slots(
+                    request.form,
+                    len(results),
+                    allow_names=(draw_size == 14),
+                )
+                entrants_by_slot = _store_timed_entrants(
+                    event_obj_id,
+                    selected,
+                    allow_duplicates=(draw_size == 14),
+                    max_entrants=draw_size,
+                )
+            except ValueError as exc:
+                core.db.session.rollback()
+                flash(str(exc), 'error')
                 return redirect(request.url)
-            best = None
-            if attempt1 is not None or attempt2 is not None:
-                best = max([a for a in [attempt1, attempt2] if a is not None])
 
-            row = core.TrackFieldLongJump.query.filter_by(event_id=event_obj_id, house_id=h_id).first()
-            if row:
-                row.attempt1 = attempt1
-                row.attempt2 = attempt2
-                row.best = best
+            _store_event_extra(event_obj_id, {
+                'format': {
+                    'draw_size': draw_size,
+                    'event_format': 'track_field',
+                },
+            })
+
+            for slot_no, _, _ in selected:
+                entrant = entrants_by_slot[slot_no]
+                a1_raw = request.form.get(f'slot{slot_no}_attempt1', '')
+                a2_raw = request.form.get(f'slot{slot_no}_attempt2', '')
+                try:
+                    attempt1 = round(float(a1_raw), 2) if a1_raw != '' else None
+                    attempt2 = round(float(a2_raw), 2) if a2_raw != '' else None
+                except ValueError:
+                    core.db.session.rollback()
+                    flash('Long jump distances must be numbers.', 'error')
+                    return redirect(request.url)
+                best = None
+                if attempt1 is not None or attempt2 is not None:
+                    best = max(a for a in [attempt1, attempt2] if a is not None)
+                core.db.session.add(core.TrackFieldLongJump(
+                    event_id=event_obj_id,
+                    house_id=entrant.house_id,
+                    entrant_id=entrant.id,
+                    attempt1=attempt1,
+                    attempt2=attempt2,
+                    best=best,
+                ))
+        else:
+            for row in results:
+                form_key = row.get('form_key')
+                if not form_key:
+                    continue
+                a1_raw = request.form.get(f'{form_key}_attempt1', '')
+                a2_raw = request.form.get(f'{form_key}_attempt2', '')
+                try:
+                    attempt1 = round(float(a1_raw), 2) if a1_raw != '' else None
+                    attempt2 = round(float(a2_raw), 2) if a2_raw != '' else None
+                except ValueError:
+                    flash('Long jump distances must be numbers.', 'error')
+                    return redirect(request.url)
+                best = None
+                if attempt1 is not None or attempt2 is not None:
+                    best = max(a for a in [attempt1, attempt2] if a is not None)
+                row_model = core.db.session.get(core.TrackFieldLongJump, row['_id'])
+                if row_model:
+                    row_model.attempt1 = attempt1
+                    row_model.attempt2 = attempt2
+                    row_model.best = best
+
         core.db.session.commit()
         _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
         core.db.session.commit()
-
         flash('Long jump results updated!', 'success')
-        event = _event_by_id(event_id)
-        results, ranked = _long_jump_results_and_ranked(event_obj_id)
+        return redirect(url_for('management_track_field_long_jump', key=key, event_id=event_id))
 
+    results, ranked = _long_jump_results_and_ranked(event_obj_id)
     all_complete = True
     for row in results:
-        if row.get('attempt1') is not None or row.get('attempt2') is not None:
+        if row.get('house_id') or row.get('entrant_id'):
             if row.get('attempt1') is None or row.get('attempt2') is None:
                 all_complete = False
                 break
@@ -1513,30 +1915,36 @@ def management_track_field_long_jump(key, event_id):
         and len(ranked) >= 3
         and _long_jump_has_ranking_tie(ranked)
     )
-    saved_ranking = _final_ranking_map_from_event(event)
+    event = _event_by_id(event_id)
+    saved_ranking = _placement_keys_map(event)
     candidates = _long_jump_candidates(ranked)
 
     # Unique top three are applied automatically; ties wait for a manual choice.
     if all_complete and len(ranked) >= 3 and not has_tie:
         auto_map = {
-            ranked[0]['house_id']: '1st',
-            ranked[1]['house_id']: '2nd',
-            ranked[2]['house_id']: '3rd',
+            candidates[0]['key']: '1st',
+            candidates[1]['key']: '2nd',
+            candidates[2]['key']: '3rd',
         }
         if saved_ranking != auto_map:
             _apply_final_ranking(event_obj_id, auto_map)
             event = _event_by_id(event_id)
             saved_ranking = auto_map
 
-    return render_template('management_track_field_long_jump.html',
-                         key=key,
-                         event=event,
-                         results=results,
-                         ranked=ranked,
-                         houses=houses,
-                         manual_has_tie=has_tie,
-                         manual_finalists=candidates,
-                         manual_saved_ranking=saved_ranking)
+    return render_template(
+        'management_track_field_long_jump.html',
+        key=key,
+        event=event,
+        results=results,
+        ranked=ranked,
+        houses=houses,
+        draw_mode=draw_mode,
+        draw_size=draw_size,
+        has_results=has_results,
+        manual_has_tie=has_tie,
+        manual_finalists=candidates,
+        manual_saved_ranking=saved_ranking,
+    )
 
 # ============= Swimming (House-Based) =============
 SWIMMING_BLOCKS = (('A',), ('B', 'P'), ('C',))
@@ -1551,8 +1959,43 @@ def _swimming_heat_house_ids():
     ]
 
 
-def _ensure_swimming_heats(event_obj_id):
-    """Create the 3 preliminary heats (4 lanes each); finals take the fastest 6."""
+def _ensure_swimming_heats(event_obj_id, draw_size=None):
+    """Create 10/14 preliminary lanes, or keep the legacy 12-house layout.
+
+    Individual swimming uses the same 2/3-heat manual assignment as track.
+    The mixed relay keeps the printed A / B+P3 / C blocks.
+    """
+    if draw_size:
+        expected = formats.heat_slots(draw_size)
+        expected_set = set(expected)
+        existing = (
+            core.SwimmingHeat.query
+            .filter_by(event_id=event_obj_id)
+            .order_by(core.SwimmingHeat.heat_number, core.SwimmingHeat.lane_number)
+            .all()
+        )
+        current = {(row.heat_number or 1, row.lane_number) for row in existing}
+        if current != expected_set:
+            if _timed_rows_have_results(existing):
+                return
+            core.SwimmingHeat.query.filter_by(event_id=event_obj_id).delete()
+            core.db.session.commit()
+            existing = []
+            current = set()
+        by_key = {(row.heat_number or 1, row.lane_number): row for row in existing}
+        for heat_number, lane_number in expected:
+            if (heat_number, lane_number) not in by_key:
+                core.db.session.add(core.SwimmingHeat(
+                    event_id=event_obj_id,
+                    heat_number=heat_number,
+                    lane_number=lane_number,
+                    house_id=None,
+                    entrant_id=None,
+                    status='pending',
+                ))
+        core.db.session.commit()
+        return
+
     blocks = _swimming_heat_house_ids()
     existing = core.SwimmingHeat.query.filter_by(event_id=event_obj_id).all()
     if not existing:
@@ -1578,23 +2021,39 @@ def _ensure_swimming_heats(event_obj_id):
         return
 
     for lane in existing:
+        if lane.house_id is None:
+            block = blocks[(lane.heat_number or 1) - 1] if 0 < (lane.heat_number or 1) <= len(blocks) else []
+            lane_number = lane.lane_number or 0
+            if 0 < lane_number <= len(block):
+                lane.house_id = block[lane_number - 1]
         if lane.status is None:
             lane.status = 'completed' if lane.time_total is not None else 'pending'
     core.db.session.commit()
 
 
 def _generate_swimming_finals(event_obj_id, qualifiers):
-    for lane_num in range(1, 7):
-        house_id = qualifiers[lane_num - 1]['house_id'] if lane_num <= len(qualifiers) else None
-        row = _get_or_create(core.SwimmingFinal, {'event_id': event_obj_id, 'lane_number': lane_num})
+    for lane_num in range(1, formats.TIMED_FINALS_LANES + 1):
+        row = _get_or_create(
+            core.SwimmingFinal,
+            {'event_id': event_obj_id, 'lane_number': lane_num},
+        )
         _apply_fields(row, {
-            'house_id': house_id,
+            'entrant_id': None,
+            'house_id': None,
             'minutes': None,
             'seconds': None,
             'time_total': None,
             'rank': None,
             'status': 'pending'
         })
+    for lane_num, qualifier in formats.seed_final_lanes(qualifiers):
+        row = core.SwimmingFinal.query.filter_by(
+            event_id=event_obj_id, lane_number=lane_num
+        ).first()
+        if row is None:
+            continue
+        row.entrant_id = qualifier.get('entrant_id')
+        row.house_id = qualifier.get('house_id')
     core.db.session.commit()
 
 
@@ -1615,63 +2074,148 @@ def management_swimming_round1(key, event_id):
         flash('This page is only for Swimming events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
+    is_relay = formats.is_swimming_relay(event)
+    draw_size = _event_draw_size(event)
+    draw_mode = draw_size is not None
     houses = _all_houses(core.House.id)
-    _ensure_swimming_heats(event_obj_id)
+
+    _ensure_swimming_heats(event_obj_id, draw_size)
+    heat_models = (
+        core.SwimmingHeat.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.SwimmingHeat.heat_number, core.SwimmingHeat.lane_number)
+        .all()
+    )
+    heats = _rows_to_dicts(heat_models)
+    has_results = _timed_rows_have_results(heat_models)
+    slots = formats.heat_slots(draw_size) if draw_mode else []
+    slot_count = len(slots)
 
     if request.method == 'POST':
-        for lane in core.SwimmingHeat.query.filter_by(event_id=event_obj_id).all():
-            heat_number = lane.heat_number or 1
-            prefix = f'heat{heat_number}_lane{lane.lane_number}'
-            minutes_raw = request.form.get(f'{prefix}_min', '')
-            seconds_raw = request.form.get(f'{prefix}_sec', '')
-            if minutes_raw == '' and seconds_raw == '':
-                minutes_raw = request.form.get(f'lane{lane.lane_number}_min', '')
-                seconds_raw = request.form.get(f'lane{lane.lane_number}_sec', '')
+        if draw_mode:
+            if not has_results:
+                try:
+                    selected = _read_timed_slots(
+                        request.form,
+                        slot_count,
+                        allow_names=(draw_size == 14),
+                    )
+                    # Drop old slot references before replacing the entrant rows;
+                    # MySQL would otherwise reject the entrant DELETE on its FK.
+                    for row in heat_models:
+                        row.entrant_id = None
+                    core.db.session.flush()
+                    entrants_by_slot = _store_timed_entrants(
+                        event_obj_id,
+                        selected,
+                        allow_duplicates=(draw_size == 14),
+                        allow_empty=(draw_size == 14),
+                        max_entrants=draw_size,
+                    )
+                except ValueError as exc:
+                    core.db.session.rollback()
+                    flash(str(exc), 'error')
+                    return redirect(request.url)
+                _apply_entrants_to_rows(heat_models, entrants_by_slot, slots)
+                _store_event_extra(event_obj_id, {
+                    'format': {
+                        'draw_size': draw_size,
+                        'event_format': 'swimming_individual',
+                    },
+                })
 
-            try:
-                minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
-            except ValueError as e:
-                flash(str(e), 'error')
-                return redirect(request.url)
+            for index, row in enumerate(heat_models, start=1):
+                if not row.house_id:
+                    row.minutes = None
+                    row.seconds = None
+                    row.time_total = None
+                    row.status = 'pending'
+                    continue
+                minutes_raw = request.form.get(f'slot{index}_min', '')
+                seconds_raw = request.form.get(f'slot{index}_sec', '')
+                try:
+                    minutes, seconds, total, status = _parse_time_with_status(
+                        minutes_raw, seconds_raw
+                    )
+                except ValueError as exc:
+                    flash(str(exc), 'error')
+                    return redirect(request.url)
+                row.minutes = minutes
+                row.seconds = seconds
+                row.time_total = total
+                row.status = status
+        else:
+            for lane in heats:
+                heat_number = lane.get('heat_number') or 1
+                prefix = f'heat{heat_number}_lane{lane.get("lane_number")}'
+                minutes_raw = request.form.get(f'{prefix}_min', '')
+                seconds_raw = request.form.get(f'{prefix}_sec', '')
+                if minutes_raw == '' and seconds_raw == '':
+                    minutes_raw = request.form.get(f'lane{lane.get("lane_number")}_min', '')
+                    seconds_raw = request.form.get(f'lane{lane.get("lane_number")}_sec', '')
+                try:
+                    minutes, seconds, total, status = _parse_time_with_status(
+                        minutes_raw, seconds_raw
+                    )
+                except ValueError as exc:
+                    flash(str(exc), 'error')
+                    return redirect(request.url)
+                lane_model = core.db.session.get(core.SwimmingHeat, lane['_id'])
+                if lane_model:
+                    lane_model.minutes = minutes
+                    lane_model.seconds = seconds
+                    lane_model.time_total = total
+                    lane_model.status = status
 
-            lane.minutes = minutes
-            lane.seconds = seconds
-            lane.time_total = total
-            lane.status = status
         core.db.session.commit()
-
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+        core.db.session.commit()
         flash('Round 1 updated!', 'success')
+        return redirect(request.url)
 
     heats = _rows_to_dicts(
-        core.SwimmingHeat.query.filter_by(event_id=event_obj_id)
-        .order_by(core.SwimmingHeat.heat_number, core.SwimmingHeat.lane_number).all()
+        core.SwimmingHeat.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.SwimmingHeat.heat_number, core.SwimmingHeat.lane_number)
+        .all()
     )
+    entrants = _event_entrants(event_obj_id) if draw_mode else []
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
+    entrants_by_id = {entrant['_id']: entrant for entrant in entrants}
     heats_by = {}
-    for lane in heats:
+    for index, lane in enumerate(heats, start=1):
         house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
-        lane['house_name'] = house['name'] if house else 'N/A'
+        lane['house_name'] = house['name'] if house else ('' if draw_mode else 'N/A')
+        lane['label'] = entrant_labels.get(lane.get('entrant_id'), lane['house_name'])
+        lane['display_name'] = lane['label']
+        lane['player_name'] = (
+            entrants_by_id.get(lane.get('entrant_id')) or {}
+        ).get('player_name')
+        lane['slot_no'] = index
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
         else:
             lane['time_display'] = _format_track_time(lane.get('time_total'))
         heats_by.setdefault(lane.get('heat_number') or 1, []).append(lane)
 
-    qualifiers = []
-    ranked = sorted([l for l in heats if l.get('time_total') is not None], key=lambda x: x['time_total'])
-    qualifiers = ranked[:6]
-    finals_count = core.SwimmingFinal.query.filter_by(event_id=event_obj_id).count()
-    if finals_count == 0 and len(qualifiers) >= 6:
+    qualifiers = formats.fastest_qualifiers(heats)
+    if core.SwimmingFinal.query.filter_by(event_id=event_obj_id).count() == 0 \
+            and len(qualifiers) >= formats.TIMED_FINALS_LANES:
         _generate_swimming_finals(event_obj_id, qualifiers)
 
-    return render_template('management_swimming_round1.html',
-                         key=key,
-                         event=event,
-                         houses=houses,
-                         heats=heats,
-                         heats_by=heats_by,
-                         qualifiers=qualifiers,
-                         is_relay=event.get('event_type') == 'swimming_relay'
-                         or event.get('swimming_type') == 'relay')
+    return render_template(
+        'management_swimming_round1.html',
+        key=key,
+        event=event,
+        houses=houses,
+        heats=heats,
+        heats_by=heats_by,
+        qualifiers=qualifiers,
+        draw_mode=draw_mode,
+        draw_size=draw_size,
+        has_results=has_results,
+        is_relay=is_relay,
+    )
 
 
 @core.app.route('/<key>/management/swimming/<string:event_id>/finals/', methods=['GET', 'POST'])
@@ -1691,21 +2235,31 @@ def management_swimming_finals(key, event_id):
         flash('This page is only for Swimming events', 'error')
         return redirect(url_for('management_events_list', key=key))
 
+    is_relay = formats.is_swimming_relay(event)
+    draw_size = _event_draw_size(event)
+    draw_mode = draw_size is not None
+    entrants = _event_entrants(event_obj_id) if draw_mode else []
+    entrant_labels = _entrant_labels(entrants) if entrants else {}
+
     for lane in core.SwimmingFinal.query.filter_by(event_id=event_obj_id).filter(core.SwimmingFinal.status.is_(None)).all():
         lane.status = 'completed' if lane.time_total is not None else 'pending'
     core.db.session.commit()
 
     if request.method == 'POST':
-        for lane_num in range(1, 7):
-            lane = core.SwimmingFinal.query.filter_by(event_id=event_obj_id, lane_number=lane_num).first()
-            if not lane or not lane.house_id:
+        for lane_num in range(1, formats.TIMED_FINALS_LANES + 1):
+            lane = core.SwimmingFinal.query.filter_by(
+                event_id=event_obj_id, lane_number=lane_num
+            ).first()
+            if not lane or not (lane.house_id or lane.entrant_id):
                 continue
             minutes_raw = request.form.get(f'lane{lane_num}_min', '')
             seconds_raw = request.form.get(f'lane{lane_num}_sec', '')
             try:
-                minutes, seconds, total, status = _parse_time_with_status(minutes_raw, seconds_raw)
-            except ValueError as e:
-                flash(str(e), 'error')
+                minutes, seconds, total, status = _parse_time_with_status(
+                    minutes_raw, seconds_raw
+                )
+            except ValueError as exc:
+                flash(str(exc), 'error')
                 return redirect(request.url)
 
             lane.minutes = minutes
@@ -1713,11 +2267,16 @@ def management_swimming_finals(key, event_id):
             lane.time_total = total
             lane.status = status
         core.db.session.commit()
-
+        _clear_event_final_ranking(core.db.session.get(core.Event, event_obj_id))
+        core.db.session.commit()
         flash('Finals updated!', 'success')
+        return redirect(request.url)
 
     finals = _rows_to_dicts(
-        core.SwimmingFinal.query.filter_by(event_id=event_obj_id).order_by(core.SwimmingFinal.lane_number).all()
+        core.SwimmingFinal.query
+        .filter_by(event_id=event_obj_id)
+        .order_by(core.SwimmingFinal.lane_number)
+        .all()
     )
     if not finals:
         flash('Finals have not been generated yet. Complete round 1 first.', 'info')
@@ -1727,6 +2286,8 @@ def management_swimming_finals(key, event_id):
     for lane in finals:
         house = _house_by_id(lane.get('house_id')) if lane.get('house_id') else None
         lane['house_name'] = house['name'] if house else 'N/A'
+        lane['label'] = entrant_labels.get(lane.get('entrant_id'), lane['house_name'])
+        lane['display_name'] = lane['label']
         if lane.get('status') == 'dnf':
             lane['time_display'] = 'N/A'
         else:
@@ -1734,23 +2295,27 @@ def management_swimming_finals(key, event_id):
         if lane.get('time_total') is not None:
             rankings.append(lane)
 
-    if finals and all((l.get('time_total') is not None or l.get('status') == 'dnf') for l in finals if l.get('house_id')):
+    if finals and all(
+        (l.get('time_total') is not None or l.get('status') == 'dnf')
+        for l in finals if (l.get('house_id') or l.get('entrant_id'))
+    ):
         rankings.sort(key=lambda x: x['time_total'])
         for idx, lane in enumerate(rankings, start=1):
             row = core.db.session.get(core.SwimmingFinal, lane['_id'])
             if row:
                 row.rank = idx
         core.db.session.commit()
-        if len(rankings) >= 3:
-            _apply_house_winners(event_obj_id, rankings[0]['house_id'], rankings[1]['house_id'], rankings[2]['house_id'])
+        _apply_timed_placements(event_obj_id, rankings)
 
-    return render_template('management_swimming_finals.html',
-                         key=key,
-                         event=event,
-                         finals=finals,
-                         rankings=rankings,
-                         is_relay=event.get('event_type') == 'swimming_relay'
-                         or event.get('swimming_type') == 'relay')
+    return render_template(
+        'management_swimming_finals.html',
+        key=key,
+        event=event,
+        finals=finals,
+        rankings=rankings,
+        draw_mode=draw_mode,
+        is_relay=is_relay,
+    )
 
 # ============= Kayaking (Individual timed final) =============
 def _ensure_kayaking_results(event_obj_id, draw_size=None):
@@ -2791,6 +3356,67 @@ def edit_match(key, event_id):
                     'info'
                 )
 
+        # Individual track & field / swimming follow the same gender split.
+        # Their "fixtures" are timed lanes (or long-jump rows), so the 10/14
+        # layout may be rebuilt only while nothing has been recorded.
+        elif event_model.event_type in ('track_field', 'swimming', 'swimming_relay'):
+            extra = dict(event_model.extra) if isinstance(event_model.extra, dict) else {}
+            fmt = extra.get('format') if isinstance(extra.get('format'), dict) else {}
+            swimming_type = extra.get('swimming_type')
+            is_relay = (
+                event_model.event_type == 'swimming_relay'
+                or (event_model.event_type == 'swimming' and swimming_type == 'relay')
+            )
+            if is_relay:
+                event_model.gender = 'Mixed'
+                extra.pop('format', None)
+                event_model.extra = extra or None
+            else:
+                wanted = formats.timed_draw_size({
+                    'event_type': event_model.event_type,
+                    'gender': gender,
+                    'swimming_type': swimming_type,
+                })
+                has_results = _timed_event_has_results(
+                    {
+                        'event_type': event_model.event_type,
+                        'track_field_type': event_model.track_field_type,
+                    },
+                    event_obj_id,
+                )
+                if wanted and not has_results:
+                    extra['format'] = {
+                        'draw_size': wanted,
+                        'event_format': (
+                            'track_field'
+                            if event_model.event_type == 'track_field'
+                            else 'swimming_individual'
+                        ),
+                    }
+                    event_model.extra = extra
+                    # Empty placeholder rows would keep the old 12-house layout;
+                    # drop them so the next page renders the 10/14 draw. Result
+                    # rows reference the draw slots, so they go before entrants.
+                    core.EventPlacement.query.filter_by(event_id=event_obj_id).delete()
+                    if event_model.event_type == 'track_field':
+                        core.TrackFieldHeat.query.filter_by(event_id=event_obj_id).delete()
+                        core.TrackFieldFinal.query.filter_by(event_id=event_obj_id).delete()
+                        core.TrackFieldLongJump.query.filter_by(event_id=event_obj_id).delete()
+                    else:
+                        core.SwimmingHeat.query.filter_by(event_id=event_obj_id).delete()
+                        core.SwimmingFinal.query.filter_by(event_id=event_obj_id).delete()
+                    core.EventEntrant.query.filter_by(event_id=event_obj_id).delete()
+                elif wanted and has_results and fmt.get('draw_size') \
+                        and fmt['draw_size'] != wanted:
+                    # Keep the recorded layout and its gender label consistent.
+                    event_model.gender = 'Male' if fmt['draw_size'] == 10 else 'Female'
+                    flash(
+                        f'Layout stays at {fmt["draw_size"]} participants because results '
+                        f'already exist. Clear the results first if it should become a '
+                        f'{wanted}-participant event.',
+                        'info'
+                    )
+
         core.db.session.commit()
         flash('Match updated successfully!', 'success')
         return redirect(url_for('management_events_list', key=key))
@@ -2827,7 +3453,7 @@ def fix_event_type(key, event_id):
         event.name = 'Archery & Darts (Archery)'
         event.category = 'Team'
         core.db.session.commit()
-        flash('✅ Event fixed to Archery & Darts (Archery)!' if changed else 'No changes needed',
+        flash('鉁?Event fixed to Archery & Darts (Archery)!' if changed else 'No changes needed',
               'success' if changed else 'info')
         return redirect(url_for('management_events_list', key=key))
     except Exception as e:
@@ -2909,9 +3535,9 @@ def house_rankings(key):
     final_day_released = is_final_day_released()
 
     if final_day_released:
-        public_status = "Public view: full totals (Day 1–6 + participation)."
+        public_status = "Public view: full totals (Day 1鈥? + participation)."
     else:
-        public_status = "Public view: Day 1–5 competition points only (participation hidden)."
+        public_status = "Public view: Day 1鈥? competition points only (participation hidden)."
 
     ranked_houses = _build_house_points_breakdown()
     breakdown_map = {row['_id']: row for row in ranked_houses}
@@ -3166,9 +3792,20 @@ def _football_has_ranking_tie(standings):
 def _long_jump_candidates(ranked):
     """Top-three candidates, including anyone tied with the third-best distance."""
     if len(ranked) <= 3:
-        return list(ranked)
-    third_best = ranked[2].get('best')
-    return [row for row in ranked if row.get('best') is not None and row.get('best') >= third_best]
+        candidates = list(ranked)
+    else:
+        third_best = ranked[2].get('best')
+        candidates = [
+            row for row in ranked
+            if row.get('best') is not None and row.get('best') >= third_best
+        ]
+    for row in candidates:
+        row['key'] = (
+            f"e{row['entrant_id']}" if row.get('entrant_id')
+            else row.get('house_id')
+        )
+        row['house_name'] = row.get('display_name') or row.get('house_name')
+    return candidates
 
 
 def _long_jump_has_ranking_tie(ranked):
@@ -3183,11 +3820,27 @@ def _long_jump_has_ranking_tie(ranked):
 def _long_jump_results_and_ranked(event_obj_id):
     results = _rows_to_dicts(
         core.TrackFieldLongJump.query.filter_by(event_id=event_obj_id)
-        .order_by(core.TrackFieldLongJump.house_id).all()
+        .order_by(
+            core.TrackFieldLongJump.entrant_id,
+            core.TrackFieldLongJump.id,
+            core.TrackFieldLongJump.house_id,
+        ).all()
     )
+    entrants = _event_entrants(event_obj_id)
+    labels = _entrant_labels(entrants) if entrants else {}
+    player_names = {entrant['_id']: entrant.get('player_name') for entrant in entrants}
     for row in results:
         house = _house_by_id(row.get('house_id'))
-        row['house_name'] = house['name'] if house else row.get('house_id')
+        house_name = house['name'] if house else row.get('house_id')
+        row['house_name'] = house_name
+        row['label'] = labels.get(row.get('entrant_id'), house_name)
+        row['display_name'] = row['label']
+        row['player_name'] = player_names.get(row.get('entrant_id'))
+        row['form_key'] = (
+            f"e{row['entrant_id']}" if row.get('entrant_id')
+            else row.get('house_id')
+        )
+        row['key'] = row['form_key']
     ranked = [row for row in results if row.get('best') is not None]
     ranked.sort(key=lambda row: row['best'], reverse=True)
     for index, row in enumerate(ranked, start=1):
@@ -4515,7 +5168,7 @@ def management_general_round1(key, event_id):
             for diff, row in _round1_bye_ranking(matches, event.get('general_type'))
         }
         for row in winner_rows:
-            # NB: do not name this ``key`` — that is the management URL key.
+            # NB: do not name this ``key`` 鈥?that is the management URL key.
             candidate_key = _winner_key(row)
             label = row.get('label') or row.get('house_id')
             diff = bye_diffs.get(candidate_key)
@@ -4543,7 +5196,7 @@ def management_general_round1(key, event_id):
 
     if request.method == 'POST' and request.form.get('action') == 'clear_stage':
         _clear_general_stage(event_obj_id, '1')
-        flash('Round 1 results cleared. The draw sheet is back — edit the houses or names and save again.', 'info')
+        flash('Round 1 results cleared. The draw sheet is back 鈥?edit the houses or names and save again.', 'info')
         return redirect(url_for('management_general_round1', key=key, event_id=event_id))
 
     if request.method == 'POST':
@@ -4832,7 +5485,7 @@ def management_general_round2(key, event_id):
     ]
     winner_options = []
     for row in round1_winners:
-        # NB: do not name this ``key`` — that is the management URL key.
+        # NB: do not name this ``key`` 鈥?that is the management URL key.
         option_key = _winner_key(row)
         label = row.get('label') or row.get('house_id')
         diff = bye_diffs.get(option_key)

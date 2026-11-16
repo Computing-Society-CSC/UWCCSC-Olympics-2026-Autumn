@@ -6,7 +6,13 @@
     <div class="page-header">
         <div>
             <h1 style="color: var(--uwc-blue);">{{ event.name }} - Long Jump</h1>
-            <p style="color: var(--text-light); margin-top: 0.5rem;">Two attempts per house. Best distance counts.</p>
+            <p style="color: var(--text-light); margin-top: 0.5rem;">
+                {% if draw_mode %}
+                {{ draw_size }} participants. Two attempts per participant; best distance counts.
+                {% else %}
+                Two attempts per house. Best distance counts.
+                {% endif %}
+            </p>
         </div>
         <a href="/{{ key }}/management/events/" style="background: var(--uwc-green); color: white; padding: 0.5rem 1.5rem; border-radius: 30px; text-decoration: none;">Events</a>
     </div>
@@ -14,16 +20,62 @@
     <form method="POST">
         <div class="card-panel">
             <div class="jump-row-head">
-                <div>House</div>
+                <div>Participant</div>
                 <div>Attempt 1</div>
                 <div>Attempt 2</div>
                 <div>Best</div>
             </div>
             {% for row in results %}
+            {% set row_index = loop.index %}
             <div class="jump-row">
-                <div>{{ row.house_name }}</div>
-                <input type="number" name="{{ row.house_id }}_attempt1" min="0" step="0.01" value="{{ row.attempt1 if row.attempt1 is not none else 0 }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
-                <input type="number" name="{{ row.house_id }}_attempt2" min="0" step="0.01" value="{{ row.attempt2 if row.attempt2 is not none else 0 }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                {% if draw_mode and not has_results %}
+                {% if draw_size == 14 %}
+                <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.4rem;">
+                    <select name="slot{{ row_index }}_house" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                        <option value="">Select house…</option>
+                        {% for house_id in house_order %}
+                            {% for h in houses %}
+                                {% if h._id == house_id %}
+                                <option value="{{ h._id }}" {% if row.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        {% endfor %}
+                        {% for h in houses %}
+                            {% if h._id not in house_order %}
+                            <option value="{{ h._id }}" {% if row.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                    <input type="text" name="slot{{ row_index }}_name" value="{{ row.player_name or '' }}" placeholder="Name" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                </div>
+                {% else %}
+                <select name="slot{{ row_index }}_house" style="width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px;">
+                    <option value="">Select house…</option>
+                    {% for house_id in house_order %}
+                        {% for h in houses %}
+                            {% if h._id == house_id %}
+                            <option value="{{ h._id }}" {% if row.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                    {% for h in houses %}
+                        {% if h._id not in house_order %}
+                        <option value="{{ h._id }}" {% if row.house_id == h._id %}selected{% endif %}>{{ h.name }}</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+                {% endif %}
+                {% else %}
+                <div>{{ row.display_name or row.house_name }}</div>
+                {% endif %}
+
+                {% if draw_mode and not has_results %}
+                <input type="number" name="slot{{ row_index }}_attempt1" min="0" step="0.01" value="{{ row.attempt1 if row.attempt1 is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="slot{{ row_index }}_attempt2" min="0" step="0.01" value="{{ row.attempt2 if row.attempt2 is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                {% else %}
+                <input type="number" name="{{ row.form_key }}_attempt1" min="0" step="0.01" value="{{ row.attempt1 if row.attempt1 is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                <input type="number" name="{{ row.form_key }}_attempt2" min="0" step="0.01" value="{{ row.attempt2 if row.attempt2 is not none else '' }}" style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 8px; text-align: center;">
+                {% endif %}
                 <div style="text-align: center;">{{ row.best if row.best is not none else '-' }}</div>
             </div>
             {% endfor %}
@@ -36,7 +88,7 @@
         <h4 style="color: var(--uwc-blue); margin-bottom: 1rem;">Current Rankings</h4>
         <ol style="margin: 0; padding-left: 1.5rem;">
             {% for r in ranked %}
-            <li>{{ r.house_name if r.house_name else r.house_id }} — {{ r.best }}</li>
+            <li>{{ r.display_name or r.house_name or r.house_id }} — {{ r.best }}</li>
             {% endfor %}
         </ol>
     </div>

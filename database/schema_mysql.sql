@@ -868,3 +868,177 @@ SET `category` = 'Team'
 WHERE `event_type` = 'archery_darts'
   AND `archery_darts_type` = 'archery'
   AND `category` <> 'Team';
+
+-- =============================================================================
+-- Schema change: 2026-11-16
+-- Individual track & field and swimming are split into Male (10) / Female (14)
+-- events. A lane now belongs to a draw slot instead of a whole house, so two
+-- participants from the same all-girls house stay separate.
+-- -----------------------------------------------------------------------------
+-- Adds one nullable column and one index to each result table:
+--   track_field_heats, track_field_finals, track_field_long_jump,
+--   swimming_heats, swimming_finals
+-- Existing rows keep entrant_id = NULL and remain readable. No table, column or
+-- result row is dropped, renamed or rewritten. Safe to run more than once.
+-- =============================================================================
+
+USE `olympics2026`;
+
+-- track_field_heats.entrant_id
+SET @has_entrant := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'track_field_heats'
+      AND COLUMN_NAME = 'entrant_id'
+);
+SET @sql := IF(
+    @has_entrant = 0,
+    'ALTER TABLE `track_field_heats` ADD COLUMN `entrant_id` INT NULL AFTER `house_id`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has_entrant_index := (
+    SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'track_field_heats'
+      AND INDEX_NAME = 'ix_track_field_heats_entrant_id'
+);
+SET @sql := IF(
+    @has_entrant_index = 0,
+    'ALTER TABLE `track_field_heats` ADD KEY `ix_track_field_heats_entrant_id` (`entrant_id`)',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- track_field_finals.entrant_id
+SET @has_entrant := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'track_field_finals'
+      AND COLUMN_NAME = 'entrant_id'
+);
+SET @sql := IF(
+    @has_entrant = 0,
+    'ALTER TABLE `track_field_finals` ADD COLUMN `entrant_id` INT NULL AFTER `house_id`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has_entrant_index := (
+    SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'track_field_finals'
+      AND INDEX_NAME = 'ix_track_field_finals_entrant_id'
+);
+SET @sql := IF(
+    @has_entrant_index = 0,
+    'ALTER TABLE `track_field_finals` ADD KEY `ix_track_field_finals_entrant_id` (`entrant_id`)',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- track_field_long_jump.entrant_id
+SET @has_entrant := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'track_field_long_jump'
+      AND COLUMN_NAME = 'entrant_id'
+);
+SET @sql := IF(
+    @has_entrant = 0,
+    'ALTER TABLE `track_field_long_jump` ADD COLUMN `entrant_id` INT NULL AFTER `house_id`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has_entrant_index := (
+    SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'track_field_long_jump'
+      AND INDEX_NAME = 'ix_track_field_long_jump_entrant_id'
+);
+SET @sql := IF(
+    @has_entrant_index = 0,
+    'ALTER TABLE `track_field_long_jump` ADD KEY `ix_track_field_long_jump_entrant_id` (`entrant_id`)',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- swimming_heats.entrant_id
+SET @has_entrant := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'swimming_heats'
+      AND COLUMN_NAME = 'entrant_id'
+);
+SET @sql := IF(
+    @has_entrant = 0,
+    'ALTER TABLE `swimming_heats` ADD COLUMN `entrant_id` INT NULL AFTER `house_id`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has_entrant_index := (
+    SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'swimming_heats'
+      AND INDEX_NAME = 'ix_swimming_heats_entrant_id'
+);
+SET @sql := IF(
+    @has_entrant_index = 0,
+    'ALTER TABLE `swimming_heats` ADD KEY `ix_swimming_heats_entrant_id` (`entrant_id`)',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- swimming_finals.entrant_id
+SET @has_entrant := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'swimming_finals'
+      AND COLUMN_NAME = 'entrant_id'
+);
+SET @sql := IF(
+    @has_entrant = 0,
+    'ALTER TABLE `swimming_finals` ADD COLUMN `entrant_id` INT NULL AFTER `house_id`',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has_entrant_index := (
+    SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'swimming_finals'
+      AND INDEX_NAME = 'ix_swimming_finals_entrant_id'
+);
+SET @sql := IF(
+    @has_entrant_index = 0,
+    'ALTER TABLE `swimming_finals` ADD KEY `ix_swimming_finals_entrant_id` (`entrant_id`)',
+    'SELECT 1'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- =============================================================================
+-- End of 2026-11-16 section.
+-- =============================================================================
